@@ -467,6 +467,23 @@ body[data-page="documents"] .content:has(.doc-stage[data-mode="map"]){padding:0!
 .doc-bar{position:relative;z-index:1200;flex:0 0 auto;display:flex;align-items:center;gap:12px;padding:5px 12px;min-height:46px;background:var(--panel);border-bottom:1px solid var(--line);box-shadow:0 2px 8px rgba(0,0,0,.08)}
 .doc-bar-sum{flex:0 1 auto;min-width:0;max-width:340px;font-size:var(--fs-sm);color:var(--ink-2);line-height:1.3;overflow:hidden;text-overflow:ellipsis}
 .doc-bar-pl{position:relative;flex:none}.doc-bar-pl .pln-doc{position:absolute;top:calc(100% + 10px);left:0;right:auto;width:320px;max-height:60vh;z-index:1300}
+/* T-27-03608: the A–Z strip of view types under the bar — click a letter, pick a view from its drop down */
+.doc-views{position:relative;z-index:1200;flex:0 0 auto;display:flex;align-items:stretch;padding:0 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+.dv-l{flex:1 1 0;min-width:0;border:0;background:none;font:inherit;font-size:var(--fs-xs);font-weight:600;letter-spacing:.02em;line-height:1;color:var(--ink-4);padding:7px 0;margin:2px 0;border-radius:var(--r-sm,4px);cursor:pointer;text-align:center}
+.dv-l.has{color:var(--ink);font-weight:700}
+.dv-l:hover{background:var(--chip,rgba(0,0,0,.06));color:var(--ink)}
+.dv-l.on{background:var(--accent-soft);color:var(--accent);box-shadow:inset 0 -2px 0 var(--accent)}
+.dv-l[aria-expanded="true"]{background:var(--accent-soft);color:var(--accent)}
+.dv-l:focus-visible,.dv-i:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.dv-menu{position:absolute;top:calc(100% + 4px);z-index:1300;width:min(280px,calc(100% - 8px));padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md,8px);box-shadow:var(--shadow-3)}
+.dv-i{display:flex;flex-direction:column;gap:1px;width:100%;text-align:left;border:0;background:none;font:inherit;color:var(--ink);padding:7px 28px 7px 10px;border-radius:var(--r-sm,4px);cursor:pointer;position:relative}
+.dv-i b{font-size:var(--fs-sm)}.dv-i small{font-size:var(--fs-xs);color:var(--ink-3);line-height:1.3}
+.dv-i:hover{background:var(--chip,rgba(0,0,0,.06))}.dv-i.on{background:var(--accent-soft)}.dv-i.on b{color:var(--accent)}
+.dv-i.on::after{content:"\2713";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--accent);font-weight:700}
+.dv-none{padding:8px 10px;font-size:var(--fs-xs);color:var(--ink-3)}
+.dv-menu{max-height:min(70vh,460px);overflow:auto}
+.dv-sub{padding-left:26px}.dv-sub b{font-weight:500}.dv-act b{color:var(--accent)}
+.dv-sub::before{content:"";position:absolute;left:14px;top:9px;width:6px;height:6px;border-radius:50%;border:1.5px solid var(--ink-4)}.dv-sub.on::before{background:var(--accent);border-color:var(--accent)}.dv-act::before{display:none}
 .doc-bar-tl{flex:1 1 380px;min-width:0}.doc-bar-bm{position:relative;flex:none}
 .doc-bar .k-btn.k-on{background:var(--accent-soft);border-color:var(--accent-line);color:var(--accent)}
 .doc-bar .doc-tl{position:static;transform:none;width:auto;min-width:0;background:none;box-shadow:none;border-radius:0;padding:0;display:flex;align-items:center;gap:10px}
@@ -4338,6 +4355,7 @@ body.v167home #content{padding-top:0}
 .h7 h1.h7-g{font-size:clamp(var(--fs-3xl),3.2vw,34px);font-weight:var(--fw-semibold);letter-spacing:var(--ls-display);margin:0 0 4px;text-align:center}
 .h7 .h7-sub{color:var(--ink-2);margin:0 0 22px;text-align:center;font-size:var(--fs-md)}
 .h7-sub>*+*::before{content:"· ";color:var(--ink-3)}
+.h7-sub a[data-h7go]{color:inherit;text-decoration:none;border-bottom:1px dotted var(--ink-3)}.h7-sub a[data-h7go]:hover{color:var(--accent);border-bottom-color:var(--accent)}.h7-sub a.od{border-bottom-color:var(--s-blocked)}
 .h7-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px;max-width:760px}
 .h7-chips button{border:1px solid var(--line);background:var(--panel);color:var(--ink-2);border-radius:var(--radius-2xl);padding:6px 13px;font-size:var(--fs-sm);cursor:pointer}
 .h7-chips button:hover{border-color:var(--accent);color:var(--accent)}
@@ -6496,7 +6514,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v582 · 2026-11-26";
+const BUILD = "v593 · 2026-11-27";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -15836,12 +15854,280 @@ let docMap=null, docMarkers=null, docFit=false, docKeepView=false;
    file-type badge (or a Drive thumbnail for photos), title, date · category · sender, and direct links. */
 const IMG_EXT = /^(png|jpe?g|gif|heic|webp|bmp|tiff?)$/i;
 const docExt = d => { const e=((d.filename||"").match(/\.([a-z0-9]{2,5})$/i)||[])[1]; return (e||extOf(d)||"file").toLowerCase(); };
+/* ── T-27-03604: Group by tax map. The City's tax map index is 98 squares; with Group by › Tax map the Documents map shows one bubble in the middle of each square, its number the
+   documents located inside it (each counted once), and anything outside the squares stays as its own pins and bubbles. Zoomed in to TAXZ the pins take over; clicking a square's bubble lists its
+   documents, shows only those on the map and zooms to the square. The squares are read from the tax map layer in the City's ArcGIS group by the first person signed in to it and kept in
+   the database (doc_tax_sheets) for everybody. ── */
+const TAXZ = 16;
+UI.documents.group = (()=>{ try{ return localStorage.getItem("eos_doc_group")==="tax" ? "tax" : "near"; }catch{ return "near"; } })();
+let docTaxLayer=null, docTaxOutline=null;
+const docTaxOn = () => UI.documents.group==="tax" && !!(D.taxSheets&&D.taxSheets.length) && !!docMap && docMap.getZoom()<TAXZ && !UI.documents.geoIds;
+const taxPip = (rings,x,y) => { let c=false; for(const r of rings){ for(let i=0,j=r.length-1;i<r.length;j=i++){ const xi=r[i][0], yi=r[i][1], xj=r[j][0], yj=r[j][1]; if((yi>y)!==(yj>y) && x<(xj-xi)*(y-yi)/(yj-yi)+xi) c=!c; } } return c; };
+function docTaxPrep(rows){
+  return (rows||[]).filter(r=>r && Array.isArray(r.rings) && r.rings.length).map(r=>{ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; r.rings.forEach(g=>g.forEach(q=>{ x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); }));
+    return { sheet:String(r.sheet??r.label), label:String(r.label??r.sheet), rings:r.rings, bb:[x0,y0,x1,y1], lat:r.lat!=null?+r.lat:(y0+y1)/2, lng:r.lng!=null?+r.lng:(x0+x1)/2 }; });
+}
+/* read the squares from the tax map layer in the ArcGIS group (needs someone signed in to ArcGIS) */
+async function docTaxFromArcGIS(){
+  if(!agolSession() && !(await agolRefresh())) throw new Error("The tax map squares are not loaded yet. Sign in to ArcGIS on the GIS tab once; they are then read from the tax map layer and kept for everyone.");
+  if(!D.gisLayers || !D.gisLayers.length) await loadGis();
+  const cand=(D.gisLayers||[]).filter(l=>l.service_url && /tax[\s_-]*map|taxmap|tax[\s_-]*sheet|map[\s_-]*sheet|tax[\s_-]*index|map[\s_-]*index/i.test(`${l.name||""} ${typeof layerLabel==="function"?layerLabel(l):""}`));
+  if(!cand.length) throw new Error("No tax map layer was found in the ArcGIS group (looked for a layer named like “Tax Map”). Tell Eric the layer's name.");
+  let best=null; for(const l of cand){ try{ const c=(await agolFetch(`${l.service_url}/query?where=1%3D1&returnCountOnly=true&f=json`)).count; const sc=Math.abs((c||0)-98); if(c>0 && (!best || sc<best.sc)) best={l,c,sc}; }catch{} }
+  if(!best) throw new Error("The tax map layer could not be read from ArcGIS.");
+  const j=await agolFetch(`${best.l.service_url}/query?where=1%3D1&outFields=*&returnGeometry=true&outSR=4326&resultRecordCount=1000&f=json`);
+  const fs=j.fields||[], sys=/^(OBJECTID|FID|Shape|GlobalID|Creat|Edit|last_edited)/i, strs=fs.filter(f=>f.type==="esriFieldTypeString" && !sys.test(f.name));
+  const lf=(fs.find(f=>/^(tax)?_?map_?(no|num|number|id|sheet)?$/i.test(f.name))||fs.find(f=>/sheet/i.test(f.name))||fs.find(f=>/map/i.test(f.name)&&!sys.test(f.name))||strs[0]||fs.find(f=>/^OBJECTID$/i.test(f.name))||{}).name;
+  const by=new Map(), r6=v=>Math.round(v*1e6)/1e6;
+  (j.features||[]).forEach((f,i)=>{ const rings=f.geometry&&f.geometry.rings; if(!rings) return; const lab=String((lf&&f.attributes[lf]!=null?f.attributes[lf]:"")||"").trim()||String(i+1);
+    const e=by.get(lab)||{sheet:lab,label:lab,rings:[]}; rings.forEach(g=>e.rings.push(g.map(q=>[r6(q[0]),r6(q[1])]))); by.set(lab,e); });
+  const rows=[...by.values()].map(e=>{ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9; e.rings.forEach(g=>g.forEach(q=>{ x0=Math.min(x0,q[0]); x1=Math.max(x1,q[0]); y0=Math.min(y0,q[1]); y1=Math.max(y1,q[1]); })); return {...e, lat:r6((y0+y1)/2), lng:r6((x0+x1)/2)}; });
+  if(!rows.length) throw new Error("The tax map layer had no squares to read.");
+  rpc("eos_tax_sheets_save",{p:rows}).then(()=>editToast(`Tax map: ${rows.length} squares read from ArcGIS and saved for everyone`)).catch(e=>editToast("The tax map squares loaded, but could not be saved for everyone: "+edError(e.message)));
+  return rows;
+}
+async function docTaxLoad(){
+  if(D.taxSheets && D.taxSheets.length) return D.taxSheets;
+  if(D._taxBusy) return D._taxBusy;
+  D._taxBusy=(async()=>{ try{ let rows=[]; try{ rows=await rpc("eos_tax_sheets",{}); }catch{} if(!Array.isArray(rows)||!rows.length) rows=await docTaxFromArcGIS();
+      D.taxSheets=docTaxPrep(rows); D._taxAsg=null; if(!D.taxSheets.length) throw new Error("No tax map squares could be read."); return D.taxSheets; } finally{ D._taxBusy=null; } })();
+  return D._taxBusy;
+}
+/* which square each place is in (a place in two overlapping squares goes to the one whose middle is nearer) */
+function docTaxFor(base){
+  const T=D.taxSheets, c=D._taxAsg; if(c && c.T===T && c.base===base) return c.list;
+  const list=base.map(bg=>{ let best=-1, bd=1e18; T.forEach((S,i)=>{ if(bg.lng<S.bb[0]||bg.lng>S.bb[2]||bg.lat<S.bb[1]||bg.lat>S.bb[3]) return; if(!taxPip(S.rings,bg.lng,bg.lat)) return; const d=(bg.lng-S.lng)**2+(bg.lat-S.lat)**2; if(d<bd){ bd=d; best=i; } }); return best; });
+  D._taxAsg={T,base,list}; return list;
+}
+/* the squares' bubbles: one marker each, not clustered */
+function docTaxPaint(sd){
+  if(!docMap) return; if(!docTaxLayer) docTaxLayer=L.layerGroup().addTo(docMap); docTaxLayer.clearLayers(); if(!sd) return;
+  const age=docAgeMode();
+  sd.forEach((v,si)=>{ const S=D.taxSheets[si], docs=[...v.docs.values()], n=docs.length; if(!n) return;
+    let yr; if(age){ const ys=docs.map(docYear).filter(y=>y!=null); yr=ys.length?ys.reduce((a,b)=>a+b,0)/ys.length:null; }
+    const m=L.marker([S.lat,S.lng],{icon:docHeatIcon(n,yr), title:`Tax map ${S.label} · ${n.toLocaleString()} document${n===1?"":"s"}`, riseOnHover:true});
+    m._tax={si,docs,places:v.places}; m.on("click",()=>docTaxClick(m)); docTaxLayer.addLayer(m); });
+}
+function docTaxClick(m){
+  const {si,docs,places}=m._tax, S=D.taxSheets[si]; ddfHide(0);
+  docDockOpen({ key:"tax:"+S.sheet, cluster:true, tax:S.label, taxIdx:si, est:"Tax map "+S.label, place:null, places, docs, all:docs, taxBounds:L.latLngBounds([[S.bb[1],S.bb[0]],[S.bb[3],S.bb[2]]]) });
+}
+function docTaxOutlineSet(si, bi){   // a tax map square (si) or a building's footprint (bi) is drawn while its documents are listed
+  if(docTaxOutline && docMap){ try{ docMap.removeLayer(docTaxOutline); }catch{} } docTaxOutline=null; const seq=++docBldgSeq;
+  const B=bi!=null && D.bldgs && D.bldgs[bi];
+  const draw=(rings,c,b)=>{ if(seq!==docBldgSeq || !docMap || !rings || !rings.length) return; if(docTaxOutline){ try{ docMap.removeLayer(docTaxOutline); }catch{} }
+    docTaxOutline=L.polygon(rings.map(r=>r.map(q=>[q[1],q[0]])),{color:c,weight:b?3:2,dashArray:b?null:"6 5",fillColor:c,fillOpacity:b?.14:.06,interactive:false}).addTo(docMap); };
+  if(B){ if(B.rings) draw(B.rings,"#1F6F78",true); else rpc("eos_footprint_outline",{ p_asset:B.asset_id }).then(r=>{ B.rings=r; draw(r,"#1F6F78",true); }).catch(()=>{}); return; }
+  const S=si!=null && D.taxSheets && D.taxSheets[si]; if(S) draw(S.rings,"#6d4ad8",false);
+}
+/* T-27-03609 — Buildings view, automatic. The building footprints are read once from the ArcGIS Facilities layer (by whoever first opens this view while signed in to ArcGIS) and kept for
+   everyone in the database (doc_footprints, as geometry). The database then tags the plans inside or right beside each building (eos_footprint_match); it runs again whenever the view is
+   opened (at most once an hour), so new documents are picked up. The view shows only tagged documents: a pin on each building, click it for that building's documents and its outline. */
+let docBldgSeq=0;
+function docBldgPrep(rows){
+  return (rows||[]).filter(r=>r && Array.isArray(r.bb)).map(r=>({ asset_id:r.asset_id, layer:r.layer, label:r.label||r.asset_id, bb:r.bb, lat:+r.lat, lng:+r.lng, area:r.area, docs:r.docs||[], rings:null }));
+}
+const docBldgSay = msg => { const el=document.getElementById("docMapNote"); if(el) el.textContent=msg; };
+/* read the footprints from ArcGIS and save them (needs someone signed in to ArcGIS who may edit documents) */
+async function docBldgFromArcGIS(){
+  if(!agolSession() && !(await agolRefresh())){ editToast("The building footprints are loaded once from ArcGIS. Sign in to ArcGIS on the GIS tab, then open the Buildings view again."); return false; }
+  if(!D.gisLayers || !D.gisLayers.length) await loadGis();
+  const name=l=>`${l.name||""} ${typeof layerLabel==="function"?layerLabel(l):""}`, poly=(D.gisLayers||[]).filter(l=>l.service_url && l.geometry==="polygon");
+  let cand=poly.filter(l=>/^\s*facilit/i.test((typeof layerLabel==="function"?layerLabel(l):"")||l.name)); if(!cand.length) cand=poly.filter(l=>/facilit|building|footprint/i.test(name(l)));
+  let best=null; for(const l of cand){ const idf=astIdFieldOf(l); if(!idf) continue; try{ const c=(await agolFetch(`${l.service_url}/query?where=1%3D1&returnCountOnly=true&f=json`)).count||0; if(c>0 && (!best || c>best.c)) best={l,idf,c}; }catch{} }
+  if(!best){ editToast("No building layer (named Facilities, with an asset ID) was found in the ArcGIS group."); return false; }
+  const l=best.l, oidF=l.oid_field||"OBJECTID", have=l.all_fields||[], keep=["STRUCT_ID","COMMENTS","OWNER","AREA_SQ_FT","Associated_Parcel"].map(k=>have.find(f=>String(f).toLowerCase()===k.toLowerCase())).filter(Boolean);
+  const fields=[...new Set([oidF,best.idf,...keep])], r6=v=>Math.round(v*1e6)/1e6;
+  let off=0, read=0, saved=0, batch=[];
+  const flush=async()=>{ if(!batch.length) return; const b=batch; batch=[]; const r=await rpc("eos_footprint_save",{ p:b }); saved+=(r&&r.saved)||0; };
+  for(let i=0;i<300;i++){
+    const j=await agolPost(`${l.service_url}/query`,{ where:"1=1", outFields:fields.join(","), returnGeometry:"true", outSR:"4326", geometryPrecision:"6", resultOffset:String(off), resultRecordCount:"2000", orderByFields:oidF });
+    const fs=j.features||[];
+    for(const f of fs){ const a=f.attributes||{}, rings=f.geometry&&f.geometry.rings; if(!rings||!rings.length) continue;
+      const id=String(a[best.idf]??"").trim()||`${l.name}:${a[oidF]}`, at={}; keep.forEach(k=>{ if(a[k]!=null && a[k]!=="") at[k]=a[k]; }); at[best.idf]=id;
+      batch.push({ asset_id:id, layer:l.name, label:"", rings:rings.map(g=>g.map(q=>[r6(q[0]),r6(q[1])])), oid:a[oidF], attrs:at, area:a.AREA_SQ_FT!=null?+a.AREA_SQ_FT:null });
+      if(batch.length>=300) await flush(); }
+    read+=fs.length; docBldgSay(`Reading building footprints from ArcGIS… ${read.toLocaleString()} of ${best.c.toLocaleString()} (one time only)`);
+    if(!fs.length || !j.exceededTransferLimit) break; off+=fs.length;
+  }
+  await flush();
+  if(saved) editToast(`Building footprints: ${saved.toLocaleString()} read from ArcGIS and saved for everyone`);
+  return saved>0;
+}
+/* the parcels (lots) from the ArcGIS parcel layer, kept for everyone: a plan that names a map-lot reaches its building through the parcel (needs the same ArcGIS sign-in) */
+async function docBldgParcels(){
+  if(!agolSession() && !(await agolRefresh())) return false;
+  if(!D.gisLayers || !D.gisLayers.length) await loadGis();
+  const P=typeof dmParcelLayer==="function" ? dmParcelLayer() : null; if(!P) return false;   // no usable parcel layer: map-lot tagging is simply not available
+  const l=P.l, oidF=l.oid_field||"OBJECTID", fields=[...new Set([oidF,P.idf,P.mf,P.lf,P.af,P.nf,P.sf,P.of].filter(Boolean))], r6=v=>Math.round(v*1e6)/1e6;
+  let total=0; try{ total=(await agolFetch(`${l.service_url}/query?where=1%3D1&returnCountOnly=true&f=json`)).count||0; }catch{}
+  let off=0, read=0, saved=0, batch=[];
+  const flush=async()=>{ if(!batch.length) return; const b=batch; batch=[]; const r=await rpc("eos_parcel_save",{ p:b }); saved+=(r&&r.saved)||0; };
+  for(let i=0;i<300;i++){
+    const j=await agolPost(`${l.service_url}/query`,{ where:"1=1", outFields:fields.join(","), returnGeometry:"true", outSR:"4326", geometryPrecision:"6", resultOffset:String(off), resultRecordCount:"2000", orderByFields:oidF });
+    const fs=j.features||[];
+    for(const f of fs){ const a=f.attributes||{}, rings=f.geometry&&f.geometry.rings; if(!rings||!rings.length) continue;
+      const k=dmParcelKeys(P.idf?a[P.idf]:null, P.mf?a[P.mf]:null, P.lf?a[P.lf]:null); if(!k) continue;
+      const addr=P.nf&&P.sf&&a[P.nf]!=null&&a[P.sf] ? `${a[P.nf]} ${a[P.sf]}` : (P.af?a[P.af]:"");
+      batch.push({ layer:l.name, oid:a[oidF], pid:P.idf?String(a[P.idf]??""):`${a[P.mf]}-${a[P.lf]}`, k_exact:k.exact, k_base:k.base, addr:String(addr||"").trim(), owner:P.of?String(a[P.of]??"").trim():"", rings:rings.map(g=>g.map(q=>[r6(q[0]),r6(q[1])])) });
+      if(batch.length>=300) await flush(); }
+    read+=fs.length; docBldgSay(`Reading parcels from ArcGIS… ${read.toLocaleString()}${total?` of ${total.toLocaleString()}`:""} (one time only)`);
+    if(!fs.length || !j.exceededTransferLimit) break; off+=fs.length;
+  }
+  await flush();
+  if(saved) editToast(`Parcels: ${saved.toLocaleString()} read from ArcGIS and saved for everyone`);
+  return saved>0;
+}
+/* T-27-03609: four views on the same buildings, each a filter on how a plan is related to the building (document_assets.relation) and how that was found (basis).
+   Buildings = plans that SHOW the building (its floor plans, elevations, additions, or a site plan of how it sits on the property: shape or the plan set's own name, and the sheet's type says so);
+   Facilities = plan sets that SERVE the facility (a track, a pump station, a tank on the property, found from the set's own project name) and the civil drawings cross-referenced to it;
+   Addresses = every plan at the building's street address (or located inside / beside it), whatever it shows; Lots = every plan on its lot. Each plan set tags all its sheets together. */
+const DOC_BLDG_VIEWS = {
+  bldg:{ relation:["shows"] },
+  fac:{ relation:["serves","cross_ref"] },
+  baddr:{ basis:["address","geometry"] },
+  blot:{ basis:["map_lot"] } };
+const docIsBldg = g => !!DOC_BLDG_VIEWS[g];
+async function docBldgLoad(force, view="bldg"){
+  D.bldgsBy ||= {}; D._bldgBusyBy ||= {}; const basis=view, vw=DOC_BLDG_VIEWS[view]||DOC_BLDG_VIEWS.bldg;
+  if(D.bldgsBy[basis] && !force) return D.bldgsBy[basis];
+  if(D._bldgBusyBy[basis]) return D._bldgBusyBy[basis];
+  D._bldgBusyBy[basis]=(async()=>{ try{
+    const get=async()=>(await rpc("eos_footprints", { p_basis:vw.basis||["geometry"], p_relation:vw.relation||null }))||{};
+    let r=await get(); const can=typeof canEditWork==="function" && canEditWork();
+    if(can){   // someone who may tag documents: bring the footprints in if there are none, then let the database tag what is new (at most once an hour)
+      let loaded=false, ploaded=false; if(!(r.n>0)){ loaded=await docBldgFromArcGIS(); }
+      if((r.n>0 || loaded) && !(r.np>0) && !D._bldgParcTried){ D._bldgParcTried=true; try{ ploaded=await docBldgParcels(); }catch(e){ if(e&&e.code==="signed_out") D._bldgParcTried=false; } }   // the parcels for the map-lot route; a failure here never stops the buildings
+      if(r.n>0 || loaded){ if(loaded || ploaded || !D._bldgMatchAt || Date.now()-D._bldgMatchAt>3600e3){
+          // each route is its own call (the server cuts a call off at 8 seconds) and a failure in one never stops the view: it shows what is already tagged
+          docBldgSay("Finding the plans that belong to each building…"); D._bldgMatchAt=Date.now();
+          let m=null, pm=null; try{ m=await rpc("eos_footprint_match",{}); }catch(e){ console.warn("building match:",e&&e.message); }
+          docBldgSay("Finding the plans that name a map-lot…"); try{ pm=await rpc("eos_parcel_match",{}); }catch(e){ console.warn("map-lot match:",e&&e.message); }
+          docBldgSay("Tying plan sets to the facilities they serve…"); try{ await rpc("eos_set_associate",{}); }catch(e){ console.warn("set association:",e&&e.message); }
+          const att=((m&&m.attached)||0)+((pm&&pm.attached)||0), sug=((m&&m.suggested)||0)+((pm&&pm.suggested)||0);
+          if(loaded || ploaded || att || sug) r=await get();
+          if(att||sug) editToast(`Buildings: ${att.toLocaleString()} documents tagged to their building${sug?`, ${sug.toLocaleString()} more suggested for review`:""}`); } }
+    }
+    else if(!(r.n>0)) editToast("The building footprints have not been loaded yet. Someone who edits documents opens this view once, signed in to ArcGIS, and they load by themselves.");
+    D.bldgsBy[basis]=docBldgPrep(r.buildings); return D.bldgsBy[basis]; } finally{ D._bldgBusyBy[basis]=null; } })();
+  return D._bldgBusyBy[basis];
+}
+const docBldgIndex = () => { const c=D._bldgIx; if(c && c.src===D.docPoints) return c.m; const m=new Map(); (D.docPoints||[]).forEach(p=>{ if(!m.has(p.id)) m.set(p.id,p); }); D._bldgIx={src:D.docPoints,m}; return m; };
+/* a building's documents as the map is now filtered (type, dates, the list's search); "attached" = attached by the match or confirmed, not just suggested */
+function docBldgDocs(B){
+  const u=UI.documents, only=u.only, ix=docBldgIndex(), docs=[]; let sug=0;
+  B.docs.forEach(([id,st])=>{ const p=ix.get(id); if(!p) return; if(u.bldgAtt && st==="suggested") return;
+    if(!(docTypePass(p) && (!only||only.has(p.id)) && docTlPass(p))) return; docs.push(p); if(st==="suggested") sug++; });
+  return { docs, sug };
+}
+/* one pin for each building that has documents; they go through the same pins, heat-map bubbles, bubbles-by-type and results bar as every other place */
+function docBldgGroups(groups){
+  const u=UI.documents, seen=new Set(); let nb=0;
+  D.bldgs.forEach((B,bi)=>{ const {docs,sug}=docBldgDocs(B); if(!docs.length) return; docs.forEach(d=>seen.add(d.id)); nb++;
+    groups.set("bldg:"+B.asset_id,{ key:"bldg:"+B.asset_id, lat:B.lat, lng:B.lng, place:B.label, est:B.label, bldg:B.label, bldgId:B.asset_id, bldgIdx:bi, docs, all:docs, part:true, sug,
+      taxBounds:L.latLngBounds([[B.bb[1],B.bb[0]],[B.bb[3],B.bb[2]]]).pad(.6) }); });
+  u.bldgStat={ docs:seen.size, n:nb, of:D.bldgs.length };
+}
+async function docSetGroup(v){
+  const u=UI.documents; if(v===u.group) return;
+  const keep=x=>x==="near"||x==="tax", prev=u.group, was=(()=>{ try{ return localStorage.getItem("eos_doc_group"); }catch{ return null; } })();
+  const undo=()=>{ u.group=prev; try{ if(was!=null) localStorage.setItem("eos_doc_group",was); }catch{} docBarSync(); };
+  if(docIsBldg(v)){ try{ D.bldgs=await docBldgLoad(false, v); }catch(e){ editToast("The buildings could not be loaded: "+edError(e.message)); docMapNoteSync(); return; }   // found first: the map stays as it was while the buildings load
+    if(!D.bldgs.length) editToast({ blot:"No plans are matched to a building through a map-lot yet (the parcels load once, by someone signed in to ArcGIS).", baddr:"No plans are matched to a building by address yet.", fac:"No plan sets are tied to a facility yet.", bldg:"No plans that show a building were found yet." }[v]||"Nothing is tagged yet."); }
+  u.group=v; if(keep(v)) try{ localStorage.setItem("eos_doc_group",v); }catch{} docBarSync();
+  if(v==="tax"){ try{ await docTaxLoad(); }catch(e){ undo(); editToast(String(e.message||e)); return; } }
+  if(DD.grp) docDockClear();
+  paintDocMap(); docMapNoteSync();
+}
+/* T-27-03608 — view types. The A–Z strip under the map's bar: a letter for each view type (T = Tax map, N = Nearby, …); click a letter and its views drop down, click one to switch.
+   A new kind of view (another geometry to group by) is one more row here and a branch in paintDocMap. */
+const DOC_VIEWS=[
+  {key:"bench",label:"Benchmarks",hint:"Only documents that show survey monuments (benchmarks, bounds, drill holes…)"},
+  {key:"baddr",label:"Addresses",hint:"Plans at a building's street address, or located inside or beside it, whatever they show. Its own tags, separate from Buildings"},
+  {key:"bldg",label:"Buildings",hint:"Plans that show the building: its floor plans, elevations and additions, or a site plan of how it sits on the property. Suggested until someone confirms them; confirm one sheet and the whole plan set follows"},
+  {key:"fac",label:"Facilities",hint:"Plan sets for a facility on the grounds (a track, pump station, water tank, park) tied to it from the set's own project name, with its civil drawings cross-referenced"},
+  {key:"blot",label:"Lots",hint:"Plans on the building's lot, whatever they show (matched by map-lot through the parcel). Its own tags, separate from Buildings"},
+  {key:"near",label:"Nearby",hint:"Documents at the same spot (within 20 feet) share a bubble"},
+  {key:"tax",label:"Tax map",hint:"One bubble in the middle of each tax map square"} ];
+const docViewLetter=v=>v.label.charAt(0).toUpperCase();
+/* the view on now: Benchmarks is the survey-monument filter (feat); the others are how the bubbles are grouped */
+const docViewKey=()=>UI.documents.feat ? "bench" : UI.documents.group;
+async function docSetView(k){
+  const u=UI.documents;
+  if(k==="bench"){ if(u.feat && !u.feat.size) return;
+    if(u.group!=="near") u.group="near";   // the benchmark filter works on the ordinary pins; the saved Nearby / Tax map choice is left as it was
+    u.feat=new Set(); u.allOff=false; if(DD.grp) docDockClear(); docBarSync(); paintDocMap(); docMapNoteSync(); docChips(); runDocSearch(u.q); return; }
+  const had=!!u.feat; if(had) u.feat=null;
+  if(k===u.group){ if(had){ docBarSync(); paintDocMap(); docChips(); runDocSearch(u.q); } return; }
+  await docSetGroup(k); if(had){ docChips(); runDocSearch(u.q); }
+}
+function docBenchKinds(){ const kc={}; (D.docPoints||[]).forEach(d=>{ if(d.survey_monuments) (d.monument_types||[]).forEach(t=>{ kc[t]=(kc[t]||0)+1; }); }); return MON_TYPES.filter(t=>kc[t]).map(t=>[t,kc[t]]); }
+function docViewsHTML(){
+  const cur=DOC_VIEWS.find(v=>v.key===docViewKey()), cl=cur&&docViewLetter(cur);
+  return `<div id="docViews" class="doc-views" role="toolbar" aria-label="View type, A to Z">${"ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(c=>{
+    const vs=DOC_VIEWS.filter(v=>docViewLetter(v)===c);
+    return `<button type="button" class="dv-l${vs.length?" has":""}${c===cl?" on":""}" data-dvl="${c}" aria-haspopup="menu" aria-expanded="false"${c===cl?' aria-current="true"':""} title="${vs.length?vs.map(v=>v.label).join(", "):"No view starting with "+c+" yet"}">${c}</button>`; }).join("")}</div>`;
+}
+function docViewsClose(){
+  document.getElementById("dvMenu")?.remove();
+  document.querySelectorAll("#docViews .dv-l[aria-expanded=true]").forEach(b=>b.setAttribute("aria-expanded","false"));
+}
+function docViewsOpen(btn,kbd){
+  const strip=document.getElementById("docViews"); if(!strip) return;
+  const c=btn.dataset.dvl, same=document.getElementById("dvMenu")?.dataset.l===c; docViewsClose(); if(same) return;
+  const m=document.createElement("div"); m.id="dvMenu"; m.className="dv-menu"; m.dataset.l=c; m.setAttribute("role","menu");
+  strip.appendChild(m); btn.setAttribute("aria-expanded","true"); docViewsMenuFill(m);
+  const sb=strip.getBoundingClientRect(), bb=btn.getBoundingClientRect(), w=m.offsetWidth;
+  m.style.left=Math.max(4,Math.min(bb.left-sb.left+bb.width/2-w/2, sb.width-w-4))+"px";
+  if(kbd) m.querySelector(".dv-i.on,.dv-i")?.focus();
+}
+/* the menu for a letter: its views, and under the one that is on, its own choices (Benchmarks: the kinds of monument; Buildings: attached only, Add buildings) */
+function docViewsMenuFill(m){
+  const c=m.dataset.l, vs=DOC_VIEWS.filter(v=>docViewLetter(v)===c), g=docViewKey(), u=UI.documents;
+  m.innerHTML = vs.length ? vs.map(v=>{ const on=v.key===g;
+    const sub = v.key==="bench" && on ? docBenchKinds().map(([t,n])=>`<button type="button" role="menuitemcheckbox" class="dv-i dv-sub${u.feat&&u.feat.has(t)?" on":""}" data-dvkind="${esc(t)}" aria-checked="${!!(u.feat&&u.feat.has(t))}"><b>${esc(t[0].toUpperCase()+t.slice(1))}</b><small>${n.toLocaleString()} document${n===1?"":"s"}</small></button>`).join("")
+      : DOC_BLDG_VIEWS[v.key] ? `${on?`<button type="button" role="menuitemcheckbox" class="dv-i dv-sub${u.bldgAtt?" on":""}" data-dvopt="att" aria-checked="${!!u.bldgAtt}"><b>Attached and confirmed only</b><small>Leave out tags still waiting for review</small></button>`:""}` : "";
+    return `<button type="button" role="menuitemradio" class="dv-i${on?" on":""}" data-dvk="${v.key}" aria-checked="${on}"><b>${v.label}</b><small>${v.hint}</small></button>${sub}`; }).join("")
+    : `<div class="dv-none">No view starting with ${c} yet</div>`;
+}
+function docViewsSync(){
+  const cur=DOC_VIEWS.find(v=>v.key===docViewKey()), cl=cur&&docViewLetter(cur);
+  document.querySelectorAll("#docViews .dv-l").forEach(b=>{ const on=b.dataset.dvl===cl; b.classList.toggle("on",on); if(on) b.setAttribute("aria-current","true"); else b.removeAttribute("aria-current"); });
+}
+function docViewsWire(){
+  const s=document.getElementById("docViews"); if(!s) return;
+  s.addEventListener("click",e=>{
+    e.stopPropagation();
+    const u=UI.documents, mn=document.getElementById("dvMenu");
+    const kd=e.target.closest("[data-dvkind]"); if(kd){ const t=kd.dataset.dvkind; u.feat ||= new Set(); u.feat.has(t)?u.feat.delete(t):u.feat.add(t); u.allOff=false; paintDocMap(); docChips(); runDocSearch(u.q); docBarSync(); if(mn) docViewsMenuFill(mn); return; }   // a kind of monument: the menu stays open to pick more
+    const op=e.target.closest("[data-dvopt]"); if(op){ u.bldgAtt=!u.bldgAtt; u._msig=null; paintDocMap(); docMapNoteSync(); if(mn) docViewsMenuFill(mn); return; }
+    const i=e.target.closest("[data-dvk]"); if(i){ const k=i.dataset.dvk, b=s.querySelector(`.dv-l[data-dvl="${mn?.dataset.l}"]`); docViewsClose(); if(e.detail===0) b?.focus(); docSetView(k); return; }
+    const b=e.target.closest("[data-dvl]"); if(b) docViewsOpen(b,e.detail===0);
+  });
+  s.addEventListener("keydown",e=>{
+    const L=[...s.querySelectorAll(".dv-l")], inMenu=e.target.closest(".dv-menu"), cur=e.target.closest(".dv-l");
+    if(e.key==="Escape"){ const l=document.getElementById("dvMenu")?.dataset.l; docViewsClose(); if(l) s.querySelector(`.dv-l[data-dvl="${l}"]`)?.focus(); return; }
+    if(inMenu){ const it=[...inMenu.querySelectorAll(".dv-i")], ix=it.indexOf(e.target.closest(".dv-i"));
+      if(e.key==="ArrowDown"){ e.preventDefault(); it[(ix+1)%it.length]?.focus(); } else if(e.key==="ArrowUp"){ e.preventDefault(); it[(ix-1+it.length)%it.length]?.focus(); } return; }
+    if(!cur) return; const ix=L.indexOf(cur);
+    if(e.key==="ArrowRight"){ e.preventDefault(); docViewsClose(); L[Math.min(L.length-1,ix+1)].focus(); }
+    else if(e.key==="ArrowLeft"){ e.preventDefault(); docViewsClose(); L[Math.max(0,ix-1)].focus(); }
+    else if(e.key==="Home"){ e.preventDefault(); docViewsClose(); L[0].focus(); }
+    else if(e.key==="End"){ e.preventDefault(); docViewsClose(); L[L.length-1].focus(); }
+    else if(e.key==="ArrowDown"){ e.preventDefault(); docViewsOpen(cur,true); }
+  });
+  if(!window._dvOut){ window._dvOut=1;
+    document.addEventListener("click",e=>{ if(!e.target.closest("#docViews")) docViewsClose(); });
+    document.addEventListener("keydown",e=>{ if(e.key==="Escape" && document.getElementById("dvMenu") && !e.target.closest?.("#docViews")) docViewsClose(); }); }
+}
 /* T-27-03600 — the bar along the top of the Documents map: the count, Plans, the timeline, Types (the legend) and the basemap, in one slim row. */
 function docBarWire(){
+  docViewsWire();
   const b=document.getElementById("docLegBtn"); if(!b) return;
   b.addEventListener("click",e=>{ e.stopPropagation(); UI.documents.legendClosed=!UI.documents.legendClosed; const lg=document.getElementById("docLegend"); if(lg) lg.classList.toggle("closed",!!UI.documents.legendClosed); docBarSync(); });
 }
 function docBarSync(){
+  docViewsSync();
   const b=document.getElementById("docLegBtn"); if(!b) return; const u=UI.documents, n=(u.cats?u.cats.size:0)+(u.subs?u.subs.size:0)+(u.feat?1:0);
   const sp=b.querySelector("span"); if(sp) sp.textContent = u.allOff&&!n ? "Types · none" : n ? `Types · ${n} on` : "Types";
   b.classList.toggle("k-on",!u.legendClosed); b.setAttribute("aria-expanded",String(!u.legendClosed));
@@ -15887,9 +16173,9 @@ function docDockPaint(){
   const maxH=Math.max(160, Math.round((($("#docStage")||{}).clientHeight||600)-160)), h=Math.min(maxH, Math.max(150, DD.h||Math.round(window.innerHeight*0.36)));
   el.hidden=false; el.classList.toggle("min",DD.min); el.style.height=DD.min?"":h+"px";
   el.innerHTML=`<div class="dd-grip" role="separator" aria-orientation="horizontal" aria-label="Drag to change the height" tabindex="0"></div>
-    <div class="dd-head"><div class="dd-ttl"><b>${g.cluster?`${n.toLocaleString()} document${n===1?"":"s"} in this area`:esc(g.est||g.place||"Location")}</b><span>${g.cluster?`at ${g.places.toLocaleString()} place${g.places===1?"":"s"} · only these show on the map`:`${n} document${n===1?"":"s"} here${g.est&&g.place?` · ${esc(g.place)}`:""}${g.multi?` · ${g.pl.size} places within 20 feet`:""} · only these show on the map`}</span></div>
+    <div class="dd-head"><div class="dd-ttl"><b>${g.tax?`Tax map ${esc(g.tax)} · ${n.toLocaleString()} document${n===1?"":"s"}`:g.bldg?`${esc(g.bldg)} · ${n.toLocaleString()} document${n===1?"":"s"}`:g.cluster?`${n.toLocaleString()} document${n===1?"":"s"} in this area`:esc(g.est||g.place||"Location")}</b><span>${g.cluster?`at ${g.places.toLocaleString()} place${g.places===1?"":"s"} · only these show on the map`:`${n} document${n===1?"":"s"} here${g.est&&g.place&&!g.bldg?` · ${esc(g.place)}`:""}${g.multi?` · ${g.pl.size} places within 20 feet`:""} · only these show on the map`}</span></div>
       <div class="dd-mix" role="img" aria-label="${esc(cats.map(([c,k])=>`${k} ${c}`).join(", "))}">${cats.map(([c,k])=>`<button type="button" class="dd-seg" data-ddtab="${esc(c)}" style="flex:${k};background:${docCatColor(c)}" title="${esc(c)} · ${k}" aria-label="${esc(c)}, ${k}"></button>`).join("")}</div>
-      <span class="grow"></span>${!g.cluster&&n>1&&g.place&&!g.multi?`<button type="button" class="tbtn" data-ddlist title="Show these ${n} in the list">Show in list</button>`:""}
+      <span class="grow"></span>${!g.cluster&&!g.bldg&&n>1&&g.place&&!g.multi?`<button type="button" class="tbtn" data-ddlist title="Show these ${n} in the list">Show in list</button>`:""}
       <button type="button" class="tbtn" data-ddzoom title="Zoom the map back to these">Zoom to these</button>${K.btn("Clear filter",{size:"sm",attrs:{"data-ddx":"",title:"Clear the filter: every document shows on the map again"}})}
       ${K.iconBtn(DD.min?"chev":"minimize",DD.min?"Show the results":"Fold the results",{attrs:{"data-ddmin":""}})}</div>
     <div class="k-tabsw dd-tabs"><button type="button" class="k-tabs-arr l" data-ktarr="-1" aria-label="Earlier tabs" hidden>${kIc("back")}</button><div class="k-tabs" role="tablist">${tabs.map(([k,l,c])=>`<button type="button" role="tab" class="k-tab dd-tab${k===DD.tab?" on":""}" aria-selected="${k===DD.tab}" data-ddtab="${esc(k)}">${k==="all"?"":`<span class="dl-sw dl-g" style="background:${docCatColor(k)}">${docGlyph(k)}</span>`}${esc(l)}<span class="k-tn">${c.toLocaleString()}</span></button>`).join("")}</div><button type="button" class="k-tabs-arr r" data-ktarr="1" aria-label="More tabs" hidden>${kIc("chev")}</button></div>
@@ -15900,7 +16186,7 @@ function docDockPaint(){
 }
 /* a click on a document pin (one listener on the whole marker group, not one on each of ten thousand pins) */
 function docPinClick(m){
-  const g=m._grp; if(!g) return; const docs=docFullDocs(g), open=Object.assign({},g,{docs});   // T-27-03598 / T-27-03599
+  const g=m._grp; if(!g) return; const docs=g.docs, open=Object.assign({},g,{docs,all:docs});   // the documents the pin shows (its number), so the bubbles and the list add up to it
   if(docs.length<2){ ddfHide(0); docDockOpen(open,{auto:true}); return; }   // one document: straight to its record
   if(DDF.src===m && DDF.el && DDF.el.childElementCount){ ddfHide(0); docDockOpen(open); }   // the pin again: list everything there
   else ddfShow(m);                                                                      // first click: open into its document types
@@ -15917,12 +16203,15 @@ function docDockGeo(g){
   const u=UI.documents; if(!docMap) return;
   if(!DD.prevView) DD.prevView={c:docMap.getCenter(), z:docMap.getZoom()};
   u.geoIds=new Set(g.docs.map(d=>d.id)); u.geoV=(u.geoV||0)+1; docFit=true;
+  docTaxOutlineSet(g.taxIdx, g.bldgIdx);
   paintDocMap();
   setTimeout(()=>{ try{ docMap.invalidateSize(); }catch{} docDockFit(); },180);   // after the bar has taken its room
 }
 /* zoom the map to the pins now showing (the open type's documents) */
 function docDockFit(){
-  const g=DD.grp; if(!g||!docMap) return; const ids=new Set((DD.tab==="all"?g.docs:g.docs.filter(d=>docCatOf(d)===DD.tab)).map(d=>d.id)), pts=[];
+  const g=DD.grp; if(!g||!docMap) return;
+  if(g.taxBounds){ docFit=true; try{ docMap.fitBounds(g.taxBounds,{padding:[24,24]}); }catch{} return; }   // a tax map square: fit the whole square
+  const ids=new Set((DD.tab==="all"?g.docs:g.docs.filter(d=>docCatOf(d)===DD.tab)).map(d=>d.id)), pts=[];
   docPins.forEach((pin,id)=>{ if(ids.has(id)) pts.push([pin.lat,pin.lng]); });
   if(!pts.length) return; docFit=true; try{ docMap.fitBounds(L.latLngBounds(pts),{padding:[70,70],maxZoom:18}); }catch{}
 }
@@ -15937,6 +16226,7 @@ function docDockClear(o={}){
   const u=UI.documents, pv=DD.prevView; DD.key=null; DD.grp=null; DD.prevView=null;
   const had=!!(u.geoIds || u.cats.size || (u.subs&&u.subs.size));
   u.geoIds=null; u.geoV=(u.geoV||0)+1; u.cats.clear(); u.subs=new Set(); u.allOff=false;
+  docTaxOutlineSet(null);
   docDockPaint(); if(had){ docChips(); docKeepView=!!(pv && !o.keepView); paintDocMap(); docKeepView=false; }
   if(pv && docMap && !o.keepView){ docFit=true; docMap.stop(); docMap.setView(pv.c,pv.z,{animate:false}); }
 }
@@ -15944,16 +16234,14 @@ function docDockClose(){ docDockClear(); }
 /* called after the pins are redrawn: the dock follows its place's documents, or goes if the place has none now */
 function docDockSync(groups){ if(!DD.key) return;
   const g=DD.grp; if(!g) return;
-  if(g.cluster){ const docs=docFullDocs(g); if(docs.length){ DD.grp=Object.assign({},g,{docs}); docDockPaint(); } else docDockClear({keepView:true}); return; }   /* a bubble's list keeps every type while the map is filtered */
-  const bg=D._docBase&&D._docBase.byKey&&D._docBase.byKey.get(DD.key); if(!bg){ docDockClear({keepView:true}); return; }
-  const docs=docFullDocs(bg); if(!docs.length){ docDockClear({keepView:true}); return; }
-  DD.grp=Object.assign({},bg,{docs}); docDockPaint(); }
+  const docs=docFullDocs(g); if(docs.length){ DD.grp=Object.assign({},g,{docs}); docDockPaint(); } else docDockClear({keepView:true});   /* the results keep what was clicked; only the search and the dates narrow them, and the type tabs stay */
+}
 /* T-27-03599 — click a document pin and it opens into a bubble for each kind of document there, with how many; click a bubble to load that kind into the results bar
    (and show only that kind on the map), or click the pin again to list everything there. Only on the document pins themselves, not on the heat-map bubbles that stand for many pins
    when the map is zoomed out. It opens on a click, not on hover (Eric, Nov 26). */
 const DDF = { el:null, t:0, src:null };
 function ddfCounts(src){
-  const m=new Map(); if(src._grp) docFullDocs(src._grp).forEach(d=>{ const c=docCatOf(d); m.set(c,(m.get(c)||0)+1); });
+  const m=new Map(); if(src._grp) src._grp.docs.forEach(d=>{ const c=docCatOf(d); m.set(c,(m.get(c)||0)+1); });
   const order=[...docCatNames(),"Uncategorized"], ix=c=>{ const i=order.indexOf(c); return i<0?99:i; };
   return [...m.entries()].sort((a,b)=>ix(a[0])-ix(b[0])||b[1]-a[1]);
 }
@@ -15963,7 +16251,7 @@ function ddfShow(src){
   if(!el || !el.isConnected){ el=DDF.el=document.createElement("div"); el.className="dd-fan"; docMap.getContainer().appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch{}
     el.addEventListener("mouseenter",()=>clearTimeout(DDF.t)); el.addEventListener("mouseleave",()=>ddfHide(150));
     el.addEventListener("click",e=>{ const b=e.target.closest("[data-fan]"); if(!b) return; const s=DDF.src; ddfHide(0);
-      if(s && s._grp){ docDockOpen(Object.assign({},s._grp,{docs:docFullDocs(s._grp)})); docDockPick(b.dataset.fan); } }); }
+      if(s && s._grp){ docDockOpen(Object.assign({},s._grp,{docs:s._grp.docs,all:s._grp.docs})); docDockPick(b.dataset.fan); } }); }
   const pt=docMap.latLngToContainerPoint(src.getLatLng()), n=cats.length, r=Math.max(58, Math.ceil(n*50/(2*Math.PI)));
   el.style.left=pt.x+"px"; el.style.top=pt.y+"px";
   el.innerHTML=cats.map(([c,k],i)=>{ const a=-Math.PI/2+i*2*Math.PI/n, x=Math.round(r*Math.cos(a)), y=Math.round(r*Math.sin(a));
@@ -16175,16 +16463,7 @@ function docSubToggle(key){
 }
 function docCatToggle(c){ const u=UI.documents; u.allOff=false; u.cats.has(c)?u.cats.delete(c):u.cats.add(c); if(u.subs) [...u.subs].forEach(k=>{ if(k.split(DOC_SEP)[0]===c) u.subs.delete(k); }); }
 const docSubLabel = k => { const q=k.split(DOC_SEP); return q.slice(1).join(" › "); };
-/* v433: Feature Types — below Document type. Survey monuments first; its kinds below it, each one a filter */
-function docFeatLegend(){
-  const ui=UI.documents, pts=D.docPoints||[], n=pts.filter(d=>d.survey_monuments).length; if(!n) return "";
-  const kc={}; pts.forEach(d=>{ if(d.survey_monuments) (d.monument_types||[]).forEach(t=>{ kc[t]=(kc[t]||0)+1; }); });
-  const f=ui.feat, open=(ui.legOpen ||= new Set()).has("feat:mon");
-  const kinds=MON_TYPES.filter(t=>kc[t]);
-  return `<div class="dl-h dl-feat-h"><b>Feature Types</b>${f?`<a href="#" data-dlfeat="">Clear</a>`:""}</div>
-    <div class="dl-cat"><span class="dl-x"><button type="button" class="dl-exp${open?" open":""}" data-dlexp="feat:mon" title="Show the kinds of monument">▸</button></span><button class="dl-r ${f&&f.size?"":f?"on":""} ${(ui.cats.size||ui.allOff)&&!f?"off":""}" data-dlfeat="mon" title="Show only documents that show survey monuments"><span class="dl-sw dl-g mon-sw">◆</span><span class="dl-l">Survey monuments</span><span class="muted num">${n.toLocaleString()}</span></button></div>
-    ${open?kinds.map(t=>`<div class="dl-sub"><span class="dl-x"></span><button class="dl-r dl-r2 ${f&&f.has(t)?"on":""} ${f&&f.size&&!f.has(t)?"off":""}" data-dlfeat="k:${esc(t)}" title="Show only documents with a ${esc(t)}"><span class="dl-l">${esc(t[0].toUpperCase()+t.slice(1))}</span><span class="muted num">${kc[t].toLocaleString()}</span></button></div>`).join(""):""}`;
-}
+/* v433 → T-27-03609: the survey-monument ("Benchmarks") filter moved from this legend to the B tab of the A–Z view strip (docViewsMenuFill) */
 function docLegend(){
   const ui=UI.documents, counts={}; (D.docPoints||[]).forEach(d=>{ const c=docCatOf(d); counts[c]=(counts[c]||0)+1; });
   const rows=docCatNames().concat(counts["Uncategorized"]?["Uncategorized"]:[]).filter(n=>counts[n]);
@@ -16197,7 +16476,7 @@ function docLegend(){
     const subs=op?docSubSort(t.subs).map(([sb,u])=>{ const k=[n,sb].join(DOC_SEP), sers=docSubSort(u.ser), so=sers.length&&open.has(k), partOn=[...S].some(x=>x.startsWith(k+DOC_SEP));
       return `<div class="dl-sub"><span class="dl-x">${sers.length?`<button type="button" class="dl-exp${so?" open":""}" data-dlexp="${esc(k)}" title="Show its series">▸</button>`:""}</span><button class="dl-r dl-r2 ${catHasSub(n)&&!subOn(k)&&!partOn?"off":""}${subOn(k)?" on":""}" data-dlsub="${esc(k)}" title="Show only ${esc(sb)} (click more to add)"><span class="dl-n">${esc(sb)}</span><span class="dl-c">${u.n}</span></button></div>
         ${so?sers.map(([se,m])=>{ const k3=[n,sb,se].join(DOC_SEP); return `<div class="dl-sub dl-sub3"><span class="dl-x"></span><button class="dl-r dl-r3 ${(catHasSub(n)&&!subOn(k3)&&!subOn(k))?"off":""}${subOn(k3)?" on":""}" data-dlsub="${esc(k3)}" title="Show only ${esc(sb)} › ${esc(se)}"><span class="dl-n">${esc(se)}</span><span class="dl-c">${m}</span></button></div>`; }).join(""):""}`; }).join(""):"";
-    return `<div class="dl-cat"><span class="dl-x">${has?`<button type="button" class="dl-exp${op?" open":""}" data-dlexp="${esc(n)}" title="Show the sub-types">▸</button>`:""}</span><button class="dl-r ${dim?"off":""}" data-dlcat="${esc(n)}" title="Click to show only this type (click more to add)"><span class="dl-sw dl-g" style="background:${docCatColor(n)}">${docGlyph(n)}</span><span class="dl-n">${esc(n)}</span><span class="dl-c">${counts[n]}</span></button></div>${subs}`; }).join("")}${docFeatLegend()}`;
+    return `<div class="dl-cat"><span class="dl-x">${has?`<button type="button" class="dl-exp${op?" open":""}" data-dlexp="${esc(n)}" title="Show the sub-types">▸</button>`:""}</span><button class="dl-r ${dim?"off":""}" data-dlcat="${esc(n)}" title="Click to show only this type (click more to add)"><span class="dl-sw dl-g" style="background:${docCatColor(n)}">${docGlyph(n)}</span><span class="dl-n">${esc(n)}</span><span class="dl-c">${counts[n]}</span></button></div>${subs}`; }).join("")}`;
 }
 
 /* Clicking a document in the list flies the map to it and opens its pin. A document with no
@@ -16328,7 +16607,7 @@ function docHeatIcon(n, year){
   const t=Math.min(1, Math.log10(Math.max(1,n))/2.7);   // blue (a few) → green (~10) → yellow (~50) → orange (~200) → red (500+)
   const hue=Math.round(210 - t*210), size=Math.round(30 + t*34);
   const col = year!==undefined ? docAgeColor(year) : `hsl(${hue} 85% 50%)`;   // v379: in Age mode the colour is the cluster's average plan year
-  return L.divIcon({ className:"doc-heat", html:`<span style="--hc:${col};width:${size}px;height:${size}px"><b>${n>=1000?(n/1000).toFixed(n>=10000?0:1)+"k":n}</b></span>`, iconSize:[size,size], iconAnchor:[size/2,size/2] });
+  return L.divIcon({ className:"doc-heat", html:`<span style="--hc:${col};width:${size}px;height:${size}px"><b>${n.toLocaleString()}</b></span>`, iconSize:[size,size], iconAnchor:[size/2,size/2] });
 }
 function zoomToDoc(id){
   if(!docMap || !id) return;
@@ -16341,7 +16620,7 @@ function zoomToDoc(id){
   /* Look the pin up again once the map has settled: a repaint in between rebuilds the markers,
      and the popup has to be opened on the marker that is actually on the map now. */
   const reopen = () => { const fresh = docPins.get(id); if(!fresh) return;
-    const show = () => { if(fresh.marker._grp) docDockOpen(Object.assign({},fresh.marker._grp,{docs:docFullDocs(fresh.marker._grp)}),{geo:false}); markDocPin(id); };
+    const show = () => { if(fresh.marker._grp) docDockOpen(Object.assign({},fresh.marker._grp,{docs:fresh.marker._grp.docs,all:fresh.marker._grp.docs}),{geo:false}); markDocPin(id); };
     if(docMarkers && docMarkers.zoomToShowLayer) docMarkers.zoomToShowLayer(fresh.marker, show); else show(); };   // v377: out of its cluster first
   docMap.once("moveend", ()=>setTimeout(reopen, 60));
 }
@@ -16390,7 +16669,7 @@ function docMapSig(){
   const u=UI.documents, t=u.tl||{}, o=u.only, last=o?(()=>{ let f=null,l=null; for(const v of o){ if(f==null) f=v; l=v; } return f+"|"+l; })():"";
   return [rid(D.docPoints),(D.docPoints||[]).length,rid(D.docLocs),rid(D.docCleanup),D.docCleanup?D.docCleanup.size:0,docAgeMode()?1:0,u.allOff?1:0,
     u.feat?[...u.feat].sort().join("|")+"#"+u.feat.size:"-",[...u.cats].sort().join("|"),[...(u.subs||[])].sort().join("|"),o?o.size+":"+last:"-",
-    docTlOn()?t.a+"-"+t.b:"-",D.docQuery||"",u.loc,u.place||"",u.dept||"",D.tilesBlocked?1:0,(u.geoV||0)+":"+(u.geoIds?u.geoIds.size:0),[...(u.legOpen||[])].sort().join("|")].join("¦");
+    docTlOn()?t.a+"-"+t.b:"-",D.docQuery||"",u.loc,u.place||"",u.dept||"",D.tilesBlocked?1:0,(u.geoV||0)+":"+(u.geoIds?u.geoIds.size:0),[...(u.legOpen||[])].sort().join("|"),u.group+":"+rid(D.taxSheets)+":"+(docTaxOn()?1:0)+":"+rid(D.bldgs)+":"+(u.bldgAtt?1:0)].join("¦");
 }
 function paintDocMap(){
   const el=$("#docMap"); if(!el) return;
@@ -16404,18 +16683,15 @@ function paintDocMap(){
     { const c=document.querySelector("#docMap .bm-ctl"), host=document.getElementById("docBmHost"); if(c && host) host.appendChild(c); }   /* the basemap button lives in the bar */
     docMarkers = (L.markerClusterGroup ? L.markerClusterGroup({   // v377: heat-style clusters that open up as you zoom in
         maxClusterRadius: z => z>=17 ? 30 : 60, spiderfyOnMaxZoom:true, zoomToBoundsOnClick:false, animate:(D.docPoints||[]).length<5000, showCoverageOnHover:false, chunkedLoading:true, disableClusteringAtZoom:19,
-        iconCreateFunction: c => { const ms=c.getAllChildMarkers(); let n=0, ys=0, yn=0; ms.forEach(m=>{ n+=m.options.docN||1; ys+=m.options.docYs||0; yn+=m.options.docYn||0; });
+        iconCreateFunction: c => { const ms=c.getAllChildMarkers(); let n=0, ys=0, yn=0, x=0; ms.forEach(m=>{ n+=m.options.docN||1; x+=m.options.docX||0; ys+=m.options.docYs||0; yn+=m.options.docYn||0; });
+          if(x){ const seen=new Set(); ms.forEach(m=>{ if(m._grp) m._grp.docs.forEach(d=>seen.add(d.id)); }); n=seen.size; }   /* a document with pins in several places counts once in a bubble that holds more than one of them */
           return docHeatIcon(n, docAgeMode() ? (yn?ys/yn:null) : undefined); } }) : L.layerGroup()).addTo(docMap);
     /* v379: the clusters' split / merge runs 0.55 s (CSS below); the library tidies up after a fixed 300 ms, so wait for the slower glide */
     if(docMarkers.options.animate && docMarkers._enqueue){ docMarkers._enqueue = function(fn){ this._queue.push(fn); if(!this._queueTimeout) this._queueTimeout=setTimeout(L.bind(this._processQueue,this), 580); }; }
     const Lg = L.Control.extend({ options:{position:"topright"}, onAdd(){ const d=L.DomUtil.create("div","doc-legend"); d.id="docLegend"; L.DomEvent.disableClickPropagation(d); L.DomEvent.disableScrollPropagation(d);
       d.addEventListener("click", e=>{ const u=UI.documents;
         const all=e.target.closest("[data-dlall]"); if(all){ u.cats.clear(); u.subs=new Set(); const hadFeat=!!u.feat; u.feat=null; u.allOff = all.dataset.dlall==="off"; paintDocMap(); docChips(); if(hadFeat) runDocSearch(u.q); return; }   // v433
-        const ft=e.target.closest("[data-dlfeat]"); if(ft){ e.preventDefault(); const v=ft.dataset.dlfeat;   // v433: Feature Types
-          if(!v) u.feat=null; else if(v==="mon") u.feat = u.feat && !u.feat.size ? null : new Set();
-          else { const t=v.slice(2); u.feat ||= new Set(); u.feat.has(t)?u.feat.delete(t):u.feat.add(t); }
-          if(u.feat) u.allOff=false; paintDocMap(); docChips(); runDocSearch(u.q); return; }
-        const t=e.target.closest("[data-dltog]"); if(t){ UI.documents.legendClosed=!UI.documents.legendClosed; d.classList.toggle("closed", UI.documents.legendClosed); docBarSync(); return; }
+                const t=e.target.closest("[data-dltog]"); if(t){ UI.documents.legendClosed=!UI.documents.legendClosed; d.classList.toggle("closed", UI.documents.legendClosed); docBarSync(); return; }
         const x=e.target.closest("[data-dlexp]"); if(x){ const o=UI.documents.legOpen ||= new Set(), k=x.dataset.dlexp; o.has(k)?o.delete(k):o.add(k); paintDocMap(); return; }   // v371
         const b=e.target.closest("[data-dlcat]"), sb=e.target.closest("[data-dlsub]"), c=e.target.closest("[data-dlclear]"); const cats=UI.documents.cats;
         if(c){ e.preventDefault(); cats.clear(); UI.documents.subs=new Set(); } else if(sb) docSubToggle(sb.dataset.dlsub); else if(b) docCatToggle(b.dataset.dlcat); else return; paintDocMap(); docChips(); });
@@ -16423,6 +16699,7 @@ function paintDocMap(){
     new Lg().addTo(docMap);
     docMap.on("click",()=>{ ddfHide(0); });   // an empty click only folds the bubbles; Clear (or Esc) brings every pin back
     docMap.on("movestart zoomstart",()=>ddfHide(0));
+    docMap.on("zoomend",()=>{ if(UI.documents.group==="tax") paintDocMap(); });   // the squares' bubbles give way to the pins at street level (the signature makes this a no-op unless that changed)
     docMarkers.on("click",e=>{ if(e.layer && e.layer._grp) docPinClick(e.layer); });
     docMarkers.on("clusterclick",e=>{ ddfHide(0); docDockCluster(e.layer); });   /* a click on a heat-map bubble lists what is in it (zooming with the wheel or + does not) */   // an empty click closes the results, as in ArcGIS
     try{ const wrap=el.parentElement; if(wrap) new ResizeObserver(()=>{ try{ docMap&&docMap.invalidateSize(); }catch{} }).observe(wrap); }catch{}
@@ -16432,18 +16709,24 @@ function paintDocMap(){
   }
   const age=docAgeMode(), sig=docMapSig();
   const catsOn = UI.documents.cats, only = UI.documents.only;   // only = ids the list is showing (null = everything)
-  const fitKey = [UI.documents.feat?"f:"+[...UI.documents.feat].sort().join("|"):"", UI.documents.allOff?"off":"", D.docQuery||"", UI.documents.loc, UI.documents.place||"", [...catsOn].sort().join("|"), [...(UI.documents.subs||[])].sort().join("|")].join("¦");
+  const fitKey = [UI.documents.feat?"f:"+[...UI.documents.feat].sort().join("|"):"", UI.documents.allOff?"off":"", D.docQuery||"", UI.documents.loc, UI.documents.place||"", [...catsOn].sort().join("|"), [...(UI.documents.subs||[])].sort().join("|"), docIsBldg(UI.documents.group)?"bldg:"+UI.documents.group:""].join("¦");
   if(fitKey!==UI.documents.fitKey){ UI.documents.fitKey=fitKey; docFit=false; }
   if(docKeepView){ docFit=true; docKeepView=false; }   // Clear filter puts the view back itself
   if(sig===UI.documents._msig){ if(route.id) markDocPin(route.id); return; }   // nothing the pins depend on changed
   UI.documents._msig=sig;
   const groups=new Map(), base=docBaseGroups(), u=UI.documents, geo=u.geoIds, filt=!!(u.allOff || u.feat || catsOn.size || (u.subs&&u.subs.size) || only || geo || docTlOn());
-  base.forEach(bg=>{
+  const taxOn=docTaxOn(), asg=taxOn?docTaxFor(base):null, sheetDocs=taxOn?new Map():null;   // Group by › Tax map: a square's places join its bubble; places outside every square stay as they are
+  const bldgOn=docIsBldg(u.group) && !!D.bldgs && !geo;   // Buildings view: no pins, only the buildings' bubbles (a building's own pins show while its results are open)
+  base.forEach((bg,bi)=>{
+    if(bldgOn) return;
     let g=bg;
     if(filt){ const docs=bg.docs.filter(p=>docTypePass(p) && (!only || only.has(p.id)) && (!geo || geo.has(p.id)) && docTlPass(p));   // v371: type, sub-type, series; v379: the timeline
       if(!docs.length) return; if(docs.length!==bg.docs.length) g=Object.assign({},bg,{docs,part:true}); }
+    if(taxOn && asg[bi]>=0){ let e=sheetDocs.get(asg[bi]); if(!e){ e={docs:new Map(),places:0}; sheetDocs.set(asg[bi],e); } e.places++; g.docs.forEach(d=>{ if(!e.docs.has(d.id)) e.docs.set(d.id,d); }); return; }
     groups.set(bg.key,g);
   });
+  if(bldgOn) docBldgGroups(groups);
+  docTaxPaint(sheetDocs);
   /* v379: keep the markers that haven't changed and add / remove only the difference, so the timeline can move the map
      many times a second and the clusters glide instead of being rebuilt */
   const bounds=[], mk=[], want=new Map(), cl=rid(D.docCleanup); let moved=false;
@@ -16454,12 +16737,12 @@ function paintDocMap(){
     let m=docMk.get(key); want.set(key,true);
     if(!m){
       let ys=0, yn=0; g.docs.forEach(d=>{ const y=docYear(d); if(y!=null){ ys+=y; yn++; } });
-      m=L.marker([g.lat,g.lng],{icon:docPinIcon(g.docs),title:g.place||"",docN:g.docs.length,docYs:ys,docYn:yn}); mk.push(m); docMk.set(key,m); m._part=!!g.part;
+      m=L.marker([g.lat,g.lng],{icon:docPinIcon(g.docs),title:g.place||"",docN:g.docs.length,docX:g.docs.reduce((a,d)=>a+(d._extra?1:0),0),docYs:ys,docYn:yn}); mk.push(m); docMk.set(key,m); m._part=!!g.part;
     } else if(g.part || m._part){
       let ys=0, yn=0; g.docs.forEach(d=>{ const y=docYear(d); if(y!=null){ ys+=y; yn++; } });
       const ic=docPinIcon(g.docs); if(!m.options.icon || ic.options.html!==m.options.icon.options.html) m.setIcon(ic);
       if(m.options.docN!==g.docs.length) moved=true;
-      Object.assign(m.options,{docN:g.docs.length,docYs:ys,docYn:yn}); m._part=!!g.part;
+      Object.assign(m.options,{docN:g.docs.length,docX:g.docs.reduce((a,d)=>a+(d._extra?1:0),0),docYs:ys,docYn:yn}); m._part=!!g.part;
     }
     m._grp=g;
     const pin={marker:m,lat:g.lat,lng:g.lng};
@@ -16533,6 +16816,7 @@ function docStage(){
         <div class="doc-bar-tl" id="docTlHost"></div>
         ${K.btn("Types",{size:"sm",attrs:{id:"docLegBtn",title:"Choose which document types show on the map"}})}
         <span class="doc-bar-bm" id="docBmHost"></span></div>
+      ${docViewsHTML()}
       <div class="doc-mapcell"><div id="docMap" class="docmap docmap-full"></div></div></div><div id="docDock" class="doc-dock" hidden></div></div>`;
     docBarWire();
   } else {
@@ -16787,6 +17071,17 @@ function relCell(d){
   return `<span class="muted">—</span>`;
 }
 
+/* the count at the left of the map's bar — also called when only the view changes (Buildings shows how many documents are tagged) */
+function docMapNoteSync(){
+  const el=document.getElementById("docMapNote"); if(!el) return; const ui=UI.documents, c=D.docCounts||{}, rows=ui.lastRows||[], filtered=!!ui.noteFiltered, pins=ui.pinCount||0, missing=(c.no_location||0)+(c.named_only||0);
+  const bs=docIsBldg(ui.group) && !ui.geoIds && ui.bldgStat, how={ baddr:" by the street address they name", blot:" through their map-lot" }[ui.group]||"";
+  el.innerHTML = (bs
+      ? `<span title="Only documents tied to a building show in this view. Choose another letter to see every document again.">${ui.group==="bldg" ? `${bs.docs.toLocaleString()} plan${bs.docs===1?"":"s"} that show ${bs.n.toLocaleString()} building${bs.n===1?"":"s"}` : ui.group==="fac" ? `${bs.docs.toLocaleString()} plan${bs.docs===1?"":"s"} tied to ${bs.n.toLocaleString()} facilit${bs.n===1?"y":"ies"}` : `${bs.docs.toLocaleString()} document${bs.docs===1?"":"s"} tagged${how} to ${bs.n.toLocaleString()} building${bs.n===1?"":"s"}`}${bs.of>bs.n?` <span class="muted">(${bs.of-bs.n} more with none showing)</span>`:""}</span>`
+      : filtered
+      ? (pins ? `${rows.filter(d=>d.location_state==="mapped").length} of these ${rows.length} on the map · ${pins.toLocaleString()} places` : `None of these ${rows.length} are on the map`)
+      : `<span title="Documents count once; a plan that covers several streets has a pin at each, so the bubbles can add up to more">${(c.mapped||0).toLocaleString()} documents on the map · ${pins.toLocaleString()} places</span>${missing?` · <span style="color:var(--warn);font-weight:var(--fw-semibold)">${missing} without a location</span>`:""}`)
+    + `${D.tilesBlocked?` · <span class="flag lostloc">Tiles blocked — try another basemap</span>`:""}`;
+}
 function paintDocs(){
   if(route.page!=="documents") return;
   const ui=UI.documents, c=D.docCounts||{}, all=D.documents||[];
@@ -16815,11 +17110,7 @@ function paintDocs(){
   if(!mapMode){ docChips(); }
   else {
   paintDocMap();
-  const pins = ui.pinCount||0;
-  $("#docMapNote").innerHTML = (filtered
-      ? (pins ? `${rows.filter(d=>d.location_state==="mapped").length} of these ${rows.length} on the map · ${pins.toLocaleString()} places` : `None of these ${rows.length} are on the map`)
-      : `<span title="Documents count once; a plan that covers several streets has a pin at each, so the bubbles can add up to more">${(c.mapped||0).toLocaleString()} documents on the map · ${pins.toLocaleString()} places</span>${missing?` · <span style="color:var(--warn);font-weight:var(--fw-semibold)">${missing} without a location</span>`:""}`)
-    + `${D.tilesBlocked?` · <span class="flag lostloc">Tiles blocked — try another basemap</span>`:""}`;
+  ui.noteFiltered=filtered; docMapNoteSync();
     if(route.id && ui.zoomed!==route.id){ ui.zoomed=route.id; const id=route.id;
       if(DD.grp && DD.grp.docs.some(d=>d.id===id)){ markDocPin(id); docDockPaint(); }   // chosen from the results dock: the map stays where it is
       else setTimeout(()=>{ if(route.id===id) zoomToDoc(id); }, 150); }
@@ -17815,7 +18106,7 @@ async function dmRun(opt, say){
   Object.assign(rep, { rows:rows.length, auto:rows.filter(r=>r.state==="auto").length, suggested:rows.filter(r=>r.state!=="auto").length, added, updated, secs:Math.round((Date.now()-T0)/1000) });
   return rep;
 }
-const DM_BASIS = { map_lot:"Map-lot", address:"Address", asset_id:"Asset ID", owner:"Owner", geometry:"Inside parcel", street:"Street", manual:"Added by hand" };
+const DM_BASIS = { map_lot:"Map-lot", address:"Address", asset_id:"Asset ID", owner:"Owner", geometry:"Inside parcel", street:"Street", manual:"Added by hand", set:"Plan set name" };
 function dmOpen(){
   pvSheet("Match drawings to GIS assets", `<div class="dm">
       <p style="margin-top:0">Reads the Drawing Database and the layers in the EOS ArcGIS group, then ties drawings to assets.</p>
@@ -17882,13 +18173,15 @@ async function dmReview(){
 async function docAssetsPaint(box){
   const id=box.dataset.doc; let rows=[]; try{ rows=await rest(`v_document_assets?document_id=eq.${encodeURIComponent(id)}&state=neq.rejected&order=state.asc,basis.asc`); }catch(err){ box.innerHTML=`<h4>GIS assets</h4><span class="muted">${esc(err.message)}</span>`; return; }
   if(!box.isConnected) return; const ed=canEditWork();
-  const lab={ auto:"attached", confirmed:"confirmed", suggested:"suggested" };
+  const lab={ auto:"attached", confirmed:"confirmed", suggested:"suggested" }, rel={ at:"Located at", shows:"Shows", serves:"Serves", cross_ref:"Cross-referenced" };   // how the plan relates to the asset (T-27-03609)
   box.innerHTML=`<h4>GIS assets ${rows.length?`<span>${rows.length}</span>`:""}</h4>${rows.length?rows.map(r=>{ const ref=r.ref||{}, rt=alkAssetRoute(ref);
-      return `<div class="dl-row dm-arow"><span class="dl-k">${esc(ref.type||r.layer)}</span> ${rt?`<a href="#/assets/${esc(rt)}" class="mono">${esc(alkRefName(ref))}</a>`:`<b class="mono">${esc(alkRefName(ref))}</b>`}${ref.label&&ref.label!==alkRefName(ref)?` <span class="muted">${esc(ref.label)}</span>`:""}
-        <span class="flag dm-st dm-${r.state}">${lab[r.state]||r.state}</span>${ed?`${r.state==="suggested"?`<button type="button" class="dl-x" data-dmok="${esc(r.id)}" title="Confirm">✓</button>`:""}<button type="button" class="dl-x" data-dmx="${esc(r.id)}" title="Remove this asset from the document">✕</button>`:""}
+      return `<div class="dl-row dm-arow"><span class="dl-k">${esc(rel[r.relation]||"")}${rel[r.relation]?" · ":""}${esc(ref.type||r.layer)}</span> ${rt?`<a href="#/assets/${esc(rt)}" class="mono">${esc(alkRefName(ref))}</a>`:`<b class="mono">${esc(alkRefName(ref))}</b>`}${ref.label&&ref.label!==alkRefName(ref)?` <span class="muted">${esc(ref.label)}</span>`:""}
+        <span class="flag dm-st dm-${r.state}">${lab[r.state]||r.state}</span>${ed?`${r.state==="suggested"?`<button type="button" class="dl-x" data-dmok="${esc(r.id)}" title="Confirm">✓</button>`:""}${r.basis==="set"||r.relation==="shows"?`<button type="button" class="dl-x" data-dmsetok="${esc(r.id)}" title="Confirm for every sheet of this plan set">✓ set</button>`:""}<button type="button" class="dl-x" data-dmx="${esc(r.id)}" title="Remove this asset from the document">✕</button>${r.basis==="set"||r.relation==="shows"?`<button type="button" class="dl-x" data-dmsetx="${esc(r.id)}" title="Remove from every sheet of this plan set">✕ set</button>`:""}`:""}
         <div class="muted" style="font-size:var(--fs-xs)">${esc(r.detail||DM_BASIS[r.basis]||r.basis)}${r.reviewed_by_name&&r.state==="confirmed"?` · confirmed by ${esc(r.reviewed_by_name)}`:""}</div></div>`; }).join(""):`<span class="muted">No assets linked yet.</span>`}
     ${ed?`<div style="margin-top:6px"><button type="button" class="tbtn" data-dmadd>+ Link an asset…</button></div>`:""}`;
   box.querySelector("[data-dmadd]")?.addEventListener("click", ()=>alkPicker(async ref=>{ await rpc("eos_doc_asset_add",{ p_docs:[id], p_ref:ref }); editToast(`${alkRefName(ref)} linked`); docAssetsPaint(box); }, rows.map(r=>r.ref).find(r=>r&&r.lat!=null) ? { asset_refs:[rows.map(r=>r.ref).find(r=>r&&r.lat!=null)] } : null));
+  box.querySelectorAll("[data-dmsetok],[data-dmsetx]").forEach(b=>b.addEventListener("click", async()=>{ b.disabled=true; const no=!!b.dataset.dmsetx;
+    try{ const r=await rpc("eos_doc_asset_set_set",{ p_id:no?b.dataset.dmsetx:b.dataset.dmsetok, p_state:no?"rejected":"confirmed" }); editToast(`${no?"Removed from":"Confirmed for"} ${(r&&r.changed)||0} sheet${(r&&r.changed)===1?"":"s"}${r&&r.set?" of the plan set":""}`); docAssetsPaint(box); }catch(err){ b.disabled=false; editToast(edError(err.message)); } }));
   box.querySelectorAll("[data-dmx],[data-dmok]").forEach(b=>b.addEventListener("click", async()=>{ b.disabled=true; const no=!!b.dataset.dmx;
     try{ await rpc("eos_doc_asset_set",{ p_ids:[no?b.dataset.dmx:b.dataset.dmok], p_state:no?"rejected":"confirmed" }); editToast(no?"Asset removed from the document":"Link confirmed"); docAssetsPaint(box); }catch(err){ b.disabled=false; editToast(edError(err.message)); } }));
 }
@@ -30591,12 +30884,12 @@ function renderHome(){
   const first=(ME&&(ME.first_name||(ME.full_name||"").split(" ")[0]))||"";
   const now=new Date(), open=(D.mine||[]).filter(isOpen), od=open.filter(t=>t.is_overdue).length;
   const today=now.toLocaleDateString("en-CA"), dueToday=open.filter(t=>t.due_date && String(t.due_date).slice(0,10)===today).length;
-  const mtToday=(D.meetings||[]).filter(m=>m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString("en-CA")===today && !/cancel/i.test(m.status||"")).length;
+  const mtList=(D.meetings||[]).filter(m=>m.scheduled_at && new Date(m.scheduled_at).toLocaleDateString("en-CA")===today && !/cancel/i.test(m.status||"")), mtToday=mtList.length;
   const intro=h7IntroToday();
   const chips = [["Search","lead service lines"],["Ask","How does EOS work?"],["Ask","What's the definition of a project?"],["Ask","What's overdue on my team?"]];
   const editingHome = UI.board.editing==="home";
   $("#content").innerHTML = h7Bg() + `<div class="h7${intro?" intro":""}"${editingHome?' style="display:none"':""}><div class="h7-l"><h1 class="h7-g">${esc(greet)}${first?`, ${esc(first)}`:""}</h1>
-      <p class="h7-sub"><span>${esc(now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))}</span>${open.length?` <span>${open.length} open task${open.length===1?"":"s"}</span>${od?` <span class="od"><b style="color:var(--s-blocked)">${od} overdue</b></span>`:""}${dueToday?` <span>${dueToday} due today</span>`:""}`:""} <span>${mtToday?`${mtToday} meeting${mtToday===1?"":"s"} today`:"no meetings today"}</span> <a href="#" class="h7-wn" id="wnHome">What’s new${(()=>{ const sn=wnSeen(), nb=buildNum(BUILD); return sn&&nb>sn?'<i class="wn-dot"></i>':""; })()}</a></p></div>
+      <p class="h7-sub"><span>${esc(now.toLocaleDateString("en-US",{weekday:"long",month:"long",day:"numeric"}))}</span>${open.length?` <a href="#" data-h7go="open" title="Your open tasks">${open.length} open task${open.length===1?"":"s"}</a>${od?` <a href="#" class="od" data-h7go="over" title="Your overdue tasks"><b style="color:var(--s-blocked)">${od} overdue</b></a>`:""}${dueToday?` <span>${dueToday} due today</span>`:""}`:""} ${mtToday?`<a href="#" data-h7go="meeting"${mtToday===1?` data-id="${esc(mtList[0].id)}"`:""} title="${mtToday===1?esc(mtList[0].title||"Today's meeting"):"Today's meetings"}">${mtToday} meeting${mtToday===1?"":"s"} today</a>`:`<span>no meetings today</span>`} <a href="#" class="h7-wn" id="wnHome">What’s new${(()=>{ const sn=wnSeen(), nb=buildNum(BUILD); return sn&&nb>sn?'<i class="wn-dot"></i>':""; })()}</a></p></div>
       ${sbHTML("homeSb", (typeof DYN!=="undefined" && DYN.on && DYN.homeQ) || "")}
       <div class="h7-chips">${chips.map(([k,q])=>`<button type="button" data-chip="${esc(k)}" data-q="${esc(q)}"><span class="k">${k==="Ask"?"✦":"⌕"}</span>${esc(q)}</button>`).join("")}</div>
       ${UI.chat.err?`<div class="ai7-err" style="margin-top:12px;max-width:760px">${esc(UI.chat.err)}</div>`:""}</div>
@@ -30605,6 +30898,10 @@ function renderHome(){
   homeDynWire();
   $("#content").querySelectorAll("[data-chip]").forEach(b=>b.addEventListener("click",()=>b.dataset.chip==="Ask"?v7Ask(b.dataset.q):v7Search(b.dataset.q)));
   $("#wnHome")?.addEventListener("click", e=>{ e.preventDefault(); whatsNewOpen(); });
+  $("#content").querySelectorAll("[data-h7go]").forEach(a=>a.addEventListener("click",e=>{ e.preventDefault(); const k=a.dataset.h7go;
+    if(k==="meeting"){ go("meetings", a.dataset.id||undefined); return; }
+    try{ fRestore("work"); }catch{}   /* the list opens showing exactly what the number counted: mine, open (and late) */
+    Object.assign(UI.work, WORK_F0, { mine:true, over:k==="over" }); workSave(); workSetQ(""); UI.tasks.statuses=new Set(ST_OPEN); UI.tasks.filter=""; go("tasks"); }));
   // v191: a saved Home that predates the Notifications card gets it once, at the end
   if(ME && ME.home_layout && Array.isArray(ME.home_layout.gadgets) && !ME.home_layout._nf){ ME.home_layout._nf=true; if(!ME.home_layout.gadgets.some(g=>g&&g.type==="notifications")) ME.home_layout.gadgets.push({id:gdNewId(),type:"notifications",w:1,h:2,cfg:{}}); }
   boardMount($("#homeBoard"), "home", (ME&&ME.home_layout)||gdDefaultHome(), { title:"My dashboard", sub: (typeof DYN!=="undefined" && DYN.on && DYN.homeQ) ? `Showing records that match “${DYN.homeQ}” — clear the search to see everything` : ME&&ME.home_layout?"":"Standard layout — make it yours with Edit dashboard", canEdit:true });
