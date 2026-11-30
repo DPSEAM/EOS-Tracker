@@ -2977,6 +2977,7 @@ html:not([data-gcursor="on"]) #gCursor{display:none}
 .afl-it{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;border:0;background:transparent;color:var(--ink);font:inherit;padding:7px 10px;border-radius:8px;cursor:pointer;text-decoration:none}
 .afl-it span{color:var(--ink-3);font-size:var(--fs-sm);white-space:nowrap}.afl-it b{font-weight:var(--fw-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .afl-it:hover{background:var(--accent-soft)}.afl-it.on{background:var(--accent);color:var(--accent-ink);box-shadow:0 0 0 1px var(--accent),0 0 12px 2px color-mix(in srgb,var(--accent) 40%,transparent)}.afl-it.on span{color:inherit;opacity:.85}
+.afl-col header{flex-wrap:wrap}.afl-col .afl-ht{flex:1 1 calc(100% - 40px);white-space:normal;overflow-wrap:anywhere}.afl-act{display:flex;gap:6px;flex:none;width:100%;padding-left:28px}.afl-b{display:inline-flex;align-items:center;gap:4px;font:inherit;font-size:var(--fs-xs);font-weight:var(--fw-medium);padding:3px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--ink);cursor:pointer}.afl-b svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.afl-b:hover:not(:disabled){border-color:var(--accent);color:var(--accent)}.afl-b:disabled{opacity:.4;cursor:default}
 .afl-hint{color:var(--ink-3);font-size:var(--fs-sm);padding:8px 10px;margin:0}.afl-q{width:100%;margin:2px 0 6px}
 @media (max-width:1100px){.afl-cols{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:900px){.afl-cols{grid-template-columns:1fr 1fr}.afl-col+.afl-col::before{display:none}}
 @media (max-width:560px){.afl-cols{grid-template-columns:1fr}}
@@ -6616,7 +6617,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v599 · 2026-11-30";
+const BUILD = "v600 · 2026-11-30";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -20705,8 +20706,8 @@ async function astFlowLoad(c, attr){
       }
       st.rows=out;
     } else {
-      const tc=astTypeCol(); const rows=await rest(`v_assets?select=id,asset_id,name,department,condition,status,install_date,attributes&${tc}=eq.${encodeURIComponent(c.key)}&retired_at=is.null&order=asset_id.asc.nullslast&limit=5000`);
-      st.rows=rows.map(r=>({ rid:r.id, aid:r.asset_id||r.name||"Asset", name:r.asset_id&&r.name?r.name:"", attrs:(r.attributes&&typeof r.attributes==="object")?r.attributes:{},
+      const tc=astTypeCol(); const rows=await rest(`v_assets?select=id,asset_id,name,address,latitude,longitude,department,condition,status,install_date,attributes&${tc}=eq.${encodeURIComponent(c.key)}&retired_at=is.null&order=asset_id.asc.nullslast&limit=5000`);
+      st.rows=rows.map(r=>({ rid:r.id, aid:r.asset_id||r.name||"Asset", name:r.asset_id&&r.name?r.name:"", address:r.address, lat:r.latitude, lng:r.longitude, attrs:(r.attributes&&typeof r.attributes==="object")?r.attributes:{},
         cols:{ department:r.department, condition:r.condition, status:r.status, install_year:r.install_date?String(r.install_date).slice(0,4):null, __map:astMapOf(r.asset_id) } }));
     }
   }catch(e){ st.err=e.message||String(e); st.rows=null; }
@@ -20718,7 +20719,7 @@ function astFlowRows(c, attr){   // [{rid, aid, name, v, lab}] for this type and
   if(!st || !st.rows) return st || null;
   if(spatial) return st;
   const rows=st.rows.map(r=>{ const raw=attr.startsWith("a:") ? r.attrs[attr.slice(2)] : r.cols[attr]; const v=raw==null||raw===""?null:(typeof raw==="object"?JSON.stringify(raw):String(raw));
-    return { rid:r.rid, aid:r.aid, name:r.name, v, lab:v==null?"No value":(attr==="__map"?`Map ${+v}`:v) }; });
+    return { rid:r.rid, aid:r.aid, name:r.name, address:r.address, lat:r.lat, lng:r.lng, v, lab:v==null?"No value":(attr==="__map"?`Map ${+v}`:v) }; });
   return { rows };
 }
 function astFlowHTML(){
@@ -20728,7 +20729,7 @@ function astFlowHTML(){
   if(u.ft && !types.some(c=>c.key===u.ft)) u.ft=""; if(!u.ft && u.cls && types.some(c=>c.key===u.cls)) u.ft=u.cls;
   const n=v=>v==null?"…":Number(v).toLocaleString();
   const gsum=g=>{ const ns=cls.filter(c=>(c.group||"Other")===g).map(astClassCount); return ns.some(x=>x!=null)?ns.reduce((a,b)=>a+(b||0),0):null; };
-  const col=(title, step, body, on)=>`<section class="afl-col${on?" on":""}"><header><span class="afl-step">${step}</span><span class="afl-ht">${esc(title)}</span></header><div class="afl-list">${body}</div></section>`;
+  const col=(title, step, body, on)=>`<section class="afl-col${on?" on":""}"><header><span class="afl-step">${step}</span><span class="afl-ht">${esc(title)}</span>${aflActHTML(step)}</header><div class="afl-list">${body}</div></section>`;
   const item=(attr, label, sub, on)=>`<button type="button" class="afl-it${on?" on":""}" ${attr}><b>${esc(label)}</b>${sub!=null?`<span>${sub}</span>`:""}</button>`;
   const hint=t=>`<p class="afl-hint">${t}</p>`;
   const c1=col("Category","1", groups.map(g=>item(`data-fg="${esc(g)}"`, g, n(gsum(g)), u.fg===g)).join(""), true);
@@ -20765,7 +20766,106 @@ function astFlowWire(){
   c.querySelectorAll("[data-ft]").forEach(b=>b.addEventListener("click",()=>{ u.ft=b.dataset.ft; u.fa=""; u.fv=null; u.fq=""; u.faq=""; renderAssets(); }));
   c.querySelectorAll("[data-fa]").forEach(b=>b.addEventListener("click",()=>{ u.fa=b.dataset.fa; u.fv=null; u.fq=""; renderAssets(); }));
   c.querySelectorAll("[data-fv]").forEach(b=>b.addEventListener("click",()=>{ u.fv=b.dataset.fv; u.fq=""; renderAssets(); }));
+  c.querySelectorAll("[data-aflmap]").forEach(b=>b.addEventListener("click",()=>aflMap(+b.dataset.aflmap)));
+  c.querySelectorAll("[data-aflexp]").forEach(b=>b.addEventListener("click",()=>aflExport(+b.dataset.aflexp)));
   [["#aflQ","fq"],["#aflAQ","faq"]].forEach(([sel,key])=>{ const q=$(sel); if(!q) return; let t; q.addEventListener("input",()=>{ u[key]=q.value; clearTimeout(t); t=setTimeout(()=>{ renderAssets(); const n=$(sel); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }); });
+}
+/* ═════════ T-27-03664 · Asset flow: a Map and an Export button at the top of every column (Nov 30, 2026) ═════════
+   Each column stands for what has been picked up to it: Category = the category (Sewer), Asset type = the type (Pump Stations), Attribute = that
+   type with its attribute, Value = the assets with that value, Asset = the assets listed (with the Find box applied). Map shows them on the GIS map
+   (the layers turned on, the picked assets or value drawn alone, zoomed to them); a type kept in EOS rather than in ArcGIS (Water Service Points)
+   opens its own point map. Export downloads those assets as a spreadsheet, one row each, as filtered. */
+function aflTarget(k){
+  const u=UI.assets, cls=astClasses();
+  const types = k===1 ? cls.filter(c=>(c.group||"Other")===u.fg) : (u.ft ? [astClass(u.ft)] : []), t=types[0]||null;
+  let label = k===1 ? (u.fg||"") : (t?t.name:""), attr=null, attrLabel="", v=null, rows=null;
+  if(k>=3 && t && u.fa){ attr=u.fa; attrLabel=((astFlowAttrs(t).find(a=>a[0]===u.fa))||[])[1]||u.fa; label+=` · ${attrLabel}`; }
+  if(k>=4 && t && attr && u.fv!=null){ const st=astFlowRows(t,attr);
+    if(st && st.rows){ v=u.fv; rows=st.rows.filter(r=>(r.v==null?"\u0000":r.v)===u.fv); if(k===5){ const q=(u.fq||"").trim().toUpperCase(); if(q) rows=rows.filter(r=>r.aid.toUpperCase().includes(q)||String(r.name||"").toUpperCase().includes(q)); }
+      label+=`: ${(st.rows.find(r=>(r.v==null?"\u0000":r.v)===u.fv)||{}).lab||u.fv}`; } }
+  return { types, t, attr, attrLabel, v, rows, label };
+}
+const AFL_WHAT = { 1:"the category", 2:"the asset type", 3:"the asset type", 4:"the assets with this value", 5:"the assets listed" };
+function aflActHTML(step){
+  const u=UI.assets, k=+step, ok = k===1 ? !!u.fg : k<=3 ? !!u.ft : (u.fv!=null && !!u.fa), T=ok?aflTarget(k):null, nm=T&&T.label?T.label:AFL_WHAT[k];
+  const b=(a,l,ic,tip)=>`<button type="button" class="afl-b" data-afl${a}="${k}"${ok?"":" disabled"} title="${esc(ok?tip:`Pick ${k===1?"a category":k<=3?"an asset type":"a value"} first`)}">${kIc(ic)}${l}</button>`;
+  return `<span class="afl-act">${b("map","Map","map",`Show ${nm} on the map`)}${b("exp","Export","download",`Download ${nm} as a spreadsheet (as filtered)`)}</span>`;
+}
+/* read the assets of a type for one attribute, waiting if the same read is already under way */
+async function aflRowsOf(t, attr){
+  const spatial=astIsSpatial(t), key=`${t.key}|${spatial?attr:"__ns"}`;
+  for(let i=0;i<600;i++){ const st=FLOW.d[key]; if(st && st.rows) break; if(st && st.err && !st.busy) break; if(!st || !st.busy) await astFlowLoad(t,attr); else await new Promise(r=>setTimeout(r,150)); }
+  const st=FLOW.d[key]; if(!st || !st.rows) throw new Error((st&&st.err)||`Couldn't read ${t.name}`);
+  return astFlowRows(t,attr).rows;
+}
+/* a filter for one spatial layer drawing just these assets: their object IDs when there are not too many, else the value itself */
+function aflWhere(T, l){
+  const oid=l.oid_field||"OBJECTID", rows=T.rows||[], ids=rows.map(r=>String(r.rid).split(":").pop()).filter(x=>/^\d+$/.test(x));
+  const q=(UI.assets.fq||"").trim(), whole = !q;
+  if(ids.length && ids.length<=400) return { where:`${oid} IN (${ids.join(",")})`, n:ids.length };
+  if(whole && T.attr && T.attr!=="__map"){ const fld=T.attr, m=(l.field_meta&&l.field_meta[fld])||{};
+    if(T.v==="\u0000"||T.v==null) return { where:`${fld} IS NULL`, n:rows.length };
+    if(/Date/.test(m.type||"")){ const y=+T.v; return { where:`${fld} >= timestamp '${y}-01-01 00:00:00' AND ${fld} < timestamp '${y+1}-01-01 00:00:00'`, n:rows.length }; }
+    return { where: /Integer|Double|Single/.test(m.type||"") ? `${fld} = ${+T.v}` : `${fld} = '${String(T.v).replace(/'/g,"''")}'`, n:rows.length }; }
+  return { where:`${oid} IN (${ids.slice(0,400).join(",")})`, n:Math.min(ids.length,400), capped:ids.length>400 };
+}
+/* where the layers' assets are: the union of their extents, as a centre and a zoom for the map */
+async function aflView(lays, where){
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  await Promise.all(lays.map(async l=>{ try{ const r=await agolFetch(`${l.service_url}/query?where=${encodeURIComponent(where&&lays.length===1?where:"1=1")}&returnExtentOnly=true&outSR=4326&f=json`); const e=r.extent;
+    if(e && isFinite(e.xmin) && isFinite(e.ymin) && Math.abs(e.xmin)<180){ x0=Math.min(x0,e.xmin); y0=Math.min(y0,e.ymin); x1=Math.max(x1,e.xmax); y1=Math.max(y1,e.ymax); } }catch{} }));
+  if(x0>x1) return null;
+  const dx=Math.max(x1-x0,1e-6), dy=Math.max(y1-y0,1e-6), z=(x1-x0<1e-5&&y1-y0<1e-5)?18:Math.max(12,Math.min(19,Math.floor(Math.log2(Math.min(1125/dx,583/dy)))));
+  return { center_lat:(y0+y1)/2, center_lng:(x0+x1)/2, zoom:z };
+}
+async function aflMap(k){
+  const T=aflTarget(k); if(!T.types.length) return;
+  const sp=T.types.filter(astIsSpatial), kept=T.types.filter(t=>!astIsSpatial(t));
+  try{
+    if(!sp.length){ editToast(`Reading ${T.label}…`); await aflPointMap(T); return; }
+    if(!(await astEnsureGis())) throw new Error("Sign in to ArcGIS to see these on the map");
+    const lays=sp.map(astLayer).filter(Boolean); if(!lays.length) throw new Error(`${T.label} isn't in the ArcGIS group your level can see`);
+    const m=UI.map;
+    if(!m.seeded){ m.seeded=true; if(!mapStateApply()) mapStartApply(); }   // the map's own start-up first, so it doesn't replace this choice
+    m.on=new Set(lays.map(l=>l.name)); m.aiWhere={}; m.aiSrc={}; m.mapName=""; m.mapId=null;
+    let where=null, note="";
+    if(k>=4 && T.rows && lays.length===1){ const w=aflWhere(T,lays[0]); where=w.where; m.aiWhere[lays[0].name]=where; m.aiSrc[lays[0].name]="table"; if(w.capped) note=` (the first ${w.n} of ${T.rows.length.toLocaleString()})`; }
+    const view=await aflView(lays,where); if(view) m.pendingView=view;
+    go("map");
+    editToast(`${T.label}${note} on the map${kept.length?` · ${kept.map(t=>t.name).join(", ")} ${kept.length===1?"is":"are"} kept in EOS — open ${kept.length===1?"its":"their"} Map to see ${kept.length===1?"it":"them"}`:""}`);
+  }catch(e){ editToast(edError(e.message||String(e))); }
+}
+/* a type kept in EOS (Water Service Points…): a point map of its assets that have a location */
+async function aflPointMap(T){
+  const t=T.t || T.types[0]; let rows = T.rows || await aflRowsOf(t,"__map");
+  const pts=rows.filter(r=>r.lat!=null && r.lng!=null && isFinite(+r.lat) && isFinite(+r.lng));
+  if(!pts.length){ editToast(`None of the ${rows.length.toLocaleString()} ${t.name.toLowerCase()} has a location yet`); return; }
+  pvSheet(`${T.label} · ${pts.length.toLocaleString()} on the map`, `<div class="ks"><div id="aflPm" class="mcx-map" style="height:min(70vh,560px)" role="img" aria-label="Map of ${esc(T.label)}"></div>${pts.length<rows.length?`<p class="muted" style="margin:8px 0 0">${(rows.length-pts.length).toLocaleString()} of ${rows.length.toLocaleString()} have no location yet.</p>`:""}</div>`, "", (wrap)=>{
+    const el=wrap.querySelector("#aflPm"); if(!el||typeof L==="undefined") return;
+    const m=L.map(el,{preferCanvas:true,maxZoom:20}).setView([42.5584,-70.8801],13);
+    try{ makeBaseLayer(BASEMAPS.gray||Object.values(BASEMAPS)[0]).addTo(m); }catch{}
+    const ll=[]; pts.forEach(r=>{ L.circleMarker([+r.lat,+r.lng],{radius:7,weight:2,color:"#fff",fillColor:"#0071E3",fillOpacity:.95}).addTo(m)
+      .bindPopup(`<b class="mono">${esc(r.aid)}</b>${r.name?`<br>${esc(r.name)}`:""}${r.address?`<br><span class="muted">${esc(r.address)}</span>`:""}<br><a href="#/assets/${esc(r.rid)}">Open the asset ›</a>`); ll.push([+r.lat,+r.lng]); });
+    m.fitBounds(ll,{padding:[30,30],maxZoom:18}); setTimeout(()=>{ try{ m.invalidateSize(); }catch{} },250); });
+}
+/* Export: the assets this column stands for, one row each, as filtered, as a spreadsheet */
+async function aflExport(k){
+  const T=aflTarget(k); if(!T.types.length) return;
+  const u=UI.assets, head=["Category","Asset type","Asset ID","Name"]; if(k>=3 && T.attr) head.push(T.attrLabel||T.attr);
+  const lines=[head]; let n=0;
+  try{
+    for(const t of T.types){
+      if(T.types.length>1) editToast(`Reading ${t.name}… (${T.types.indexOf(t)+1} of ${T.types.length})`);
+      let rows;
+      if(k>=4 && T.rows) rows=T.rows;
+      else { const a = k>=3 && T.attr ? T.attr : "__map"; rows=await aflRowsOf(t,a); }
+      rows.forEach(r=>{ const row=[t.group||u.fg||"", t.name, r.aid, r.name||""]; if(k>=3 && T.attr) row.push(r.v==null?"":r.lab); lines.push(row); n++; });
+    }
+  }catch(e){ editToast(edError(e.message||String(e))); return; }
+  if(!n){ editToast("There is nothing to export here"); return; }
+  const csv="﻿"+lines.map(a=>a.map(x=>{ x=String(x??""); return /[",\n]/.test(x)?`"${x.replace(/"/g,'""')}"`:x; }).join(",")).join("\n");
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"})); a.download=`assets-${(T.label||"assets").replace(/[^A-Za-z0-9]+/g,"-").replace(/^-|-$/g,"").toLowerCase()}.csv`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+  editToast(`${n.toLocaleString()} asset${n===1?"":"s"} exported — ${T.label}`);
 }
 function renderAssets(){
   if(String(route.id||"").startsWith("care:")){ acPageRender(); return; }
