@@ -6540,8 +6540,8 @@ body[data-page="me"] #bar .hd-fsplit{display:none!important}   /* nothing to fil
 .mcx-pin{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;box-sizing:border-box;font-size:12px;font-weight:600;border:2px solid var(--accent);background:var(--panel);color:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.35)}
 .mcx-pin.done{background:var(--s-done);border-color:var(--s-done);color:#fff}.mcx-pin.part{background:linear-gradient(90deg,var(--s-done) 50%,var(--panel) 50%)}.mcx-pin svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .mcx-pop{display:flex;flex-direction:column;gap:4px;min-width:190px}.mcx-pp{display:flex;align-items:center;gap:8px;background:none;border:0;padding:4px 0;font:inherit;color:inherit;cursor:pointer;text-align:left}.mcx-pp:hover{color:var(--accent)}
-.mcx-bd{display:flex;flex-direction:column}.mcx-br{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);padding:6px 0;border-bottom:1px solid var(--line-2);font-size:var(--fs-sm)}.mcx-br:last-child{border-bottom:0}
-.mcx-bl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcx-h4{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-sm);font-weight:600;color:var(--ink-2)}.mcx-seg{display:flex}
+.mcx-bd{display:flex;flex-direction:column;max-height:340px;overflow:auto}.mcx-br{display:flex;justify-content:space-between;align-items:center;gap:var(--sp-3);padding:6px 0;border-bottom:1px solid var(--line-2);font-size:var(--fs-sm)}.mcx-br:last-child{border-bottom:0}
+.mcx-bl{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mcx-h4{margin:var(--sp-4) 0 var(--sp-1);font-size:var(--fs-sm);font-weight:600;color:var(--ink-2)}.mcx-seg{display:flex;flex-wrap:wrap;gap:var(--sp-3);align-items:center}.mcx-str{display:flex;align-items:center;gap:var(--sp-2);font-size:var(--fs-sm);color:var(--ink-2)}.mcx-str .k-in{width:auto;min-width:200px}
 .mcx-sheet{display:flex;flex-direction:column;gap:var(--sp-3)}.mcx-sub{display:flex;gap:var(--sp-3);align-items:center;margin:0}.mcx-form{display:grid;gap:var(--sp-3)}.mcx-lst{display:flex;flex-direction:column;gap:6px}.mcx-lst>div{display:flex;gap:8px;align-items:center}
 .pdl-own{margin:0 0 var(--sp-3);display:flex;flex-wrap:wrap;gap:var(--sp-2);align-items:center}
 </style>
@@ -6616,7 +6616,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v597 · 2026-11-30";
+const BUILD = "v598 · 2026-11-30";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -25359,7 +25359,7 @@ window.addEventListener("message", async e=>{
    One call (eos_asset_board) reads the work order, its tasks and each task's asset; eos_task_done_on / eos_task_reopen change the tasks
    (and the asset's installed date) and keep the history. Everything about a meter is read from its Water Service Point's own attributes,
    so when the GIS connection updates the points nothing here changes. */
-const MCX = { id:null, data:null, err:"", busy:null, view:"all", gs:null, grid:null, map:null };
+const MCX = { id:null, data:null, err:"", busy:null, view:"all", street:"", gs:null, grid:null, map:null };
 const mcxTc = s => String(s||"").toLowerCase().replace(/\b[a-z]/g,m=>m.toUpperCase()).replace(/\bLlc\b/,"LLC").replace(/\bC\/o\b/,"c/o");
 const mcxDone = r => r.status==="Completed" || r.status==="Closed";
 const mcxSym = (v, T) => v==="Closed" ? `<span class="mcx-st done">${kIc("check")}${T("Closed")}</span>` : `<span class="mcx-st open"><i class="mcx-o" aria-hidden="true"></i>${T("Open")}</span>`;
@@ -25380,7 +25380,7 @@ function mcxRows(){
       address:String((r.asset&&r.asset.address)||r.title||"").replace(/, Beverly, MA$/i,""), acct:A.account_number||"", customer:mcxTc([A.customer_name,A.customer_name_2].filter(Boolean).join(" · ")),
       meter:[A.meter_manufacturer,A.meter_size].filter(Boolean).join(" "), serial:A.meter_serial_number||"", miu:A.miu_radio_serial_number||"", size:A.meter_size||"",
       material:A.private_side_material||"", confirm:A.state_confirmation||"", parcel:A.parcel_number||"", lsi:A.lsi_location_id||(r.asset&&r.asset.asset_id)||"", custno:A.customer_number||"",
-      mailing:[A.mailing_address,A.mailing_city_state].filter(Boolean).join(", "), accttype:A.account_type||"", book:A.book||"", dials:A.meter_dials||"", street:mcxTc(A.street_name||""),
+      mailing:[A.mailing_address,A.mailing_city_state].filter(Boolean).join(", "), accttype:A.account_type||"", book:A.book||"", dials:A.meter_dials||"", street:mcxTc(A.street_name||"")||"Not recorded",
       scheduled:r.scheduled||null, completed:done?(r.completed||r.closed||null):null, next:r.next_steps||"", waiting:r.waiting_on||"", lat:r.asset&&r.asset.lat, lng:r.asset&&r.asset.lng,
       assetId:r.asset&&r.asset.id }; });
 }
@@ -25393,7 +25393,7 @@ function renderMeterChange(){
   const id=route.id; $("#detail").innerHTML=""; $("#body").classList.remove("open");
   if(!id){ go("dashboards"); return; }
   const c=$("#content");
-  if(MCX.id!==id){ MCX.id=id; MCX.data=null; MCX.err=""; MCX.gs=null; MCX.view="all"; if(MCX.map){ try{ MCX.map.remove(); }catch{} MCX.map=null; } }
+  if(MCX.id!==id){ MCX.id=id; MCX.data=null; MCX.err=""; MCX.gs=null; MCX.view="all"; MCX.street=""; if(MCX.map){ try{ MCX.map.remove(); }catch{} MCX.map=null; } }
   const W=(MCX.data&&MCX.data.wo)||{}, title=W.name||"Municipal Account Meter Changeout";
   mountBar("meterchange", `<a class="tbtn" href="#/dashboards" title="All dashboards">‹ Dashboards</a><h1 class="pd-h1"></h1><span class="grow"></span>`);
   const h1=$("#bar .pd-h1"); if(h1) h1.textContent=title;
@@ -25415,14 +25415,21 @@ function renderMeterChange(){
     <div class="mcx-two">${K.card("Where the work is",`<div id="mcxMap" class="mcx-map" role="img" aria-label="Map of the meters: open and closed"></div>
         <p class="mcx-leg"><span class="mcx-st open"><i class="mcx-o"></i>Open</span><span class="mcx-st done">${kIc("check")}Closed</span><span class="muted">Points are at the address on the City Accounts list; the GIS connection will refine them.</span></p>`)}
       ${K.card("Progress",`${K.progress(pct,`${done} of ${R.length} closed`)}<h4 class="mcx-h4">By service line material</h4>${mcxBreakRows(R,"material").html}`)}</div>
-    <div class="mcx-three">${mcxBreak(R,"street","By street")}${mcxBreak(R,"size","By meter size")}</div>
-    <div class="mcx-seg">${K.seg([["all","All"],["open","Open"],["closed","Closed"]],MCX.view)}</div><div id="mcxGrid"></div></div>`;
-  mcxGrid(); mcxMap(R);
+    <div class="mcx-three">${mcxBreak(R,"address","By address")}${mcxBreak(R,"size","By meter size")}</div>
+    <div class="mcx-seg">${K.seg([["all","All"],["open","Open"],["closed","Closed"]],MCX.view)}<label class="mcx-str"><span>Street</span><select class="k-in" id="mcxStreet" aria-label="Show one street">${mcxStreetOpts(R)}</select></label></div><div id="mcxGrid"></div></div>`;
+  mcxGrid(); mcxMap(mcxStreetRows(R));
+  $("#mcxStreet").addEventListener("change",e=>{ MCX.street=e.target.value; mcxGrid(); mcxMap(mcxStreetRows(mcxRows())); });
   c.querySelector(".mcx-seg").addEventListener("click",e=>{ const b=e.target.closest("[data-kseg]"); if(!b) return; MCX.view=b.dataset.kseg; c.querySelectorAll(".mcx-seg [data-kseg]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); }); mcxGrid(); });
   $("#mcxRefresh").onclick=async()=>{ await mcxLoad(true); if(route.page==="meterchange") renderMeterChange(); };
   const bk=$("#mcxBulk"); if(bk) bk.onclick=()=>{ const ids=[...((MCX.grid&&MCX.grid.state.sel)||[])]; if(ids.length) mcxSheet(ids); };
 }
 /* a card of progress by one field (street, meter size, service line material): each value with how many of its meters are closed */
+/* the Street filter: one street's meters in the list and on the map (the tiles and cards above always count every meter) */
+const mcxStreetRows = R => MCX.street ? R.filter(r=>r.street===MCX.street) : R;
+function mcxStreetOpts(R){
+  const g=new Map(); R.forEach(r=>{ const k=r.street||"Not recorded"; g.set(k,(g.get(k)||0)+1); });
+  return `<option value="">All streets (${R.length})</option>${[...g].sort((a,b)=>a[0].localeCompare(b[0])).map(([k,n])=>`<option value="${esc(k)}"${MCX.street===k?" selected":""}>${esc(k)} (${n})</option>`).join("")}`;
+}
 function mcxBreakRows(R, key){
   const g=new Map(); R.forEach(r=>{ const k=r[key]||"Not recorded"; if(!g.has(k)) g.set(k,[0,0]); const x=g.get(k); x[0]++; if(r.done) x[1]++; });
   const rows=[...g].sort((a,b)=>b[1][0]-a[1][0]||String(a[0]).localeCompare(String(b[0])));
@@ -25431,7 +25438,7 @@ function mcxBreakRows(R, key){
 function mcxBreak(R, key, title){ const b=mcxBreakRows(R,key); return K.card(title, b.html, {count:b.n}); }
 function mcxGrid(){
   const host=$("#mcxGrid"); if(!host) return;
-  const rows=mcxRows().filter(r=>MCX.view==="all"||(MCX.view==="open"?!r.done:r.done));
+  const rows=mcxStreetRows(mcxRows()).filter(r=>MCX.view==="all"||(MCX.view==="open"?!r.done:r.done));
   const cfg={ title:"Meters", columns:MCX_COLS, rows, id:"id", state:MCX.gs, hidden:MCX_HIDDEN, openOnClick:true, onOpen:r=>mcxSheet([r.id],true),
     listRow:r=>K.row({title:r.address, sub:[`Acct ${r.acct}`,r.meter,r.material].filter(Boolean).join(" · "), right:mcxSym(r.state,esc), click:true}) };
   MCX.grid=kGrid(host,cfg); MCX.gs=cfg.state;
