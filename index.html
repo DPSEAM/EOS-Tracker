@@ -6616,7 +6616,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v598 · 2026-11-30";
+const BUILD = "v599 · 2026-11-30";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -8546,8 +8546,8 @@ function homeSearch(q, taskPage="home"){
      .map(c=>({n:c.title||comRef(c), sub:`${comRef(c)} · ${c.vendor_name||""}`, go:()=>go("budget",c.id)}));
   const IV=(D.invoices||[]).filter(i=>hit(hay(invRef(i),i.vendor_name,i.vendor_invoice_number,i.commitment_title,i.po_number)))
      .map(i=>({n:`${i.vendor_name||"Invoice"}${i.vendor_invoice_number?" · "+i.vendor_invoice_number:""}`, sub:`${invRef(i)} · ${usd(i.amount)}`, go:()=>go("budget",i.id)}));
-  const B=(D.dashboards||[]).filter(d=>hit(hay(d.title,d.description)))
-     .map(d=>({n:d.title, sub:"Dashboard · opens in ArcGIS", go:()=>window.open(dashUrl(d),"_blank","noopener")}));
+  const B=(D.dashboards||[]).filter(d=>hit(hay(dashName(d),d.description)))
+     .map(d=>({n:dashName(d), sub:"Dashboard · opens in ArcGIS", go:()=>window.open(dashUrl(d),"_blank","noopener")}));
   return [["Tasks",T,()=>{UI.tasks.q=q;UI.tasks.statuses=new Set();go("tasks");}],["Projects",rank("",PR),()=>{UI.projects.q=q;UI.projects.statuses=new Set();go("projects");}],["Work orders",rank("",W),()=>{UI.workorders.q=q;UI.workorders.statuses=new Set();go("workorders");}],
           ["People",rank("",P),()=>{UI.people.q=q;go("people");}],["Organizations",OG,()=>{UI.people.q=q;UI.people.scope="orgs";go("people");}],["Contracts",CO,()=>{UI.budget.q=q;UI.budget.tab="commitments";go("budget");}],["Invoices",IV,()=>{UI.budget.q=q;UI.budget.tab="invoices";go("budget");}],["Meetings",M,()=>{UI.meetings.q=q;go("meetings");}],["Dashboards",B,null]].filter(([,r])=>r.length);
 }
@@ -22911,7 +22911,7 @@ const dashUrl = d => dashKind(d)==="eos_gadgets" ? `#/dashboards/${encodeURIComp
   : (d.url_override && /^https:\/\//i.test(d.url_override)) ? d.url_override : `${dashPortal()}/apps/dashboards/${encodeURIComponent(d.agol_item_id||"")}`;
 const dashWOs = d => (d.work_order_ids||[]).map(id=>(D.workorders||[]).find(w=>w.id===id)).filter(Boolean);
 const DASH_KIND_LABEL = { eos_module:"EOS dashboard", eos_html:"Built in EOS", arcgis:"ArcGIS Online", website:"Website" };
-const DASH_COLS = "id,title,description,kind,module,author,hosted_at,agol_item_id,url_override,work_order_ids,viewer_ids,visibility,owner_id,owner_name,sort_order,active,created_at,updated_at,has_html,approval_status,approval_note,approved_at,approved_by_name,review_requested_at,data_source";   // v347: approval
+const DASH_COLS = "id,title,description,kind,module,author,hosted_at,agol_item_id,url_override,work_order_ids,viewer_ids,visibility,owner_id,owner_name,sort_order,active,created_at,updated_at,has_html,approval_status,approval_note,approved_at,approved_by_name,review_requested_at,data_source,type_prefix";   // v347: approval
 async function dashHtml(id){ const r = await rest(`v_dashboards?select=html&id=eq.${encodeURIComponent(id)}`); return (r[0]||{}).html || ""; }
 
 /* ═════════ v465 (T-27-03482): SOFTWARE ═════════
@@ -23422,10 +23422,10 @@ function paintDashList(allIn, sess, canAdd, mode="list"){
   const note = `EOS dashboards open right here. ArcGIS and website dashboards open in a new tab${sess?` — you're signed in to ArcGIS Online as <b>${esc(sess.user||"ArcGIS user")}</b>`:""}.`;
   $("#content").innerHTML = `<div class="dash-wrap">${dgrpBarHTML(every)}<div class="dash-top"><p class="dash-note">${note}</p>${UI.dsel.on?"":`<button type="button" class="tbtn" data-dsela="start" title="Pick dashboards to add to a work package or link to a project or program">☐ Select dashboards</button>`}</div>${dselBarHTML()}<div class="dash-grid${UI.dsel.on?" dsel-on":""}">${all.map(d=>{ const wos=dashWOs(d), k=dashKind(d), inApp=k==="eos_html"||k==="eos_module"||k==="eos_gadgets", tt=ttByDash(d.id);
     const tgt = inApp ? "" : ` target="_blank" rel="noopener"`;
-    return `<div class="dash-card k-${esc(k)}${UI.dsel.on&&UI.dsel.ids.has(d.id)?" dsel-picked":""}${UI.dhl===d.id?" dsel-hl":""}" data-dcard="${esc(d.id)}">${UI.dsel.on?`<label class="dsel" title="Select"><input type="checkbox" data-dsel="${esc(d.id)}"${UI.dsel.ids.has(d.id)?" checked":""} aria-label="Select ${esc(d.title)}"></label>`:""}
-      <a class="dprev" data-prev="${esc(d.id)}" href="${esc(dashUrl(d))}"${tgt} aria-label="Open ${esc(d.title)}"><span class="dprev-ph">${esc((d.title||"?").trim()[0]||"?")}</span></a>
+    return `<div class="dash-card k-${esc(k)}${UI.dsel.on&&UI.dsel.ids.has(d.id)?" dsel-picked":""}${UI.dhl===d.id?" dsel-hl":""}" data-dcard="${esc(d.id)}">${UI.dsel.on?`<label class="dsel" title="Select"><input type="checkbox" data-dsel="${esc(d.id)}"${UI.dsel.ids.has(d.id)?" checked":""} aria-label="Select ${esc(dashName(d))}"></label>`:""}
+      <a class="dprev" data-prev="${esc(d.id)}" href="${esc(dashUrl(d))}"${tgt} aria-label="Open ${esc(dashName(d))}"><span class="dprev-ph">${esc(dashName(d).trim()[0]||"?")}</span></a>
       <div class="dk"><span class="dk-kind">${tt?"Tracking tool":esc(DASH_KIND_LABEL[k]||k)}</span>${tt?ttChip(tt.status)+`<a class="dk-edit" href="#/dashboards/tt:${esc(tt.id)}" title="Versions, revisions and Ready For Production">⚙ Builder</a>`:canAdd&&k!=="eos_module"?`<button class="dk-edit" data-edit="${esc(d.id)}" title="Edit this dashboard">✎ Edit</button>`:""}</div>
-      <h3><a href="${esc(dashUrl(d))}"${tgt} style="color:inherit;text-decoration:none">${esc(d.title)}</a></h3>
+      <h3><a href="${esc(dashUrl(d))}"${tgt} style="color:inherit;text-decoration:none">${esc(dashName(d))}</a></h3>
       <div class="dd">${esc(d.description||"")}</div>
       ${dashApprovalHTML(d, ws)}
       <div class="dmeta">${d.author?`<span data-dm="by">By <b>${esc(d.author)}</b></span>`:""}${k!=="arcgis"&&d.updated_at?`<span data-dm="upd" title="${esc(fdt(d.updated_at))}">Updated <b>${esc(fd(d.updated_at))}</b></span>`:""}${d.hosted_at?`<span>Hosted at <b>${esc(d.hosted_at)}</b></span>`:""}</div>
@@ -23909,7 +23909,7 @@ async function pdLinksInit(){
     const wid = box.dataset.pdk==="task" ? ((D.tasks||[]).find(t=>t.id===box.dataset.pdid)||{}).work_order_id : box.dataset.pdid; if(!wid) return;
     if(!Array.isArray(D.dashboards)) D.dashboards = await rest(`v_dashboards?select=${DASH_COLS}&order=sort_order,title`);
     const ds=(D.dashboards||[]).filter(d=>(d.work_order_ids||[]).includes(wid)), B=box.querySelector(".pdl-body"); if(!ds.length||!B||!box.isConnected||B.querySelector(".pdl-own")) return;
-    B.insertAdjacentHTML("afterbegin",`<div class="pdl-own"><span class="muted">${box.dataset.pdk==="task"?"Dashboards for this task's work order":"Dashboards for this work order"}:</span>${ds.map(d=>{ const inApp=["eos_html","eos_module","eos_gadgets"].includes(dashKind(d)); return `<a class="btn-update" href="${esc(dashUrl(d))}"${inApp?"":` target="_blank" rel="noopener"`}>▦ ${esc(d.title)}${inApp?"":" ↗"}</a>`; }).join("")}</div>`);
+    B.insertAdjacentHTML("afterbegin",`<div class="pdl-own"><span class="muted">${box.dataset.pdk==="task"?"Dashboards for this task's work order":"Dashboards for this work order"}:</span>${ds.map(d=>{ const inApp=["eos_html","eos_module","eos_gadgets"].includes(dashKind(d)); return `<a class="btn-update" href="${esc(dashUrl(d))}"${inApp?"":` target="_blank" rel="noopener"`}>▦ ${esc(dashName(d))}${inApp?"":" ↗"}</a>`; }).join("")}</div>`);
   }catch{}
 }
 async function pdLinksBody(){
@@ -24660,8 +24660,8 @@ async function pdProjInit(force){
     <h5 class="pdp-h">Shared with the team through</h5>${(r.packages||[]).map(x=>`<div class="link-row" onclick="go('packages','${esc(x.id)}')"><span><span class="mono">${esc(x.ref)}</span> ${esc(x.title)}<small>${x.people} people</small></span></div>`).join("")||`<p class="muted">No work package yet — use Share on the dashboard.</p>`}`;
   $("#pdpCard")?.addEventListener("click", async ()=>{ try{ await rpc("eos_pd_card",{p:pid}); editToast("On the Dashboards page"); D.dashboards=null; pdProjInit(true); }catch(e){ editToast(e.message); } });
   B.querySelectorAll("[data-pdpun]").forEach(b=>b.addEventListener("click", async ()=>{ try{ await rpc("eos_dash_link",{p_dashboard:b.dataset.pdpun, p_project:pid, p_on:false}); editToast("Unlinked"); pdProjInit(true); }catch(e){ editToast(e.message); } }));
-  const sel=$("#pdpSel"); if(sel){ let ds=D.dashboards; if(!Array.isArray(ds)) { try{ ds=await rest("v_dashboards?select=id,title,kind,module&order=title"); }catch{ ds=[]; } }
-    const have=new Set((r.linked||[]).map(x=>x.id)); (ds||[]).filter(x=>!have.has(x.id)&&!String(x.module||"").startsWith("pdash/")).forEach(x=>sel.insertAdjacentHTML("beforeend",`<option value="${esc(x.id)}">${esc(x.title)}</option>`));
+  const sel=$("#pdpSel"); if(sel){ let ds=D.dashboards; if(!Array.isArray(ds)) { try{ ds=await rest("v_dashboards?select=id,title,type_prefix,kind,module&order=title"); }catch{ ds=[]; } }
+    const have=new Set((r.linked||[]).map(x=>x.id)); (ds||[]).filter(x=>!have.has(x.id)&&!String(x.module||"").startsWith("pdash/")).forEach(x=>sel.insertAdjacentHTML("beforeend",`<option value="${esc(x.id)}">${esc(dashName(x))}</option>`));
     $("#pdpGo")?.addEventListener("click", async ()=>{ if(!sel.value) return; try{ await rpc("eos_dash_link",{p_dashboard:sel.value, p_project:pid, p_on:true}); editToast("Linked"); pdProjInit(true); }catch(e){ editToast(e.message); } }); }
 }
 
@@ -24687,7 +24687,9 @@ async function dgrpAct(action, group, name, ids){
   catch(e){ editToast(edError(e.message)); throw e; }
 }
 const dgrpOf = id => (D.dashGroups||[]).filter(g=>(g.dashboard_ids||[]).includes(id));
-const dashLetter = d => { const c=String(d.title||"").trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c)?c:"#"; };
+/* the name a dashboard goes by: its type prefix, then its title ("Water Meters — Municipal Account Meter Changeout"), so a family of dashboards sits under one letter */
+const dashName = d => d.type_prefix ? `${d.type_prefix} — ${d.title||""}` : String(d.title||"");
+const dashLetter = d => { const c=dashName(d).trim().charAt(0).toUpperCase(); return /[A-Z]/.test(c)?c:"#"; };
 function dgrpBarHTML(list){
   const gs=D.dashGroups||[], ids=new Set(list.map(d=>d.id)), none=list.filter(d=>!dgrpOf(d.id).length).length, ed=can("dashboards.edit")&&!isPartner();
   const cnt=g=>(g.dashboard_ids||[]).filter(x=>ids.has(x)).length;
@@ -24698,7 +24700,7 @@ function dgrpBarHTML(list){
 }
 function dgrpFilter(list){
   return list.filter(d=>(!UI.dgrp || (UI.dgrp==="_none" ? !dgrpOf(d.id).length : dgrpOf(d.id).some(g=>g.id===UI.dgrp))) && (!UI.daz || dashLetter(d)===UI.daz))
-    .sort((a,b)=>String(a.title||"").localeCompare(String(b.title||"")));
+    .sort((a,b)=>dashName(a).localeCompare(dashName(b)));
 }
 function dgrpWire(){
   const c=$("#content");
@@ -24712,7 +24714,7 @@ function dgrpWire(){
 function dselAddToGroup(){
   const ds=dselPicked(); if(!ds.length) return;
   const gs=D.dashGroups||[];
-  pvSheet(`Add ${ds.length} dashboard${ds.length===1?"":"s"} to a group`, `<ul class="dsel-list">${ds.map(d=>`<li>${esc(d.title)}</li>`).join("")}</ul>
+  pvSheet(`Add ${ds.length} dashboard${ds.length===1?"":"s"} to a group`, `<ul class="dsel-list">${ds.map(d=>`<li>${esc(dashName(d))}</li>`).join("")}</ul>
       <div class="mp-list" id="dgList" style="margin-top:10px"><label class="mp-row ad-new"><input type="radio" name="dgP" value="__new"${gs.length?"":" checked"}><span><b>+ New group</b><small>Name it below</small></span></label>${gs.map(g=>`<label class="mp-row"><input type="radio" name="dgP" value="${esc(g.id)}"><span>${esc(g.name)}<small>${(g.dashboard_ids||[]).length} dashboard${(g.dashboard_ids||[]).length===1?"":"s"}</small></span></label>`).join("")}</div>
       <input type="text" id="dgName" maxlength="80" placeholder="New group name, e.g. School maintenance" style="width:100%;margin-top:8px"${gs.length?" hidden":""}>
       <p class="muted" style="font-size:var(--fs-xs)">A dashboard can be in more than one group. Groups are shared: everyone sees the same groups.</p>`,
@@ -24730,7 +24732,7 @@ function dselAddToPkg(){
   const ds=dselPicked(); if(!ds.length) return;
   const items=ds.map(d=>({t:"dashboards", id:d.id, label:d.title}));
   pvSheet(`Add ${ds.length} dashboard${ds.length===1?"":"s"} to a work package`, `<p class="muted" style="margin:0 0 10px">Everyone on the package can open ${ds.length===1?"this dashboard":"these dashboards"}. A project dashboard also brings its project — every work order, task and document under it.</p>
-      <ul class="dsel-list">${ds.map(d=>`<li>${esc(d.title)}</li>`).join("")}</ul>
+      <ul class="dsel-list">${ds.map(d=>`<li>${esc(dashName(d))}</li>`).join("")}</ul>
       <h4 style="margin:12px 0 6px">An open work package</h4><div id="dsPk" class="muted">Loading your packages…</div>
       <p class="pd-err err" hidden></p>`, `<button class="btn-update" id="dsNew">New work package with these…</button>`, async (wrap, close)=>{
       const err=wrap.querySelector(".pd-err");
@@ -24744,7 +24746,7 @@ function dselAddToPkg(){
 function dselLinkProj(){
   const ds=dselPicked(); if(!ds.length) return;
   const ps=(D.projects||[]).slice().sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
-  pvSheet(`Link ${ds.length} dashboard${ds.length===1?"":"s"} to a project or program`, `<ul class="dsel-list">${ds.map(d=>`<li>${esc(d.title)}</li>`).join("")}</ul>
+  pvSheet(`Link ${ds.length} dashboard${ds.length===1?"":"s"} to a project or program`, `<ul class="dsel-list">${ds.map(d=>`<li>${esc(dashName(d))}</li>`).join("")}</ul>
       <label class="pd-f wide" style="margin-top:10px"><span>Project or program</span><input id="dlQ" placeholder="Search by name or number…" autocomplete="off"></label>
       <div class="dl-res" id="dlRes"></div><p class="muted" style="font-size:var(--fs-xs)">The project's Dashboard tab (in Work) lists every dashboard linked to it.</p><p class="pd-err err" hidden></p>`, "", (wrap, close)=>{
       const res=wrap.querySelector("#dlRes"), err=wrap.querySelector(".pd-err");
@@ -27776,7 +27778,7 @@ function commitmentDetail(el,c){
 function woDashboardsHTML(w){
   const ds=(D.dashboards||[]).filter(d=>(d.work_order_ids||[]).includes(w.id));
   if(!ds.length) return "";
-  return `<div class="sec"><h4>Dashboards <span>${ds.length}</span></h4>${ds.map(d=>{ const inApp=["eos_html","eos_module","eos_gadgets"].includes(dashKind(d)); return `<div class="wo-dash"><a href="${esc(dashUrl(d))}"${inApp?"":` target="_blank" rel="noopener"`}>${esc(d.title)}${inApp?"":" ↗"}</a><span class="muted" style="font-size:var(--fs-xs)">${esc(d.hosted_at||DASH_KIND_LABEL[dashKind(d)]||"")}</span></div>`; }).join("")}</div>`;
+  return `<div class="sec"><h4>Dashboards <span>${ds.length}</span></h4>${ds.map(d=>{ const inApp=["eos_html","eos_module","eos_gadgets"].includes(dashKind(d)); return `<div class="wo-dash"><a href="${esc(dashUrl(d))}"${inApp?"":` target="_blank" rel="noopener"`}>${esc(dashName(d))}${inApp?"":" ↗"}</a><span class="muted" style="font-size:var(--fs-xs)">${esc(d.hosted_at||DASH_KIND_LABEL[dashKind(d)]||"")}</span></div>`; }).join("")}</div>`;
 }
 
 /* ═════════ WORK ORDERS (OpenGov) ═════════ */
@@ -30525,7 +30527,7 @@ function srLocal(q){
   const P=(D.projects||[]).filter(p=>hit(hay(p.project_ref,p.name,p.aliases,p.description,p.summary,p.lead_name,p.contractor_name,p.project_type,p.project_category,p.next_steps,p.key_details)));
   const PE=(D.people||[]).filter(p=>hit(hay(p.full_name,p.email_address,p.other_emails,p.title,p.department,p.organization_name,p.person_type)));
   const M=(D.meetings||[]).filter(m=>hit(hay(m.title,m.purpose,m.location,m.attendee_names,m.work_order_names)));
-  const B=(D.dashboards||[]).filter(d=>hit(hay(d.title,d.description,d.author)));
+  const B=(D.dashboards||[]).filter(d=>hit(hay(dashName(d),d.description,d.author)));
   const OR=(D.orgs||[]).filter(o=>hit(hay(o.name,o.org_type,o.domains,o.website)));
   const IV=(D.invoices||[]).filter(i=>hit(hay(invRef(i),i.vendor_name,i.vendor_invoice_number,i.commitment_title,i.po_number,i.vendor_job_number,i.status)));
   const CM=(D.commitments||[]).filter(c=>hit(hay(comRef(c),c.title,c.vendor_name,c.po_numbers,c.vendor_job_numbers,c.aliases,c.project_manager_name,c.project_name,c.department)));
@@ -30538,7 +30540,7 @@ function srLocal(q){
     invoices: pack(IV,{s:i=>score(i.vendor_name,hay(i.commitment_title,i.vendor_invoice_number)), o:i=>({k:`Invoice ${invRef(i)} · ${String(i.status||"").replace(/_/g," ")}`, t:`${i.vendor_name||"Invoice"}${i.vendor_invoice_number?" · "+i.vendor_invoice_number:""}`, s:[usd(i.amount), i.commitment_title].filter(Boolean).join(" · "), href:`#/budget/${i.id}`, ic:"inv", rec:i})}),
     commitments: pack(CM,{s:c=>score(c.title,hay(c.vendor_name)), o:c=>({k:`${comIsPO(c)?"PO":"Contract"} ${comRef(c)} · ${String(c.status||"").replace(/_/g," ")}`, t:c.title||(comIsPO(c)?"Purchase order":"Contract"), s:[c.vendor_name, c.department, usd(c.fee_total)].filter(Boolean).join(" · "), href:`#/budget/${c.id}`, ic:"com", rec:c})}),
     meetings: pack(M,{s:m=>score(m.title,""), o:m=>({k:`Meeting${m.cadence?" · "+m.cadence:""}`, t:m.title, s:[m.location, m.next_occurrence||m.scheduled_at?fdt(m.next_occurrence||m.scheduled_at):""].filter(Boolean).join(" · "), href:`#/meetings/${m.id}`, ic:"mtg", rec:m})}),
-    dashboards: pack(B,{s:d=>score(d.title,""), o:d=>({k:`Dashboard · ${DASH_KIND_LABEL[dashKind(d)]||""}`, t:d.title, s:d.description||"", href:dashUrl(d), ext:!/^#/.test(dashUrl(d)), ic:"dash", rec:d})}),
+    dashboards: pack(B,{s:d=>score(dashName(d),""), o:d=>({k:`Dashboard · ${DASH_KIND_LABEL[dashKind(d)]||""}`, t:dashName(d), s:d.description||"", href:dashUrl(d), ext:!/^#/.test(dashUrl(d)), ic:"dash", rec:d})}),
   };
 }
 async function srKB(q){
@@ -30884,7 +30886,7 @@ const GADGETS = {
     title:g=>{ const d=(D.dashboards||[]).find(x=>x.id===g.cfg.id); return d?DASH_KIND_LABEL[dashKind(d)]||"Dashboard":"Dashboard"; },
     html:g=>{ const d=(D.dashboards||[]).find(x=>x.id===g.cfg.id); if(!d) return `<div class="gd-empty">Pick a dashboard with ⚙ while editing.</div>`; const u=dashUrl(d), ext=!/^#/.test(u);
       return `<div class="dl7"><h4>${esc(d.title)}</h4><div class="muted">${esc(d.description||"")}</div><a class="bd-btn" href="${esc(u)}"${ext?' target="_blank" rel="noopener"':""} style="align-self:flex-start">Open${ext?" ↗":""}</a></div>`; },
-    form:g=>`<label>Dashboard<select name="id"><option value="">— choose —</option>${(D.dashboards||[]).map(d=>`<option value="${esc(d.id)}"${d.id===g.cfg.id?" selected":""}>${esc(d.title)}</option>`).join("")}</select></label>` },
+    form:g=>`<label>Dashboard<select name="id"><option value="">— choose —</option>${(D.dashboards||[]).map(d=>`<option value="${esc(d.id)}"${d.id===g.cfg.id?" selected":""}>${esc(dashName(d))}</option>`).join("")}</select></label>` },
   links:{ name:"Links", desc:"Your own list of links", group:"Knowledge", w:1, h:1, cfg:true, defaults:{items:"", label:"Links"},
     title:g=>g.cfg.label||"Links",
     html:g=>{ const it=String(g.cfg.items||"").split("\n").map(l=>l.split("|").map(x=>x.trim())).filter(([t,u])=>t&&u&&/^(https:\/\/|#\/)/.test(u)); return it.length?`<div class="lk7">${it.map(([t,u])=>`<a href="${esc(u)}"${u.startsWith("http")?' target="_blank" rel="noopener"':""}>${esc(t)}</a>`).join("")}</div>`:`<div class="gd-empty">Add links with ⚙ while editing.</div>`; },
