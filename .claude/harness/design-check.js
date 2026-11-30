@@ -13,12 +13,14 @@ const cfg = fs.existsSync(cfgPath) ? JSON.parse(fs.readFileSync(cfgPath, "utf8")
 // The old patterns, in plain words. Each one has a kit piece that replaces it.
 const PATTERNS = [
   ["dialog",   "Browser confirm / prompt / alert box", /(?<![\w.$])(?:window\.)?(?:confirm|prompt|alert)\(/g, "a kit window, or Undo"],
-  ["date",     "Plain date or time box",             /type=["']?(?:date|datetime-local|time)\b/g,             "the EOS calendar picker"],
+  ["date",     "Plain date or time box (data-kdate = upgraded to the EOS calendar by kDate)",             /<input\b(?![^>]*\bdata-kdate\b)[^>]*type=["']?(?:date|datetime-local|time)\b/g,             "the EOS calendar picker"],
   ["datalist", "Old type-ahead list (<datalist>)",   /<datalist/g,                                            "the type-ahead picker"],
   ["loading",  "\"Loading…\" written on its own",    /Loading(?:…|\.\.\.)/g,                                  "K.loading (thin bar, old list faded)"],
   ["button",   "Old button style (tbtn, ed-btn, bd-btn…)", /class=["'`][^"'`]*\b(?:tbtn|ed-btn|bd-btn|h4btn|mp-btn)\b/g, "K.btn / K.iconBtn"],
   ["sheet",    "Old dialog (pvSheet)",               /\bpvSheet\(/g,                                          "a kit window"],
   ["colour",   "Colour typed into a style",          /style=["'`][^"'`]*#[0-9a-fA-F]{3,8}\b/g,                "a token"],
+  ["tick",     "Plain tick box (not K.check / K.toggle)", /<input\b(?![^>]*\bk-(?:ck|tg)\b)[^>]*type="checkbox"/g,              "K.check or K.toggle"],
+  ["notice",   "Old red message line (err, ed-err)",  /class="(?:err|ed-err)"/g,                                 "K.note, or the field's own message"],
 ];
 
 // Which top-level function each line belongs to.

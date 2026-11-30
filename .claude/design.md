@@ -30,8 +30,12 @@ the kit disagree, the kit wins and this file is fixed.
 4. **Run the design check** — `node .claude/harness/design-check.js` (add `--all` for the worst functions). It
    counts the old patterns app-wide; a module's functions are listed in `.claude/harness/design-modules.json`, and
    once its status is `converted` the check fails if an old pattern appears in them again.
-5. **Show Sam before and after** (light, dark, phone), then ship as one build. Administration goes first and is
-   shown to Eric for his feedback.
+5. **Show Sam before and after** (light, dark, phone) for each group of pieces — **one picture at a time, each with
+   its own multiple-choice question** (A · As today / B · the proposal / other choices, with a recommendation), and
+   wait for his answer before the next picture (Sam, Nov 25). **Work collects on the module's own
+   branch (`design/<module>`, e.g. `design/administration`) and goes to main only when the whole module is done**, as
+   one build (Sam, Nov 25). Push the branch as work goes so nothing is lost; don't bump `BUILD` or take a `vNNN` until
+   the module ships. Administration goes first and is shown to Eric for his feedback.
 6. **A decision made while moving a module is a decision for the whole app** (Sam, Nov 25: "as we go implementing
    modules, my decisions impact the whole app"). When Sam picks a look for something in one module — a new one, or
    keeping today's — it becomes a kit piece (built from today's code when he keeps today's look) and a section in
@@ -263,6 +267,20 @@ Tools that are understood by their picture: close, more, star, zoom.
 
 *Replaces:* Today: a typed × in 95 places and ✕ in 19, the header's hd-ib, and tw-ib, gmp-ib, rec-x, gai-x, dl-x and others, each a little different.
 
+Pieces added while moving Administration (Nov 25): `K.back(href, label, attrs)` — a back link with the drawn arrow
+(“All layouts”), used by `K.pageHead`; the drawn `up` / `down` chevrons for Move up / Move down; inside a chip, a
+smaller 22 × 22 ✕ (`.k-xs`) so the chip keeps its height (Sam, Nov 25: B · small drawn ✕). Sam approved each one
+picture by picture: drawn move arrows, drawn ✕ remove buttons named on hover, drawn back arrow. `kAsk({title, body, ok, danger, field})` is the kit's small dialog for real use, in place of the browser's
+`confirm()` / `prompt()` (Sam, Nov 26, picture by picture): it dims the page, names exactly what is affected, and has Cancel
+plus a button that says what it does. **Red** (`danger:true`, Cancel has the focus) for anything that can't be undone —
+Delete for good, Empty the bin, Unlock an ID field, Delete a profile, Remove imported tasks. **Blue** (the button has the
+focus) for a check before something that isn't a delete — Give access, Create the sign-in, Send the email. **With a
+field** (`field:{label, value, placeholder}`) when a name is typed — the button stays faded until something is typed,
+Enter does it. Esc, Cancel or ✕ close it; a click outside doesn't. It returns false, true, or the typed text.
+For a small removal on a page
+that isn't saved yet (a question on a form), `editToast(message, () => putItBack())` gives the bottom bar with Undo — no
+more red “Remove?” second click (Sam, Nov 25, Field Forms).
+
 #### 10. Fields
 
 Typing and choosing in forms and dialogs.
@@ -271,7 +289,7 @@ Typing and choosing in forms and dialogs.
 - The box is grey with no outline; it turns white with a blue ring while you type in it (Sam, Nov 24). On a frosted card the grey would vanish into the frost, so the box takes a faint see-through shade of the text colour instead (`color-mix(in srgb,var(--ink) 6%,transparent)`, Sam, Nov 25, from Administration).
 - A grey hint under the box when it helps. When something is wrong the box turns red, the message replaces the hint under that field, and the footer counts them: “2 things need your attention”.
 - A field you can't change is plain text with a small lock and why (“Set by the work order”) — never a faded box.
-- On/off is a switch; one of a few is a segmented choice; one of many is a drop-down.
+- On/off is a switch. **A field with options is always a drop-down — never a row of buttons**, however few the options (Sam, Nov 30: "if it's a dropdown menu field there shouldn't be buttons"). A long list (15 or more) is a drop-down you type into (`kSelectTA`, applied automatically on kit pages and windows).
 - Two columns on a computer, one on a phone.
 
 *Replaces:* Today: ed-f, fw-f, set-row, fi-f, wf-f, fm-g and others; errors show as one line by the buttons; read-only fields are faded boxes marked read-only.
@@ -287,6 +305,19 @@ Choosing a date, a person, a street or a work order — EOS's own, the same on e
 
 *Replaces:* Today: the browser's own date box in 40 places and its plain suggestion list in 24, each looking different on an iPad, Windows and Android.
 
+Decided while moving Administration (Sam, Nov 26–27): the list is a rounded card with a soft shadow — a small heading
+with how many match, an icon by each choice, the typed part in bold, the chosen row tinted in the accent, no grey hairline.
+**A field tied to a library is a lookup**, like OpenGov's lookup fields: it only offers that library's values, there is no
+“Add”, and new values are added in Library Manager (the list's footer links there). A typed value that isn't in the library
+is put back with a note under the box. Picking a record (the import's work order) is pick-only too — create it first.
+In code: `kTypeahead(input, items, {label, icon, foot, lookup, libName, onPick})` and `libValues(libraryKey)`.
+Next: every lookup field app-wide tied to its library, e.g. task Status ↔ a Task status library (on T-27-01732).
+
+Built and approved while moving Administration (Sam, Nov 30): `kSelectTA` turns any drop-down with 15 or more choices on
+a kit page or in a kit window into the type-ahead automatically (the drop-down stays underneath with the value, so page code
+is unchanged); `kDate` does the same for date boxes with EOS's own calendar (today ringed, chosen day filled, arrow keys,
+typed dates, Clear the date).
+
 #### 12. Menus and pop-overs
 
 A short list of actions under a button, or a small panel of settings that opens in place.
@@ -300,6 +331,10 @@ A short list of actions under a button, or a small panel of settings that opens 
 
 *Replaces:* Today: exp-menu in 17 places, the header's + New and ⋯, the account menu (frosted glass), lk-pop, wf-pop, fg-pop, gai-pop and others.
 
+Decided while moving Administration (Sam, Nov 29): finding one thing in a long list from a button (“Give someone access”)
+is a kit button that opens a small pop-over — a title, ✕, and a type-ahead box (`kPopFind(button, {title, items, label, icon,
+foot, onPick})`) — not a browser drop-down of everything. Esc, ✕, a click outside or picking closes it.
+
 #### 13. Tabs and choices
 
 Tabs switch between sections. A segmented choice switches between views of the same thing.
@@ -311,6 +346,19 @@ Tabs switch between sections. A segmented choice switches between views of the s
 - More than 4 options is a drop-down instead.
 
 *Replaces:* Today: an open task shows its 12 sections as three rows of boxes; hd-tabs, dtabs, gmp-tabs, seg, tl-c and other view switchers each look different.
+
+**Joined buttons only switch between views of the same thing** (Record page / Edit form, List / Grid / Map) — never for a
+field's value (Sam, Nov 30). Still to bring in line when those sections are built for real: the Design Kit's print preview options (Report / Form,
+Portrait / Landscape, Main columns / Every column) and the Calendar and Gantt filter's “Whose” become drop-downs. Decided while moving Administration (Sam, Nov 29): sections of a page (User & Role's Users · Jobs · Access profiles, Asset
+Condition & PM's tabs) are kit tabs (`K.tabs`); two views of one thing (Layout Manager's Record page / Edit form) are joined
+buttons (`K.seg`).
+**Shortcut filters live inside the Filter button** (Sam, Nov 29, replacing an earlier "tabs with counts" answer): EOS had
+shortcut filters drawn many ways (number tiles, tabs, chips, segmented buttons, drop-downs). A list's shortcuts now sit at the
+top of its **Filter** pop-over as *Quick filters* with their counts (`K.filterBtn`, `kFilterPop(button, {quick, cur, onPick})`);
+the one in use shows as a chip beside Find with ✕ to clear it (`K.fchip`). A quick filter chip goes on the page itself only
+when one is specifically asked for. Number tiles that only filter the list below them move into Filter too (Sam, Nov 29: User
+& Role's five tiles). Done on Administration: the Recycle Bin window, Structure Manager › Every field, User & Role › Users.
+Next: the Filter pop-over's "build a filter" part (conditions, like ArcGIS's Select By Attributes) from the Tables section.
 
 #### 14. Status and field looks
 
@@ -335,6 +383,11 @@ Telling people what happened, what to watch for, what to do when there is nothin
 *Replaces:* Today: editToast in 427 places (already bottom middle); “Loading…” in 71; err, ed-err, flag, empty, gd-empty, fm-empty and other notices and empty states.
 
 ### Showing records
+
+Decided while moving Administration (Sam, Nov 30): **a refused save shows beside its Save button** as a compact red notice
+with the warning icon, saying what to fix (`<span class="k-fmsg bad">`; "Saving…" in grey with `k-fmsg`). A save that works
+shows the dark bar at the bottom of the screen (`editToast`). A late count in a table is red (`k-late`); a missing library is
+a warning (`k-warn-t`).
 
 #### 16. Tables
 
@@ -436,6 +489,12 @@ Numbers drawn as pictures — on Home, Budget, Forestry, Schools and asset pages
 - Glow stays a personal setting in My profile › Appearance (Sam, Nov 25): selected buttons and rows glow, and late or over rows glow red.
 
 *Replaces:* Today: fgBars (Forestry), schChartHTML (Schools), spLineChart and boCatBars (Budget), cpCondChart and acSpark (Assets), the Budget gadget, and 22 Home gadgets — these are the standard; new charts reuse them.
+
+Decided while moving Administration (Sam, Nov 29): **new charts are drawn the Budget way** — Eric and the users like the
+Budget charts. One big total with its parts beside it; the Budget teal shades (`--bo-1`, `--bo-2`, `--bo-3`, `--bo-track`) for
+the parts of a whole and red only for a problem; legend squares and Budget's readout line above the chart (`BO_READ`,
+`BO_READ_HINT`, the `.bo-read` row — never a box drawn over the chart); a bar brightens with a thin ring when pointed at;
+bars grow in when the page opens (respecting reduced motion). First used for Email Activity (`emRead`, `wireEmailChart`).
 
 #### 24. Calendar and timeline
 
