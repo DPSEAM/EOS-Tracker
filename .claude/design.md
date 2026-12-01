@@ -176,6 +176,7 @@ The bar across the top of every page: where you are on the left, the same few bu
 - Find lives on whatever it searches: the list card for a list, the map's own box on the map, the calendar's toolbar, the top of Messages.
 - No Mine / Everyone switch: each list chooses Whose — Mine, Unassigned or Everyone — on the list itself.
 - On a phone: the sections become a drop-down, and Messages, Alerts and What's Happening share one bell.
+- **Built Dec 1 (Sam approved each picture):** + New is navy (a round + on a phone); Modes also holds the **Dynamic filter** switch; ⋯ is on every page and always ends with **Print this page** and **Help for this page**. A page's own search, filters and List / Grid leave the header: a converted page puts them on its **list card** (Work: Tasks, Work Orders, Projects); a page not yet converted shows them in a **slim toolbar under the header** (`#pgBar`) until it is converted, so nothing stops working. Mine / Everyone left the header; the default stays in the account menu. Code: `hd2Chrome`, `hd2Arrange`, `HD2_CARD` (pages whose list card holds the tools).
 
 *Replaces:* Today: 13 controls after the tabs in five different shapes; the ⋯ button disappears on some pages so the icons move; Meeting Mode and the Work space switch are on every page, Money Mode only on Budget; Mine / Everyone in the header is changed by only some pages.
 
@@ -219,8 +220,9 @@ kept and used everywhere.
 Pages where you change how something works: values you type, on/off settings, and tick boxes in a table.
 
 - **Settings you type into** (`K.setList`, `K.setRow`, wired with `setForm`): the label and one line of help on the left, the box on the right; **Cancel and Save at the bottom of the card**, which stay off until something changes and say how many changes are not saved (Sam, Nov 25).
-- **An on/off setting is a switch on the right** (`K.toggle`, or class `k-tg` on a tick box), green when on (Sam, Nov 25).
-- **Tick boxes where you tick many in a table** (Required, On the form) are the kit tick box (`K.check`, or class `k-ck` on a tick box), blue when ticked (Sam, Nov 25). Both sit on a real tick box, so existing code reading `.checked` keeps working.
+- **An on/off setting is a small status light on the right** (`K.toggle`, or class `k-tg` on a tick box): a green light and the word **On**, a grey light and **Off**, never a round phone-style switch (Sam, Dec 1 — the EOS control set, "C · Rows, no boxes").
+- **A list of choices is rows that light up** (`K.opt(attrs, on, html)`, class `k-opt`): the chosen row gets a navy bar, a light navy tint, bold text and a tick on the right; no tick box shows (Sam, Dec 1). Used for status in Filter and any "pick several of these" list.
+- **A tick box on its own** (a table's row select, Required / On the form in a table) is the kit tick box (`K.check`, class `k-ck`), a navy square when ticked (Sam, Dec 1; was blue). All three sit on a real tick box, so existing code reading `.checked` keeps working.
 - Tables in Administration keep today's look (Sam, Nov 25).
 
 *Replaces:* a Save button beside one box, the browser's own tick boxes, and on/off settings written as a tick box before the words.
@@ -252,6 +254,7 @@ Every action on a button. Four kinds, two sizes — nothing else.
 - Labels are short verbs in sentence case: “Add update”, “Save”, not “OK”.
 - Order: Quiet, Secondary, then Primary last (on the right).
 - Height 32 (28 for tight spots such as a table row). Secondary is white with a thin outline (Sam, Nov 24).
+- **Buttons do not take the person's colour** (Sam, Dec 1 — "something unique to EOS but still conventionally made"): Primary and + New are **EOS navy** (light text; in dark mode a light button with dark text); Quiet is plain ink; a Filter that is on is a light grey. A filter in use is a **solid navy chip** with ✕. Links and the selected row keep the person's colour. Tokens: `--eos-nv`, `--eos-nv-h`, `--eos-nv-t`, `--eos-go` (the green of "On").
 - Every button has the same states: pointed at, pressed, a blue ring for keyboard focus, faded when it can't be used (and its tooltip says why), and busy — a spinner with “Saving…” that stops a second click.
 
 *Replaces:* About 125 button styles today. On rollout: tbtn (500 places) and ed-btn become Secondary; tbtn new and btn-update become Primary; lnk becomes Quiet; bd-btn and h4btn become small Secondary; the rest are matched one by one.
@@ -397,6 +400,7 @@ Many records with the same columns — to sort, filter, select and compare. Try 
 - The header row stays put while the rows scroll, and the first column can stay frozen while you scroll sideways.
 - Columns: tick to show or hide, drag or use the arrows to reorder, drag a header's edge to resize, Reset to go back.
 - Select with the tick boxes; Shift-click a second box to select everything between. The bar above the table says how many and what you can do with them.
+- **Filter belongs to the list card, not the page header** (Sam, Dec 1): the card's top line is the list's name and count, then Filter, then the filters in use as chips and Clear all. Number cards that only filter (status cards on Tasks, Work Orders, Projects) live inside Filter as choice rows with their counts and Open · All · None (Sam, Dec 1).
 - Find narrows the rows as you type. Filter works like ArcGIS Pro's Select By Attributes: build conditions (field, how, value) joined by and / or, see how many rows match, then Show only these or Select these (new selection, add to, remove from, or within).
 - Plain and clean: thin lines between rows, no stripes, a grey header; the selected cell gets a blue box — move it with the arrow keys, Ctrl/⌘+C copies it (your decisions).
 - Standard fields look the same in every list: status is a coloured dot and the word; priority is bars; a person who uses EOS gets their picture; a late due date is red; progress is a small bar; notes and documents are an icon and a count; an asset shows its map symbol (your decisions, Nov 22).
