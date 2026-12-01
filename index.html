@@ -6621,7 +6621,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v602 · 2026-11-30";
+const BUILD = "v603 · 2026-12-01";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -23329,7 +23329,8 @@ function swForLineHTML(r){
    reads every night (one way, Google into EOS). All history, open and finished. Read-only: bps_dashboard().
    The sheet records when work was reported but not when it was finished, so nothing here claims a finish date. */
 UI.sch = UI.sch || { tab:"overview", st:"all", tr:"", yr:"", sc:"", q:"", sort:"d", dir:-1, lim:150 };
-const SCH_TABS = [["overview","Overview"],["history","Work history"],["trades","Trades & people"]];
+UI.sch.trt ??= ""; UI.sch.limO ??= 50; UI.sch.limC ??= 50;   // T-27-03666: the trade tab on By trade, and how many open and closed items are listed
+const SCH_TABS = [["overview","Overview"],["bytrade","By trade"],["history","Work history"],["trades","Trades & people"]];
 const schDone = t => /^(complet|closed)/i.test(t.st||"");
 const schShort = s => String(s||"").replace(/ Elementary School$/," Elementary").replace(/^BPS – /,"");
 function schLoad(force){
@@ -23355,7 +23356,7 @@ function renderSchools(){
   if(route.id && !S.P){ c.innerHTML=`<div class="empty"><h3>This school is not in your dashboards</h3><p><a href="#/schools">See all schools</a></p></div>`; return; }
   const h1=$("#bar .sch-h1"); if(h1) h1.textContent = S.P ? schShort(S.P.school) : "School facilities";
   if(!S.tasks.length){ c.innerHTML=`${schHead(S)}<div class="empty"><h3>No facilities work yet</h3><p>Work appears here as it is added to the BPS work order sheet.</p></div>`; return; }
-  const body = U.tab==="history" ? schHistoryHTML(S) : U.tab==="trades" ? schTradesHTML(S) : schOverviewHTML(S);
+  const body = U.tab==="history" ? schHistoryHTML(S) : U.tab==="trades" ? schTradesHTML(S) : U.tab==="bytrade" ? schByTradeHTML(S) : schOverviewHTML(S);
   c.innerHTML = `<div class="sch">${schHead(S)}${body}</div>`;
   schWire(S);
 }
@@ -23426,8 +23427,8 @@ function schOverviewHTML(S){
       ${open.length?schTable(open, !S.P, true):`<div class="cb"><p class="muted">Nothing open.</p></div>`}</div>`;
 }
 /* the plain table of work items; rows open the task beside the dashboard */
-function schTable(ts, showSchool, compact){
-  const th=(k,l,cls="")=>compact?`<th class="${cls}">${l}</th>`:`<th class="${cls}"><button type="button" class="sch-sort" data-schsort="${k}">${l}${UI.sch.sort===k?(UI.sch.dir<0?" ↓":" ↑"):""}</button></th>`;
+function schTable(ts, showSchool, compact, fixed){
+  const th=(k,l,cls="")=>compact||fixed?`<th class="${cls}">${l}</th>`:`<th class="${cls}"><button type="button" class="sch-sort" data-schsort="${k}">${l}${UI.sch.sort===k?(UI.sch.dir<0?" ↓":" ↑"):""}</button></th>`;
   return `<div class="tbl sch-tbl"><div class="scroll"><table><thead><tr>${th("d","Reported")}${th("t","Work")}${showSchool?th("sc","School"):""}${th("tr","Trade")}${th("st","Status")}${th("who","Done by / assigned")}${compact?"":th("n","Notes")}</tr></thead><tbody>
     ${ts.map(t=>`<tr class="r" tabindex="0" data-schtask="${esc(t.id)}" data-ref="${esc(t.ref)}" data-title="${esc(t.t||"")}">
       <td class="sch-d">${t.d?esc(fd(t.d)):`<span class="muted" title="No date in the sheet">—</span>`}</td>
@@ -23443,6 +23444,31 @@ function schFiltered(S){
     && (!q||[t.ref,t.t,t.sc,t.tr,t.who,t.vn,t.n,t.og].some(v=>String(v||"").toLowerCase().includes(q))));
   const k=U.sort, dir=U.dir, val=t=>k==="d"?(t.d||""):k==="st"?(schDone(t)?1:0):String(t[k]||"").toLowerCase();
   return ts.sort((a,b)=>{ const x=val(a), y=val(b); return (x<y?-1:x>y?1:0)*dir || String(a.ref).localeCompare(String(b.ref)); });
+}
+/* ── By trade: a tab for each trade (Plumbing, Carpentry, Electrical…), and under it all of that trade's work, the open items (oldest first) and the closed ones (newest first) ── */
+const SCH_NOTRADE = "__none";
+const schTradeOf = t => t.tr || SCH_NOTRADE, schTradeName = k => k===SCH_NOTRADE ? "No trade in the sheet" : k;
+function schTradeRows(S){
+  const U=UI.sch, q=U.q.trim().toLowerCase();
+  return S.tasks.filter(t=>(!U.trt || schTradeOf(t)===U.trt)
+    && (!q || [t.ref,t.t,t.sc,t.tr,t.who,t.vn,t.n,t.og].some(v=>String(v||"").toLowerCase().includes(q))));
+}
+function schByTradeHTML(S){
+  const U=UI.sch, scoped=S.tasks, by=new Map();
+  scoped.forEach(t=>{ const k=schTradeOf(t); by.set(k,(by.get(k)||0)+1); });
+  const trades=[...by].sort((a,b)=>b[1]-a[1]||schTradeName(a[0]).localeCompare(schTradeName(b[0])));
+  if(U.trt && !by.has(U.trt)) U.trt="";
+  const ts=schTradeRows(S), open=ts.filter(t=>!schDone(t)).sort((a,b)=>String(a.d||"9999").localeCompare(String(b.d||"9999"))||String(a.ref).localeCompare(String(b.ref))),
+        done=ts.filter(t=>schDone(t)).sort((a,b)=>String(b.d||"").localeCompare(String(a.d||""))||String(b.ref).localeCompare(String(a.ref)));
+  const name=U.trt?schTradeName(U.trt):"All trades";
+  const sec=(title,list,lim,more,note,empty)=>`<div class="card sch-card"><div class="ch"><h3>${title}</h3><span class="muted">${list.length.toLocaleString()} item${list.length===1?"":"s"}</span></div>
+    ${list.length?schTable(list.slice(0,lim), !S.P, false, true):`<div class="cb"><p class="muted">${empty}</p></div>`}
+    ${list.length>lim?`<div class="cb sch-more"><button type="button" class="tbtn" id="${more}">Show ${Math.min(100,list.length-lim)} more (${(list.length-lim).toLocaleString()} not shown)</button></div>`:""}${note?`<div class="cb"><p class="muted sch-note">${note}</p></div>`:""}</div>`;
+  return `<div class="ks sch-trt">${K.tabs([["","All trades",scoped.length.toLocaleString()],...trades.map(([k,n])=>[k,schTradeName(k),n.toLocaleString()])], U.trt).replace(/data-ktab=/g,"data-schtrt=")}</div>
+    <div class="card sch-card"><div class="cb sch-filters"><input type="search" id="schQ" placeholder="Find work, a room, a person…" aria-label="Find in ${esc(name)}" value="${esc(U.q)}"><span class="sch-cnt">${esc(name)}: ${ts.length.toLocaleString()} item${ts.length===1?"":"s"}</span>${U.q?`<button type="button" class="tbtn" id="schClear">Clear</button>`:""}</div></div>
+    ${schTiles({...S, tasks:ts})}
+    ${sec(`Open work · ${esc(name)}`, open, U.limO, "schMoreO", "", "Nothing is open here.")}
+    ${sec(`Closed work · ${esc(name)}`, done, U.limC, "schMoreC", "The sheet records when work was reported, not when it was finished, so the date shown is the day it was reported.", "Nothing has been closed here yet.")}`;
 }
 function schHistoryHTML(S){
   const U=UI.sch, ts=schFiltered(S), trades=[...new Set(S.tasks.map(t=>t.tr).filter(Boolean))].sort(), years=[...new Set(S.tasks.map(t=>(t.d||"").slice(0,4)).filter(Boolean))].sort().reverse();
@@ -23466,10 +23492,10 @@ function schTradesHTML(S){
     <div class="card sch-card"><div class="ch"><h3>Who did the work</h3><span class="muted">City staff and vendors named in the sheet</span></div>${tbl(who,"Person or vendor","data-schwho")}</div></div>`;
 }
 function schCsv(S){
-  const ts=UI.sch.tab==="history"?schFiltered(S):S.tasks.slice().sort((a,b)=>String(a.d||"").localeCompare(String(b.d||"")));
+  const ts=UI.sch.tab==="history"?schFiltered(S):UI.sch.tab==="bytrade"?schTradeRows(S):S.tasks.slice().sort((a,b)=>String(a.d||"").localeCompare(String(b.d||"")));
   const head=["Reported","Task","Work","School","Trade","Status","High priority","Vendor","Done by / assigned","Notes","OpenGov work order"];
   const body=ts.map(t=>[t.d?fd(t.d):"",t.ref,t.t||"",t.sc||"",t.tr||"",t.st||"",t.hi?"Yes":"",t.v?(t.vn||"Yes"):"",t.who||"",t.n||"",t.og?String(t.og).replace(/\.0$/,""):""]);
-  saveBlob(new Blob([toCSV(head, body)], { type:"text/csv;charset=utf-8" }), `${S.P?schShort(S.P.school).replace(/[^A-Za-z0-9]+/g,"-"):"BPS-schools"}-facilities-work-${eosToday()}.csv`);
+  saveBlob(new Blob([toCSV(head, body)], { type:"text/csv;charset=utf-8" }), `${S.P?schShort(S.P.school).replace(/[^A-Za-z0-9]+/g,"-"):"BPS-schools"}${UI.sch.tab==="bytrade"&&UI.sch.trt?"-"+schTradeName(UI.sch.trt).replace(/[^A-Za-z0-9]+/g,"-").toLowerCase():""}-facilities-work-${eosToday()}.csv`);
 }
 function schWire(S){
   const c=$("#content"), U=UI.sch, re=()=>renderSchools();
@@ -23480,15 +23506,17 @@ function schWire(S){
   c.querySelectorAll("[data-schst]").forEach(b=>b.addEventListener("click",()=>{ U.st=b.dataset.schst; U.lim=150; re(); }));
   $("#schTr")?.addEventListener("change",e=>{ U.tr=e.target.value; U.lim=150; re(); });
   $("#schYr")?.addEventListener("change",e=>{ U.yr=e.target.value; U.lim=150; re(); });
-  $("#schSc")?.addEventListener("change",e=>{ U.sc=e.target.value; U.lim=150; re(); });
-  $("#schClear")?.addEventListener("click",()=>{ Object.assign(U,{st:"all",tr:"",yr:"",q:"",sc:"",lim:150}); re(); });
+  $("#schSc")?.addEventListener("change",e=>{ U.sc=e.target.value; U.lim=150; U.limO=50; U.limC=50; re(); });
+  $("#schClear")?.addEventListener("click",()=>{ Object.assign(U,{st:"all",tr:"",yr:"",q:"",sc:"",lim:150,limO:50,limC:50}); re(); });
   $("#schMore")?.addEventListener("click",()=>{ U.lim+=300; re(); });
+  c.querySelectorAll("[data-schtrt]").forEach(b=>b.addEventListener("click",()=>{ U.trt=b.dataset.schtrt; U.limO=50; U.limC=50; re(); }));
+  $("#schMoreO")?.addEventListener("click",()=>{ U.limO+=100; re(); }); $("#schMoreC")?.addEventListener("click",()=>{ U.limC+=100; re(); });
   const q=$("#schQ"); if(q){ q.addEventListener("input",()=>{ clearTimeout(schWire._t); schWire._t=setTimeout(()=>{ U.q=q.value; U.lim=150; re(); const n=$("#schQ"); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }); }
   c.querySelectorAll("[data-schsort]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.schsort; if(U.sort===k) U.dir=-U.dir; else { U.sort=k; U.dir=k==="d"?-1:1; } re(); }));
   const openRow=tr=>mapSnapOpen(`#/tasks/${tr.dataset.schtask}`, tr.dataset.ref, tr.dataset.title);
   c.querySelectorAll("[data-schtask]").forEach(tr=>{ tr.addEventListener("click",e=>{ if(e.target.closest("a,button")) return; openRow(tr); }); tr.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); openRow(tr); } }); });
   c.querySelectorAll("[data-schtr],[data-schwho]").forEach(tr=>{ const f=()=>{ if(tr.dataset.schwho!=null) Object.assign(U,{tab:"history",st:"all",tr:"",yr:"",q:tr.dataset.schwho.replace(/ \(vendor\)$/,"").replace(/^(Vendor, not named|Not recorded in the sheet)$/,""),lim:150});
-      else Object.assign(U,{tab:"history",st:"all",tr:tr.dataset.schtr==="No trade in the sheet"?"":tr.dataset.schtr,yr:"",q:"",lim:150}); re(); };
+      else Object.assign(U,{tab:"bytrade",trt:tr.dataset.schtr==="No trade in the sheet"?SCH_NOTRADE:(tr.dataset.schtr||""),q:"",limO:50,limC:50}); re(); };
     tr.addEventListener("click",e=>{ if(e.target.closest("a")) return; f(); }); tr.addEventListener("keydown",e=>{ if(e.key==="Enter"&&e.target===tr){ e.preventDefault(); f(); } }); });
   // chart read-out: the month's numbers in the row above the plot, never over it
   const read=c.querySelector(".sch-read"), list=schMonthly(S.tasks).list;
