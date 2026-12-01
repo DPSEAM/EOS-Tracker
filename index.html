@@ -6712,7 +6712,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v604 · 2026-12-01";
+const BUILD = "v605 · 2026-12-01";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -17885,10 +17885,28 @@ function timelineHTML(events, emptyText, headN){
   if(!ev.length) return `<div class="muted">${emptyText||"Nothing recorded yet"}</div>`;
   const item = e => `<li class="tle ek-${e.kind}"><span class="ev-ic" title="${esc(EV_LABEL[e.kind]||"")}">${ICON[e.kind]||ICON.note}</span>
     <div class="ev-b"><div class="ev-h"><b>${esc(e.title||EV_LABEL[e.kind]||"")}</b><span>${esc(e.whenText||evDate(e.at))}</span></div>
-    ${e.body?`<div class="ev-t">${e.bodyHTML?e.body:esc(e.body)}</div>`:""}${e.meta?`<div class="ev-m">${e.meta}</div>`:""}</div></li>`;
+    ${e.body?`<div class="ev-t">${e.bodyHTML?e.body:esc(e.body)}</div>`:""}${e.meta||e.canEditNote?`<div class="ev-m">${[e.meta, e.canEditNote?`<button type="button" class="lnk ev-edit" data-noteedit="${esc(e.noteId)}" title="Change this note">Edit</button>`:""].filter(Boolean).join(" · ")}</div>`:""}</div></li>`;
+  (UI.noteTxt ||= new Map()); events.forEach(e=>{ if(e.noteId) UI.noteTxt.set(e.noteId, e.body||""); });
   const hn = headN||6, head = ev.slice(0,hn), rest = ev.slice(hn);
   return `<ol class="tl">${head.map(item).join("")}</ol>${rest.length?`<details class="tl-more"><summary>${rest.length} earlier</summary><ol class="tl">${rest.map(item).join("")}</ol></details>`:""}`;
 }
+/* T-27-03667: Edit on a note opens the note's text in place; Save goes through eos_note_edit (author or administrator only, with history) */
+document.addEventListener("click", e=>{
+  const b=e.target.closest&&e.target.closest("[data-noteedit]"); if(!b) return;
+  const id=b.dataset.noteedit, li=b.closest(".tle"), t=li&&li.querySelector(".ev-t"); if(!li || li.querySelector(".ed-note")) return;
+  const orig=(UI.noteTxt&&UI.noteTxt.get(id))||"", host=document.createElement("div"); host.className="ed-note";
+  host.innerHTML=`<textarea rows="4" aria-label="Edit the note">${esc(orig)}</textarea><div class="ed-foot"><span class="ed-err" role="alert"></span><button type="button" class="tbtn" data-nx="cancel">Cancel</button><button type="button" class="btn-update" data-nx="save">Save</button></div>`;
+  if(t){ t.hidden=true; t.after(host); } else li.querySelector(".ev-b").insertBefore(host, li.querySelector(".ev-m"));
+  const ta=host.querySelector("textarea"), err=host.querySelector(".ed-err"), done=()=>{ host.remove(); if(t) t.hidden=false; };
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+  host.querySelector('[data-nx="cancel"]').onclick=done;
+  const save=async()=>{ const txt=ta.value.trim(); if(!txt){ err.textContent="A note can't be empty"; ta.focus(); return; } if(txt===orig.trim()){ done(); return; }
+    const sv=host.querySelector('[data-nx="save"]'); sv.disabled=true; err.textContent="";
+    try{ await rpc("eos_note_edit",{ p_id:id, p_content:txt }); cache.notes={}; await refreshAfterEdit(); $("#detail").innerHTML=""; render(); editToast("Note updated"); }
+    catch(ex){ sv.disabled=false; err.textContent=edError(ex.message); } };
+  host.querySelector('[data-nx="save"]').onclick=save;
+  ta.addEventListener("keydown", ev=>{ if(ev.key==="Escape"){ ev.preventDefault(); done(); } else if(ev.key==="Enter" && (ev.ctrlKey||ev.metaKey)){ ev.preventDefault(); save(); } });
+});
 /* v411: What's Happening in the Activity log. Each event linked to the record (and, for a task, to its work order; for a work order
    with task activity on, to its tasks) is placed at the time it happens, with its moving headline; a Did-it-happen answer is placed
    at the time it was given. Upcoming events sort to the top, as the newest entries. */
@@ -17935,12 +17953,15 @@ function noteWho(n){
   if(kind==="note") return { title: n.author_name && !mb ? `Update from ${n.author_name}` : "Note from EOS", person: mb ? null : n.author_name };
   return { title: `${EV_LABEL[kind]||"Note"}${n.author_name && !mb ? ` by ${n.author_name}` : ""}`, person: mb ? null : n.author_name };
 }
+/* T-27-03667: a note can be changed by the person who wrote it, or by a system administrator (the database enforces the same rule) */
+const noteCanEdit = n => !!(ME && n && n.id && ((n.author_id && ME.id && n.author_id===ME.id) || can("settings.manage")));
 const noteEvent = (n, showTask) => {
   const who=noteWho(n), bits=[]; if(who.person) bits.push(avName(who.person));
+  if(n.edited_at) bits.push(`<span class="muted" title="Last changed ${esc(fdt(n.edited_at))}">edited</span>`);
   if(n.source_subject) bits.push(`“${esc(n.source_subject)}”`);
   if(showTask && n.task_id && n.task_number!=null) bits.unshift(`<span class="tref" onclick="go('tasks','${esc(n.task_id)}')">${esc(taskRef(n.task_number))} ${esc(n.task_title||"")}</span>`);
   if(n.source_thread_id) bits.push(`<a href="${esc(gmailLink(n.source_thread_id))}" target="_blank" rel="noopener">open email</a>`);
-  return { kind: noteKind(n), at: n.event_at||n.created_at, title: who.title, body: n.content, meta: bits.join(" · ") };
+  return { kind: noteKind(n), at: n.event_at||n.created_at, title: who.title, body: n.content, meta: bits.join(" · "), noteId: n.id, canEditNote: noteCanEdit(n) };
 };
 const glance = cells => `<div class="glance">${cells.filter(Boolean).map(([k,v,cls])=>`<div class="gl ${cls||""}"><span>${esc(k)}</span><b>${v}</b></div>`).join("")}</div>`;
 const dayOnly = d => d ? esc(new Date(d+(String(d).length===10?"T12:00:00":"")).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})) : `<span class="muted">—</span>`;
