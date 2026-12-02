@@ -3073,6 +3073,7 @@ html:not([data-gcursor="on"]) #gCursor{display:none}
 .afl-ck{display:inline-block;width:14px;height:14px;border:1.5px solid var(--ink-3);border-radius:4px;margin:0 8px -2px 0;box-sizing:border-box;position:relative}
 .afl-it.on .afl-ck{border-color:currentColor;background:color-mix(in srgb,currentColor 25%,transparent)}.afl-it.on .afl-ck::after{content:"";position:absolute;left:3.5px;top:0;width:4px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .afl-row{display:flex;align-items:center;gap:4px}.afl-row .afl-a{flex:1;min-width:0}.afl-ckb{flex:none;margin:0 0 0 6px}.afl-clr{margin-left:8px;font:inherit;font-size:var(--fs-xs);background:none;border:0;color:var(--accent);cursor:pointer;text-decoration:underline}
+.afa{display:flex;flex-direction:column;gap:var(--sp-3,12px)}.afa .mp-list{max-height:min(46vh,380px);overflow:auto}.afa-nl{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm)}.afa-nl input{font:inherit}
 .afl-hint{color:var(--ink-3);font-size:var(--fs-sm);padding:8px 10px;margin:0}.afl-q{width:100%;margin:2px 0 6px}
 @media (max-width:1100px){.afl-cols{grid-template-columns:repeat(3,minmax(0,1fr))}}@media (max-width:900px){.afl-cols{grid-template-columns:1fr 1fr}.afl-col+.afl-col::before{display:none}}
 @media (max-width:560px){.afl-cols{grid-template-columns:1fr}}
@@ -6712,7 +6713,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v605 · 2026-12-01";
+const BUILD = "v606 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -21013,7 +21014,7 @@ function aflTarget(k){
 function aflActHTML(step){
   const u=aflState(), k=+step, { ct }=aflTypes(), ok = k===1 ? u.fgs.size>0 : k<=3 ? ct.length>0 : aflResult().any, T=ok?aflTarget(k):null, nm=T&&T.label?T.label:"this";
   const b=(a,l,ic,tip)=>`<button type="button" class="afl-b" data-afl${a}="${k}"${ok?"":" disabled"} title="${esc(ok?tip:`Switch on ${k===1?"a category":k<=3?"an asset type":"a value"} first`)}">${kIc(ic)}${l}</button>`;
-  return `<span class="afl-act">${b("map","Map","map",`Show ${nm} on the map`)}${b("copy","Copy","doc",`Copy ${nm}${k===5?" (the ticked assets, or those listed)":""} to paste into a spreadsheet`)}${b("exp","Export","download",`Download ${nm}${k===5?" (the ticked assets, or those listed)":""} as a spreadsheet`)}</span>`;
+  return `<span class="afl-act">${b("map","Map","map",`Show ${nm} on the map`)}${b("add","Add to…","plus",`Add ${nm}${k===5?" (the ticked assets, or those listed)":""} to a task, work order, event or work package`)}${b("copy","Copy","doc",`Copy ${nm}${k===5?" (the ticked assets, or those listed)":""} to paste into a spreadsheet`)}${b("exp","Export","download",`Download ${nm}${k===5?" (the ticked assets, or those listed)":""} as a spreadsheet`)}</span>`;
 }
 function astFlowHTML(){
   const u=aflState(), groups=astGroups(), cls=astClasses(); aflPrune();
@@ -21065,6 +21066,7 @@ function astFlowWire(){
   c.querySelectorAll("[data-afsel]").forEach(b=>b.addEventListener("change",()=>{ tog(u.fsel,b.dataset.afsel); const h=c.querySelectorAll(".afl-col")[4]?.querySelector(".afl-ht"); if(h) h.textContent=h.textContent.replace(/ · \d+ ticked$/,"")+(u.fsel.size?` · ${u.fsel.size} ticked`:""); }));
   c.querySelector("[data-afclear]")?.addEventListener("click",()=>{ u.fgs.clear(); u.fts.clear(); u.fas.clear(); u.fvs={}; u.fsel.clear(); u.fq=""; u.faq=""; redraw(); });
   c.querySelectorAll("[data-aflmap]").forEach(b=>b.addEventListener("click",()=>aflMap(+b.dataset.aflmap)));
+  c.querySelectorAll("[data-afladd]").forEach(b=>b.addEventListener("click",()=>aflAdd(+b.dataset.afladd)));
   c.querySelectorAll("[data-aflcopy]").forEach(b=>b.addEventListener("click",()=>aflCopy(+b.dataset.aflcopy)));
   c.querySelectorAll("[data-aflexp]").forEach(b=>b.addEventListener("click",()=>aflExport(+b.dataset.aflexp)));
   [["#aflQ","fq"],["#aflAQ","faq"]].forEach(([sel,key])=>{ const q=$(sel); if(!q) return; let t; q.addEventListener("input",()=>{ u[key]=q.value; clearTimeout(t); t=setTimeout(()=>{ renderAssets(); const n=$(sel); if(n){ n.focus(); n.setSelectionRange(n.value.length,n.value.length); } },250); }); });
@@ -21130,21 +21132,21 @@ async function aflPointMap(label, rows, t){
    From Value on it is what matches; from Attribute on, the attributes switched on come along as columns (blank where a type doesn't have it). */
 async function aflCollect(k){
   const T=aflTarget(k); if(!T.types.length) return null;
-  const u=aflState(); let labels=[]; const body=[];
+  const u=aflState(); let labels=[]; const body=[], items=[];
   try{
     if(k>=4){ labels=[...new Set((T.groups||[]).flatMap(g=>g.filt.map(f=>f.label)))];
-      (T.groups||[]).forEach(g=>g.rows.forEach(r=>body.push([g.t.group||"", g.t.name, r.aid, r.name||"", ...labels.map(l=>r.vals[l]!=null?r.vals[l]:"")]))); }
+      (T.groups||[]).forEach(g=>g.rows.forEach(r=>{ body.push([g.t.group||"", g.t.name, r.aid, r.name||"", ...labels.map(l=>r.vals[l]!=null?r.vals[l]:"")]); items.push({ t:g.t, rid:r.rid, aid:r.aid, name:r.name||"", lat:r.lat, lng:r.lng }); })); }
     else for(const t of T.types){
       if(T.types.length>1) editToast(`Reading ${t.name}… (${T.types.indexOf(t)+1} of ${T.types.length})`);
       const atts=k===3?(T.atts||[]).filter(x=>x.t.key===t.key):[];
       if(!labels.length && atts.length) labels=[...new Set((T.atts||[]).map(x=>x.label))];
       const base=await aflRowsOf(t, atts.length?atts[0].a:"__map"), by=new Map(base.map(r=>[r.rid,{ r, vals:{} }]));
       for(const x of atts){ const rs=x.a===atts[0].a?base:await aflRowsOf(t,x.a); rs.forEach(r=>{ const e=by.get(r.rid); if(e) e.vals[x.label]=r.v==null?"":r.lab; }); }
-      by.forEach(({r,vals})=>body.push([t.group||"", t.name, r.aid, r.name||"", ...labels.map(l=>vals[l]!=null?vals[l]:"")]));
+      by.forEach(({r,vals})=>{ body.push([t.group||"", t.name, r.aid, r.name||"", ...labels.map(l=>vals[l]!=null?vals[l]:"")]); items.push({ t, rid:r.rid, aid:r.aid, name:r.name||"", lat:r.lat, lng:r.lng }); });
     }
   }catch(e){ editToast(edError(e.message||String(e))); return null; }
   if(!body.length){ editToast("There is nothing here"); return null; }
-  return { T, lines:[["Category","Asset type","Asset ID","Name",...labels], ...body], n:body.length };
+  return { T, lines:[["Category","Asset type","Asset ID","Name",...labels], ...body], n:body.length, items };
 }
 async function aflExport(k){
   const c=await aflCollect(k); if(!c) return;
@@ -21158,6 +21160,71 @@ async function aflCopy(k){
   const txt=c.lines.map(a=>a.map(x=>String(x??"").replace(/[\t\r\n]+/g," ")).join("\t")).join("\n");
   let ok=false; try{ await navigator.clipboard.writeText(txt); ok=true; }catch{ try{ const ta=document.createElement("textarea"); ta.value=txt; ta.style.position="fixed"; ta.style.opacity="0"; document.body.appendChild(ta); ta.select(); ok=document.execCommand("copy"); ta.remove(); }catch{} }
   editToast(ok?`${c.n.toLocaleString()} asset${c.n===1?"":"s"} copied — ${c.T.label}`:"Couldn't copy — use Export instead");
+}
+/* ── T-27-03672 · Add to…: put the assets a Flow column stands for on a task, work order, event or work package ──
+   The same assets Copy and Export carry (ticked ones if any). Tasks, work orders and events keep them as linked assets (with their location, so
+   they plot on the work map); a work package keeps them as items, which makes them visible to the people on the package even when no task,
+   work order or project of theirs reaches them. */
+const AFL_ADD_MAX = 500, AFL_PKG_MAX = 200;
+/* links for these assets: the layer, ID and object ID, with the location read from ArcGIS (a point, or the middle of a line or area) */
+async function aflRefs(items){
+  const out=[], byL=new Map(), fix=v=>v!=null && isFinite(+v) ? +(+v).toFixed(6) : null;
+  items.forEach(it=>{
+    if(!astIsSpatial(it.t)){ out.push({ layer:"eos:"+it.t.key, type:it.t.name, id:it.aid, oid:null, name:it.aid, label:it.name&&it.name!==it.aid?String(it.name).slice(0,120):"", eos_id:it.rid, lat:fix(it.lat), lng:fix(it.lng) }); return; }
+    const l=astLayer(it.t); if(!l) return; const oid=String(it.rid).split(":").pop(), ref={ layer:l.name, type:it.t.name, id:it.aid||null, oid:/^\d+$/.test(oid)?+oid:oid, label:"", lat:null, lng:null };
+    out.push(ref); if(!byL.has(l.name)) byL.set(l.name,{ l, refs:[] }); byL.get(l.name).refs.push(ref); });
+  for(const { l, refs } of byL.values()){ const of=l.oid_field||"OBJECTID";
+    for(let i=0;i<refs.length;i+=150){ const part=refs.slice(i,i+150);
+      try{ const r=await agolFetch(`${l.service_url}/query?objectIds=${part.map(x=>x.oid).join(",")}&outFields=${encodeURIComponent(of)}&returnGeometry=false&returnCentroid=true&outSR=4326&f=json`);
+        (r.features||[]).forEach(f=>{ const ref=part.find(x=>String(x.oid)===String(f.attributes&&f.attributes[of])), c=f.centroid; if(ref && c){ ref.lat=fix(c.y); ref.lng=fix(c.x); } }); }catch{} } }
+  return out;
+}
+const aflPkgItems = items => items.map(it=>astIsSpatial(it.t) ? { t:"gis_asset", ref:`g:${it.t.key}:${String(it.rid).split(":").pop()}`, label:`${it.t.name} ${it.aid}` } : { t:"assets", id:it.rid, label:`${it.t.name} ${it.aid}`.trim() });
+async function aflAdd(k){
+  const c=await aflCollect(k); if(!c) return; const items=c.items, n=items.length;
+  if(n>AFL_ADD_MAX){ editToast(`${n.toLocaleString()} assets is too many to add at once (${AFL_ADD_MAX} at most). Switch on a value, or tick the assets you want, to narrow it.`); return; }
+  const kinds=[["task","Task",canEdit("tasks")],["work_order","Work order",canEdit("work_orders")],["event","Event",canEdit("events")],["package","Work package",typeof P15!=="undefined" && P15.on!==false && !isPartner()]].filter(x=>x[2]);
+  if(!kinds.length){ editToast("You can't add assets to work records"); return; }
+  const noun=`${n.toLocaleString()} asset${n===1?"":"s"}`, TBL={ task:"tasks", work_order:"work_orders", event:"events" };
+  pvSheet(`Add ${noun} to…`, `<div class="afa"><p class="ad-what" id="afaWhat"></p><div class="seg" id="afaSeg" role="group" aria-label="Add to">${kinds.map(([k_,l],i)=>`<button type="button" data-k="${k_}" class="${i?"":"on"}">${l}</button>`).join("")}</div>
+      <input type="search" id="afaQ" placeholder="Find…" autocomplete="off" aria-label="Find"><div class="mp-list" id="afaList"></div>
+      <div id="afaNew" hidden><label class="afa-nl">Name of the new work order <input id="afaName" maxlength="200" autocomplete="off" placeholder="Pump station meter replacement"></label></div><p class="ed-err" id="afaErr" hidden></p></div>`,
+    `<button type="button" class="btn-update" id="afaGo" disabled>Add</button>`, (wrap, close)=>{
+    let kind=kinds[0][0], refs=null; const q=s=>wrap.querySelector(s), go_=q("#afaGo"), er=q("#afaErr");
+    const choices=()=>{ if(kind==="task") return lkAddChoices("task"); if(kind==="work_order") return lkAddChoices("work_order"); if(kind==="package") return lkPkChoices();
+      return (D.events||[]).filter(e=>e.status!=="Canceled").sort((a,b)=>String(b.starts_at||"").localeCompare(String(a.starts_at||""))).map(e=>({ id:e.id, n:`${e.event_ref||""} ${e.title||""}`.trim(), sub:[e.starts_at?fd(e.starts_at):"", e.location_text].filter(Boolean).join(" · ") })); };
+    const picked=()=>{ const r=wrap.querySelector('#afaList input:checked'); return r?r.value:null; };
+    const state=()=>{ const p=picked(); go_.disabled=!p || (p==="__new" && kind==="work_order" && !(q("#afaName").value||"").trim()); q("#afaNew").hidden=!(p==="__new" && kind==="work_order"); };
+    const what={ task:"Links the assets to the task you pick, on its Assets tab. Assets already linked stay.", work_order:"Links the assets to the work order you pick, on its Assets tab. Assets already linked stay.", event:"Links the assets to the event you pick. Assets already linked stay.",
+      package:`Adds the assets as items of the work package you pick, so the people on it can see them even when no task, work order or project of theirs reaches them (${AFL_PKG_MAX} items at most).` };
+    const paint=()=>{ q("#afaWhat").textContent=what[kind]; const list=choices(), nw = kind==="work_order" && canCreate("work_orders") ? "work order" : kind==="package" ? "work package" : null;
+      q("#afaList").innerHTML=(nw?`<label class="mp-row ad-new"><input type="radio" name="afaP" value="__new"><span><b>+ New ${nw}</b><small>Create it now and add the assets to it</small></span></label>`:"")
+        +(list.map(o=>`<label class="mp-row" data-n="${esc((o.n+" "+(o.sub||"")).toLowerCase())}"><input type="radio" name="afaP" value="${esc(o.id)}"><span><b>${esc(o.n)}</b>${o.sub?`<small>${esc(o.sub)}</small>`:""}</span></label>`).join("")||(nw?"":`<p class="muted">Nothing to add to here yet.</p>`));
+      q("#afaQ").value=""; er.hidden=true; state(); };
+    q("#afaSeg").addEventListener("click",e=>{ const b=e.target.closest("button[data-k]"); if(!b) return; kind=b.dataset.k; wrap.querySelectorAll("#afaSeg button").forEach(x=>x.classList.toggle("on",x===b)); paint(); });
+    q("#afaQ").addEventListener("input",e=>{ const v=e.target.value.toLowerCase().trim(); wrap.querySelectorAll("#afaList .mp-row:not(.ad-new)").forEach(r=>r.hidden=!!v && !r.dataset.n.includes(v)); });
+    q("#afaList").addEventListener("change",()=>{ wrap.querySelectorAll("#afaList .mp-row").forEach(r=>r.classList.toggle("on", r.querySelector("input").checked)); state(); if(picked()==="__new") setTimeout(()=>q("#afaName")?.focus(),0); });
+    q("#afaName").addEventListener("input",state);
+    go_.addEventListener("click", async()=>{
+      const p=picked(); if(!p) return; go_.disabled=true; er.hidden=true; const was=go_.textContent; go_.textContent="Adding…";
+      try{
+        if(kind==="package"){
+          if(p==="__new"){ close(); p15New({ items:aflPkgItems(items) }); return; }
+          if(n>AFL_PKG_MAX) throw new Error(`A work package holds up to ${AFL_PKG_MAX} items; this is ${n.toLocaleString()}. Narrow the list first.`);
+          const pk=(P15.pk||[]).find(x=>x.id===p), before=((pk&&pk.items)||[]).length, out=await rpc("wp_items_add",{ p_id:p, p_items:aflPkgItems(items) }), added=Math.max(0,((out&&out.length)||before)-before);
+          close(); await p15Load(); if(typeof p15Nav==="function") p15Nav(); render(); editToast(`${added} asset${added===1?"":"s"} added to ${pk?pkRef(pk):"the package"}${n>added?` · ${n-added} already in it`:""}`); return; }
+        const table=TBL[kind]; let id=p, label;
+        if(p==="__new"){ const nm=(q("#afaName").value||"").trim(); go_.textContent="Creating the work order…";
+          const r=await rpc("eos_create",{ p_table:"work_orders", p_values:{ ...(EDIT.cfg.tables.work_orders.create_defaults||{}), project_name:nm } }); if(!r||!r.id) throw new Error("The work order was not created"); id=r.id; label=`the new work order “${nm}”`; }
+        const rec=((table==="tasks"?D.tasks:table==="work_orders"?D.workorders:D.events)||[]).find(x=>x.id===id)||{};
+        if(!label){ const o=choices().find(x=>x.id===id); label=o?o.n:"it"; }
+        go_.textContent="Finding their locations…"; refs ||= await aflRefs(items);
+        const merged=alkRefs(rec).slice(); let added=0; refs.forEach(r=>{ if(!merged.some(x=>alkSame(x,r))){ merged.push(r); added++; } });
+        if(added) await rpc("eos_edit",{ p_table:table, p_id:id, p_patch:{ asset_refs:merged } });
+        close(); await refreshAfterEdit(); render(); editToast(added ? `${added} asset${added===1?"":"s"} added to ${label}${n>added?` · ${n-added} already linked`:""}` : `All of them are already on ${label}`);
+      }catch(ex){ go_.disabled=false; go_.textContent=was; er.hidden=false; er.textContent=edError(ex.message||String(ex)); }
+    });
+    paint(); });
 }
 function renderAssets(){
   if(String(route.id||"").startsWith("care:")){ acPageRender(); return; }
@@ -22425,7 +22492,7 @@ const alkRecTitle = x => x.kind==="task" ? `${x.rec.task_id} ${ttl(x.rec)}` : `$
 const alkRecGo = x => x.kind==="task" ? `go('tasks','${esc(x.rec.id)}')` : `go('workorders','${esc(x.rec.id)}')`;
 const alkRefName = r => r.name || r.id || r.label || `${r.type||r.layer} #${r.oid}`;
 /* the asset page for a link, when its layer is a registered asset type */
-function alkAssetRoute(r){ if(r && r.layer===FL_LAYER) return r.eos_id || null;   /* v415: a vehicle; its asset page hands over to Fleet */
+function alkAssetRoute(r){ if(r && typeof r.layer==="string" && r.layer.startsWith("eos:")) return r.eos_id || null;   /* v415: a vehicle; its asset page hands over to Fleet */
   const c = typeof astLayerClass==="function" ? astLayerClass(r.layer) : null; return c && r.oid!=null ? `g:${c.key}:${r.oid}` : null; }
 function alkOpenRef(r){
   const rt = alkAssetRoute(r);
