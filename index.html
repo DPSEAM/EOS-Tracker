@@ -6126,7 +6126,7 @@ button.fl-kpi:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .wm-h{display:flex;justify-content:space-between;align-items:baseline}
 .wm-seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}.wm-seg button{flex:1;border:0;background:none;padding:6px;color:inherit;cursor:pointer;font:inherit}.wm-seg button.on{background:var(--accent-soft);color:var(--accent)}
 .wm-type{border-top:1px solid var(--line);padding-top:6px}.wm-tl{display:flex;align-items:center;gap:6px;font-weight:600}.wm-tl i{width:11px;height:11px;border-radius:50%;display:inline-block}.wm-tl small{color:var(--muted);font-weight:400;margin-left:auto}
-.wm-more{font-size:var(--fs-xs);margin-left:22px}.wm-subs{display:flex;flex-direction:column;gap:2px;margin:4px 0 0 22px;max-height:220px;overflow:auto}.wm-subs small{color:var(--muted)}
+.wm-more{font-size:var(--fs-xs);margin-left:22px}.wm-subs{display:flex;flex-direction:column;gap:2px;margin:4px 0 0 22px;max-height:220px;overflow:auto}.wm-subs small{color:var(--muted)}.wm-kg{display:flex;flex-direction:column;gap:2px;margin-top:6px}.wm-kg>b{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em}.wm-kq{width:100%;box-sizing:border-box}
 .wm-dept{display:flex;flex-direction:column;gap:3px;border-top:1px solid var(--line);padding-top:8px}
 .wm-pin{background:none;border:0}.wm-pin span{display:block;width:14px;height:14px;border-radius:50%;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.45)}
 @media (max-width:760px){.wm{grid-template-columns:1fr;grid-template-rows:60vh auto;height:auto}.wm-side{border-left:0;border-top:1px solid var(--line)}}
@@ -6840,7 +6840,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v608 · 2026-12-02";
+const BUILD = "v609 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -21258,7 +21258,20 @@ async function wmMatchOpen(){
     paint();
   });
 }
-async function wmLoad(){ D.wm = await restAll("work_points?select=record_type,record_id,latitude,longitude,how,ref,title,status,subtype,department,on_date,open&order=record_type"); }
+/* v607 (T-27-03680): a piece of work can be "of a kind" by any number of sources: its activity, trade, work type, a Forestry list, the program it
+   belongs to, its category… The database keeps all of them on the work point (work_points.kinds = {source: value or [values]}, built from the
+   list in settings.work_kinds), so a new value shows up in the Kinds list by itself and a new source is one entry in that setting. Points from
+   before that column existed fall back to their single subtype. */
+function wmKindsOf(p){
+  if(p._k) return p._k;
+  const out=[], k=p.kinds;
+  if(k && typeof k==="object") Object.entries(k).forEach(([l,v])=>(Array.isArray(v)?v:[v]).forEach(x=>{ if(x!=null && String(x).trim()) out.push([l,String(x).trim()]); }));
+  if(!out.length && p.subtype) out.push(["Kind",String(p.subtype)]);
+  if(!out.length) out.push(["No kind recorded","(none)"]);
+  return p._k=out;
+}
+const wmKey=(l,v)=>l+"\u0001"+v;
+async function wmLoad(){ D.wm = await restAll("work_points?select=record_type,record_id,latitude,longitude,how,ref,title,status,subtype,kinds,department,on_date,open&order=record_type,record_id"); }
 function wmRows(skipGuess){
   const U=UI.wm, q=U.q.trim().toLowerCase();
   // v439: with the Dynamic filter on, only the work linked to the active record (events have no links, so they step aside)
@@ -21266,9 +21279,9 @@ function wmRows(skipGuess){
     if(a){ if(DYN_KEEP){ const cur={}; DYN_LISTS.forEach(([k])=>{ cur[k]=D[k]; D[k]=DYN_KEEP[k]; }); try{ S=dynSets(a); } finally{ DYN_LISTS.forEach(([k])=>{ D[k]=cur[k]; }); } } else S=dynSets(a); } }catch{}
   const inDyn = p => !S || (p.record_type==="task"?S.tasks:p.record_type==="work_order"?S.workorders:p.record_type==="project"?S.projects:p.record_type==="package"?S.packages:null)?.has(p.record_id);
   return (D.wm||[]).filter(p=>inDyn(p) && U.on[p.record_type] && (p.open ? U.showOpen : U.showDone) && (!U.dept || p.department===U.dept)
-    && (!(U.sub[p.record_type]&&U.sub[p.record_type].size) || U.sub[p.record_type].has(p.subtype||"(none)"))
+    && (!(U.sub[p.record_type]&&U.sub[p.record_type].size) || wmKindsOf(p).some(([l,v])=>U.sub[p.record_type].has(wmKey(l,v))))
     && (skipGuess || U.by!=="asset" || !U.off.has(wmGuess(p)))
-    && (!q || [p.ref,p.title,p.subtype,p.status].join(" ").toLowerCase().includes(q)));
+    && (!q || [p.ref,p.title,p.subtype,p.status,wmKindsOf(p).map(x=>x[1]).join(" ")].join(" ").toLowerCase().includes(q)));
 }
 function renderWorkMap(){
   $("#detail").innerHTML=""; $("#body").classList.remove("open");
@@ -21283,7 +21296,7 @@ function renderWorkMap(){
     $("#content").innerHTML=`<div class="wm"><div id="wmMap"></div><aside class="wm-side" id="wmSide"></aside></div>`;
     if(window.L){ wmMap=L.map("wmMap",{preferCanvas:true, maxZoom:20}).setView([42.5584,-70.8801],13); makeBaseLayer(BASEMAPS.gray||Object.values(BASEMAPS)[0]).addTo(wmMap);
       try{ new ResizeObserver(()=>wmMap&&wmMap.invalidateSize()).observe($("#wmMap")); }catch{} }   // v444: a record snapped beside it halves the map — redraw at the new size
-    $("#wmSide").addEventListener("click", wmSideClick); $("#wmSide").addEventListener("change", wmSideChange);
+    $("#wmSide").addEventListener("click", wmSideClick); $("#wmSide").addEventListener("change", wmSideChange); $("#wmSide").addEventListener("input", e=>{ if(e.target.dataset.wmkq) wmSideChange(e); });
   }
   wmPaint();
 }
@@ -21299,11 +21312,16 @@ function wmSide(){
     <div class="wm-state"><label><input type="checkbox" data-wmst="open"${U.showOpen?" checked":""}> <i class="wm-o"></i>Open work <small>${all.filter(p=>p.open).length.toLocaleString()}</small></label>
       <label><input type="checkbox" data-wmst="done"${U.showDone?" checked":""}> <i class="wm-d"></i>Completed work <small>${all.filter(p=>!p.open).length.toLocaleString()}</small></label></div>
     <div class="dl-all"><button type="button" class="lnk" data-wmall="on">All on</button> · <button type="button" class="lnk" data-wmall="off">All off</button></div>
-    ${WM_TYPES.map(([k,l,c])=>{ const its=all.filter(p=>p.record_type===k && (p.open ? U.showOpen : U.showDone)); const subs={}; its.forEach(p=>{ const s=p.subtype||"(none)"; subs[s]=(subs[s]||0)+1; });
-      const sel=U.sub[k]||new Set(), open=U.subOpen===k;
+    ${WM_TYPES.map(([k,l,c])=>{ const its=all.filter(p=>p.record_type===k && (p.open ? U.showOpen : U.showDone));
+      const src={}; its.forEach(p=>wmKindsOf(p).forEach(([sl,v])=>{ const g=src[sl]=src[sl]||{}; g[v]=(g[v]||0)+1; }));   // source → value → how many pieces of work
+      const nvals=Object.values(src).reduce((a,g)=>a+Object.keys(g).length,0), sel=U.sub[k]||new Set(), open=U.subOpen===k, kq=(U.kq||"").trim().toLowerCase();
+      const groups=Object.entries(src).sort((a,b)=>Object.keys(b[1]).length-Object.keys(a[1]).length || a[0].localeCompare(b[0]));
       return `<div class="wm-type"><label class="wm-tl"><input type="checkbox" data-wmon="${k}"${U.on[k]?" checked":""}> <i style="background:${c}"></i>${l} <small>${its.length}</small></label>
-        ${Object.keys(subs).length>1?`<button type="button" class="lnk wm-more" data-wmsub="${k}">${sel.size?`${sel.size} kind${sel.size===1?"":"s"} ▾`:"Kinds ▾"}</button>`:""}
-        ${open?`<div class="wm-subs">${Object.entries(subs).sort((a,b)=>b[1]-a[1]).map(([s,n])=>`<label><input type="checkbox" data-wmk="${k}" value="${esc(s)}"${sel.has(s)?" checked":""}> ${esc(s)} <small>${n}</small></label>`).join("")}
+        ${nvals>1?`<button type="button" class="lnk wm-more" data-wmsub="${k}">${sel.size?`${sel.size} kind${sel.size===1?"":"s"} ▾`:"Kinds ▾"}</button>`:""}
+        ${open?`<div class="wm-subs">${nvals>12?`<input type="search" class="wm-kq" data-wmkq="1" placeholder="Find a kind…" value="${esc(U.kq||"")}" autocomplete="off">`:""}
+          <div class="muted" style="font-size:var(--fs-xs)">Work with any one of the kinds ticked is shown.</div>
+          ${groups.map(([sl,g])=>{ const vals=Object.entries(g).filter(([v])=>!kq||v.toLowerCase().includes(kq)||sl.toLowerCase().includes(kq)||sel.has(wmKey(sl,v))).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])); if(!vals.length) return "";
+            return `<div class="wm-kg"><b>${esc(sl)}</b> <small>${Object.keys(g).length}</small>${vals.map(([v,n])=>`<label><input type="checkbox" data-wmk="${k}" data-wml="${esc(sl)}" value="${esc(v)}"${sel.has(wmKey(sl,v))?" checked":""}> ${esc(v)} <small>${n}</small></label>`).join("")}</div>`; }).join("")}
           ${sel.size?`<button type="button" class="lnk" data-wmclr="${k}">Show every kind</button>`:""}</div>`:""}</div>`; }).join("")}
     <label class="wm-dept">Department <select id="wmDept"><option value="">All departments</option>${depts.map(d=>`<option${U.dept===d?" selected":""}>${esc(d)}</option>`).join("")}</select></label>
     <p class="muted" style="font-size:var(--fs-xs)">Bubbles grow and warm with the amount of work in them; zoom in to open them. Work with no address, street, asset or sheet point is not on the map.</p>`;
@@ -21318,7 +21336,7 @@ function wmPaint(){
               iconCreateFunction:c=>docHeatIcon(c.getChildCount())}) : L.layerGroup();
   rows.forEach(p=>{ const t=WM_TYPES.find(x=>x[0]===p.record_type);
     const m=L.marker([p.latitude,p.longitude],{icon:wmIcon(p)});
-    m.bindPopup(`<div class="wm-pop"><small style="color:${t[2]}">${esc(t[1].replace(/s$/,""))}${p.subtype?` · ${esc(p.subtype)}`:""}</small><br><b>${esc(p.ref||"")}</b> ${esc(p.title||"")}<br>${esc(p.status||"")}${p.on_date?` · ${esc(fd(p.on_date))}`:""}<br><small class="muted">placed by ${esc(p.how||"")}</small><br><small>Could be tied to: <b>${esc(WM_GUESS[wmGuess(p)].label)}</b></small><br><a href="#/${t[3]}/${esc(p.record_id)}" data-snapopen data-ref="${esc(p.ref||"")}" data-title="${esc(p.title||"")}">Open beside the map ›</a></div>`);
+    m.bindPopup(`<div class="wm-pop"><small style="color:${t[2]}">${esc(t[1].replace(/s$/,""))}</small><br>${wmKindsOf(p)[0][1]==="(none)"?"":`<small class="muted">${esc(wmKindsOf(p).slice(0,4).map(([l,v])=>l==="Kind"?v:`${l}: ${v}`).join(" · "))}</small><br>`}<b>${esc(p.ref||"")}</b> ${esc(p.title||"")}<br>${esc(p.status||"")}${p.on_date?` · ${esc(fd(p.on_date))}`:""}<br><small class="muted">placed by ${esc(p.how||"")}</small><br><small>Could be tied to: <b>${esc(WM_GUESS[wmGuess(p)].label)}</b></small><br><a href="#/${t[3]}/${esc(p.record_id)}" data-snapopen data-ref="${esc(p.ref||"")}" data-title="${esc(p.title||"")}">Open beside the map ›</a></div>`);
     wmLayer.addLayer(m); });
   wmLayer.addTo(wmMap); setTimeout(()=>wmMap&&wmMap.invalidateSize(),60);
 }
@@ -21336,7 +21354,8 @@ function wmSideChange(e){
   const U=UI.wm, t=e.target;
   if(t.dataset.wmst){ if(t.dataset.wmst==="open") U.showOpen=t.checked; else U.showDone=t.checked; }
   else if(t.dataset.wmon) U.on[t.dataset.wmon]=t.checked?1:0;
-  else if(t.dataset.wmk){ const s=U.sub[t.dataset.wmk]=U.sub[t.dataset.wmk]||new Set(); t.checked?s.add(t.value):s.delete(t.value); }
+  else if(t.dataset.wmk){ const s=U.sub[t.dataset.wmk]=U.sub[t.dataset.wmk]||new Set(); const key=wmKey(t.dataset.wml||"",t.value); t.checked?s.add(key):s.delete(key); }
+  else if(t.dataset.wmkq){ U.kq=t.value; clearTimeout(wmSideChange._t); wmSideChange._t=setTimeout(()=>{ wmPaint(); const q=$("#wmSide .wm-kq"); if(q){ q.focus(); q.setSelectionRange(q.value.length,q.value.length); } },200); return; }
   else if(t.id==="wmDept") U.dept=t.value;
   else if(t.dataset.wmcls){ t.checked ? U.off.delete(t.dataset.wmcls) : U.off.add(t.dataset.wmcls); }
   else return;
