@@ -6851,7 +6851,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v615 · 2026-12-02";
+const BUILD = "v616 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -8726,7 +8726,8 @@ function fSplitMount(el){
   if(!el.querySelector(".hd-fset-ic")) el.insertAdjacentHTML("beforeend", HD_IC.sliders);
   if(el.parentNode) el.replaceWith(w); w.append(t, el); return w;
 }
-function workSetQ(v){ UI.work.q=v; WORK_PAGES.forEach(p=>{ if(UI[p]) UI[p].q=v; }); }
+/* one search for the whole Work module (Sam, Dec 2): Requests and Packages share the text with Tasks, Work Orders and Projects */
+function workSetQ(v){ UI.work.q=v; WORK_PAGES.forEach(p=>{ if(UI[p]) UI[p].q=v; }); try{ UI.p14.rq.q=v; UI.p15.q=v; }catch{} }
 function workSyncQ(page){ const pq=UI[page].q||""; if(pq!==UI.work.q){ workSetQ(pq); const b=$("#q"); if(b && b.classList.contains("work-q") && b.value!==pq) b.value=pq; } }
 function workMatch(page, r){
   const f=UI.work, today=eosToday();
@@ -33119,8 +33120,8 @@ const rqRef = r => { const n=Number(r&&r.request_number||0); return "R-"+(n>=100
 function renderRequests(){
   $("#detail").innerHTML=""; $("#body").classList.remove("open");
   workRemember("requests");
-  if(mountBar("requests", workSwitchHTML("requests")+`<input type="search" id="rqQ" placeholder="Search requests…" value="${esc(UI.p14.rq.q)}" autocomplete="off"><span class="grow"></span><button class="tbtn new" id="rqNew">+ New request</button>`)){
-    $("#rqQ").addEventListener("input",e=>{ UI.p14.rq.q=e.target.value; p14ReqPaint(); }); $("#rqNew").addEventListener("click",()=>p14RequestNew()); }
+  if(mountBar("requests", workSwitchHTML("requests")+`<input type="search" id="rqQ" placeholder="Search Work: tasks, work orders, projects, requests, packages…" value="${esc(UI.p14.rq.q=UI.work.q||"")}" autocomplete="off"><span class="grow"></span><button class="tbtn new" id="rqNew">+ New request</button>`)){
+    $("#rqQ").addEventListener("input",e=>{ workSetQ(e.target.value); try{ workSave(); }catch{} p14ReqPaint(); try{ p14Nav(); }catch{} }); $("#rqNew").addEventListener("click",()=>p14RequestNew()); }
   if(!P14.reqLoaded && P14.reqOn===null){ $("#content").innerHTML=`<div class="empty"><p>Loading…</p></div>`; p14LoadReq().then(()=>{ p14Nav(); if(route.page==="requests") p14ReqPaint(); }); return; }
   p14ReqPaint();
 }
@@ -33318,8 +33319,8 @@ applyTabs = function(){ _p15Tabs(); p15Nav(); };
 /* ── the tab ── */
 function renderPackages(){
   workRemember("packages");
-  if(mountBar("packages", workSwitchHTML("packages")+`<input type="search" id="pkQ" placeholder="Search packages…" value="${esc(UI.p15.q)}" autocomplete="off"><span class="grow"></span>${can("packages.send")?`<button class="tbtn" id="pkTpl" title="Saved packages to send again">Templates</button><button class="tbtn new" id="pkNew">+ Package</button>`:""}`)){
-    $("#pkQ").addEventListener("input",e=>{ UI.p15.q=e.target.value; p15Paint(); }); $("#pkNew")?.addEventListener("click",()=>p15New()); $("#pkTpl")?.addEventListener("click",()=>p15TemplatesSheet()); }
+  if(mountBar("packages", workSwitchHTML("packages")+`<input type="search" id="pkQ" placeholder="Search Work: tasks, work orders, projects, requests, packages…" value="${esc(UI.p15.q=UI.work.q||"")}" autocomplete="off"><span class="grow"></span>${can("packages.send")?`<button class="tbtn" id="pkTpl" title="Saved packages to send again">Templates</button><button class="tbtn new" id="pkNew">+ Package</button>`:""}`)){
+    $("#pkQ").addEventListener("input",e=>{ workSetQ(e.target.value); try{ workSave(); }catch{} p15Paint(); try{ p15Nav(); }catch{} }); $("#pkNew")?.addEventListener("click",()=>p15New()); $("#pkTpl")?.addEventListener("click",()=>p15TemplatesSheet()); }
   if(!P15.loaded){ $("#content").innerHTML=`<div class="empty"><p>Loading…</p></div>`; p15Load().then(()=>{ p15Nav(); if(route.page==="packages"){ p15Paint(); p15Detail(); } }); return; }
   p15Paint(); p15Detail();
 }
