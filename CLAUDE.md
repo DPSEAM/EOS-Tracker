@@ -73,6 +73,18 @@ All EOS development work is tracked as tasks on **WO #385 "EOS Software Developm
 - Sam, Eric and Mike all push to this repo. Fetch and rebase on the latest main before bumping the build number,
   so two sessions don't ship the same `vNNN`.
 
+## Everything goes to main (Sam, Dec 2, 2026)
+
+- `main` is the only branch that is kept. Finished work is pushed to `main` in the same session, without asking first:
+  this is the standing permission to push to `main` for Sam's, Eric's and Mike's sessions. A build is shipped only when
+  its `vNNN` commit is on `main`.
+- A session may be handed a working branch of its own (`claude/...`). Use it only as a scratch copy: put the work on top
+  of the latest `main`, push it to `main`, and never leave the only copy of a change on the working branch.
+- Do not create other branches (`design/...`, `wip/...`, `release/...`, `test`). Work that is not ready for everyone is
+  not pushed; its state is written in the task's `next_steps` instead.
+- If a push to `main` is refused, say so plainly, name the branch that holds the work, and write that branch name in the
+  task's `next_steps`.
+
 ## Tools in the repo
 
 - **Opening the app to check a change.** `.claude/harness/eos.js` opens the real `index.html` signed in as a made-up person
