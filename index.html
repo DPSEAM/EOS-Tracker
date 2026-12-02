@@ -6844,7 +6844,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v610 · 2026-12-02";
+const BUILD = "v611 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -28361,18 +28361,17 @@ function ldHead(kind, peek, saved){ const F=LD_KINDS[kind].fields, sv=(saved&&sa
     const s=n+(F.filter(f=>f[3].req).every(hit)?100:0); if(s>score){ score=s; row=i; } });
   return { row, score }; }
 function ldGuess(sheet, peek, saved){ const name=String(sheet||"").trim(), byTab=LD_ORDER.find(k=>LD_KINDS[k].tab.test(name));
-  if(byTab){ const h=ldHead(byTab,peek,saved); if(h.score>=100) return { kind:byTab, hr:h.row }; }
+  if(byTab){ const h=ldHead(byTab,peek,saved); return { kind:byTab, hr:Math.max(0,h.row) }; }   // the tab's name says what it is; if its headings have changed, Fields sorts it out
   let best=null; LD_ORDER.filter(k=>k!=="po_closed").forEach(k=>{ const h=ldHead(k,peek,saved); if(h.score>=100 && (!best || h.score>best.score)) best={ kind:k, hr:h.row, score:h.score }; });
   if(best) return best;
-  if(byTab){ const h=ldHead(byTab,peek,saved); return { kind:byTab, hr:Math.max(0,h.row) }; }   // the tab's name says what it is, but its headings have changed: Fields sorts it out
   return { kind:"skip", hr:Math.max(0, peek.findIndex(r=>(r||[]).filter(v=>v!=null&&v!=="").length>=2)) }; }
 const ldMissing = it => it.kind==="skip" ? [] : LD_KINDS[it.kind].fields.filter(f=>f[3].req && !(it.map[f[0]]>=0)).map(f=>f[1]);
 /* one tab → the rows its loader takes, by the match on screen */
 function ldBuild(it){
   const K=LD_KINDS[it.kind], A=it.rows(K.raw!==false), H=(A[it.hr]||[]).map(plHead), m=it.map, g=(row,k)=>m[k]>=0?row[m[k]]:null;
   if(it.kind==="budget"){ const rows=[], orgNames={}, funds=new Set();
-    for(let i=it.hr+1;i<A.length;i++){ const r=A[i]||[], tot=r.map(c=>String(c??"").trim()).find(c=>/^TOTAL\s+\d{5}\s+\S/i.test(c));   // "Total 14101 ENGINEERING-PERS SVCS" carries the org name
-      if(tot){ const tm=/^TOTAL\s+(\d{5})\s+(.+)$/i.exec(tot); orgNames[tm[1]]=tm[2].trim(); continue; }
+    for(let i=it.hr+1;i<A.length;i++){ const r=A[i]||[], tot=r.map(c=>String(c??"").trim()).find(c=>/^TOTAL\s+\d{5,6}\s+\S/i.test(c));   // "Total 14101 ENGINEERING-PERS SVCS" carries the org name (capital project orgs have six digits)
+      if(tot){ const tm=/^TOTAL\s+(\d{5,6})\s+(.+)$/i.exec(tot); orgNames[tm[1]]=tm[2].trim(); continue; }
       const fund=blCode(g(r,"fund"),3), org=blCode(g(r,"org"),5), obj=blCode(g(r,"object"),5); if(!fund||!org||!obj) continue; funds.add(fund);
       rows.push({fund, org, object:obj, descr:String(g(r,"descr")??"").trim(), orig:blNum(g(r,"orig")), adj:blNum(g(r,"adj")), ytd:blNum(g(r,"ytd")), enc:blNum(g(r,"enc"))}); }
     return { rows, orgNames, funds:[...funds].sort() }; }
@@ -28450,7 +28449,7 @@ const ldShow = (v,t) => { if(v==null||v==="") return `<span class="muted">—</s
 function ldDialog(){
   if(!ldAnyCan()){ editToast("Budget reports and the PO log are loaded by the business managers"); return; }
   const today=eosToday(), groups=["General Fund","Enterprise Fund","Capital","Chapter 90","Paving","Other"];
-  const dflt=f=>f==="001"?"General Fund":["002","004","006"].includes(f)?"Enterprise Fund":f==="013"?"Chapter 90":f==="581"?"Paving":/^5\d\d$/.test(f)?"Capital":"Other";
+  const dflt=f=>f==="001"?"General Fund":["002","004","006"].includes(f)?"Enterprise Fund":f==="013"?"Chapter 90":f==="581"?"Paving":/^5\d{2,3}$/.test(f)?"Capital":"Other";
   const body=`<p class="muted" style="margin:0 0 10px">Pick <b>every file you have</b> in one go (Excel or CSV). EOS lists each tab and says what it thinks the tab is. <b>You decide:</b> change <b>What it is</b> for any tab, and open <b>Fields</b> to see the EOS table beside your file and match the columns yourself. A match you change is remembered for the next load. Loading again brings EOS up to date; a budget split or link someone set in EOS is kept. Warrant, check and bank numbers are never loaded.</p>
     <input type="file" id="ldFiles" accept=".xlsm,.xlsx,.xls,.csv" multiple><div id="ldList" class="ld-list"></div><div id="ldMap"></div><div id="ldBud"></div><div id="ldMsg"></div>`;
   pvSheet("Load", body, `<button type="button" class="btn-update" id="ldGo" disabled>Load</button>`, (wrap, close)=>{
