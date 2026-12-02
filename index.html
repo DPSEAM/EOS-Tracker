@@ -2743,6 +2743,22 @@ html.bar-merged.hd2 .rail > #bellBtn{order:17;display:none;position:relative}.hd
   html.bar-merged.hd2 .rail > #newMenuBtn{width:32px!important;padding:0!important;justify-content:center;border-radius:50%!important}html.bar-merged.hd2 .rail > #newMenuBtn::after{content:none}
   html.bar-merged.hd2 .rail > #gsBtn{margin-left:auto}
 }
+/* Activity: recent rows glow seal-gold (fading over a day); new since you looked = navy dot, bold title, who and what */
+:root{--act:#E8AF4C;--act-t:#7A5200}:root[data-theme="dark"]{--act:#E8AF4C;--act-t:#F2CD8A}
+tr.r[data-act]{position:relative}
+tr.r[data-act][style*="--h"] > td{background-image:linear-gradient(90deg,color-mix(in srgb,var(--act) calc(var(--h)*30%),transparent),color-mix(in srgb,var(--act) calc(var(--h)*30%),transparent))}
+tr.r[data-act][style*="--h"] > td:first-child{box-shadow:inset 4px 0 0 color-mix(in srgb,var(--act) calc(var(--h)*100%),transparent)}
+tr.r[data-act][style*="--h"] > td:nth-child(n+4){background-image:none}
+tr.r[data-act][style*="--h"] > td:nth-child(3){background-image:linear-gradient(90deg,color-mix(in srgb,var(--act) calc(var(--h)*30%),transparent),transparent)}
+tr.r[data-act="new"] .t{font-weight:var(--fw-bold,700)}
+tr.r[data-act="new"] > td:nth-child(3){position:relative}tr.r[data-act="new"] > td:nth-child(3)::before{content:"";position:absolute;left:-12px;top:20px;width:8px;height:8px;border-radius:50%;background:var(--eos-nv)}
+.k-act-l{display:block;margin-top:2px;font-size:var(--fs-xs);line-height:1.4;color:var(--ink-2,var(--ink))}.k-act-l .k-act-live{display:inline-block;vertical-align:-1px;margin-right:6px}.k-act-l b{font-weight:var(--fw-semibold);color:var(--ink)}
+.k-act-live{flex:none;width:8px;height:8px;border-radius:50%;background:var(--act);box-shadow:0 0 0 0 color-mix(in srgb,var(--act) 70%,transparent);animation:kActPulse 1.6s ease-out infinite}
+@keyframes kActPulse{to{box-shadow:0 0 0 8px color-mix(in srgb,var(--act) 0%,transparent)}}
+@media (prefers-reduced-motion:reduce){.k-act-live{animation:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--act) 30%,transparent)}}
+.k-act-chip{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;height:30px;padding:0 12px;border-radius:var(--radius-md);font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line);background:var(--panel)}
+.k-act-chip i{width:8px;height:8px;border-radius:50%;background:var(--eos-nv)}.k-act-chip:hover{background:color-mix(in srgb,var(--ink) 5%,var(--panel))}
+.k-act-chip.on{background:var(--eos-nv);color:var(--eos-nv-t);box-shadow:none}.k-act-chip.on i{background:var(--eos-nv-t)}.k-act-chip:focus-visible{box-shadow:var(--focus-ring)}
 /* Work › Tasks rollout · a list card's top line: name and count, Filter, the filters in use */
 .k-lh{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-height:48px;padding:8px 12px 8px 16px;border-bottom:1px solid var(--line-2)}
 .k-lh-t{margin:0 6px 0 0;font-size:var(--fs-md);font-weight:var(--fw-semibold);white-space:nowrap}.k-lh-n{font-size:var(--fs-xs);color:var(--ink-3);font-weight:var(--fw-semibold);margin-left:2px}
@@ -6851,7 +6867,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v616 · 2026-12-02";
+const BUILD = "v617 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -8827,9 +8843,57 @@ function workFilterMenu(btn, page){
   m._key=e=>{ if(e.key==="Escape" && m.isConnected){ e.preventDefault(); lkClosePop(); btn.focus(); } }; document.addEventListener("keydown",m._key,true);
   setTimeout(()=>{ if(!m.isConnected) return; m._off=ev=>{ if(!m.contains(ev.target)&&!btn.contains(ev.target)&&!ev.target.closest?.(".k-ta-pop,.kpk-pop")) lkClosePop(); }; document.addEventListener("mousedown",m._off); },0);
 }
+/* Work › Tasks rollout · Activity (Design Kit · Sam, Dec 1: "A with the active dot" + "since you looked").
+   Recency: a row someone else changed in the last 24 hours glows seal-gold, fading as it ages; in the last hour a dot pulses.
+   Since you looked: this device keeps a small snapshot of each record as it was when you last opened it ({at, n notes, e emails,
+   s status, d due}); a change by someone else after that is "new" — a navy dot, a bold title and one line saying who and what.
+   The first time, changes by others in the last 24 hours count as new. Your own changes never do. */
+const ACT = { key:k=>"eos_act_"+k, mem:{} };
+/* The snapshots are kept in the database (record_seen, through eos_seen_list / eos_seen_mark — each person only ever reads and writes
+   their own), so "since you looked" follows you between phone and desktop; this device keeps a copy so the list draws at once. */
+const ACT_BASE_ID="00000000-0000-0000-0000-000000000000";
+function actStore(k){ if(ACT.mem[k]) return ACT.mem[k]; let v=null; try{ v=JSON.parse(localStorage.getItem(ACT.key(k))||"null"); }catch{}
+  if(!v || !v.s) v={ base:new Date(Date.now()-864e5).toISOString(), s:{} }; ACT.mem[k]=v; actLoad(k); return v; }
+function actSave(k){ try{ localStorage.setItem(ACT.key(k), JSON.stringify(ACT.mem[k])); }catch{} }
+async function actLoad(k){ ACT.loaded=ACT.loaded||{}; if(ACT.loaded[k] || typeof ME==="undefined" || !ME) return; ACT.loaded[k]=1;
+  let rows; try{ rows=await rpc("eos_seen_list",{p_table:k}); }catch{ return; } if(!Array.isArray(rows)) return;
+  const st=ACT.mem[k], mine=st.s; let changed=false;
+  rows.forEach(r=>{ if(r.record_id===ACT_BASE_ID){ if(new Date(r.seen_at)>new Date(st.base)){ st.base=r.seen_at; changed=true; } return; }
+    const was=mine[r.record_id]; if(!was || new Date(r.seen_at)>new Date(was.at)){ mine[r.record_id]={ at:r.seen_at, ...(r.snap||{}) }; changed=true; } });
+  /* anything seen only on this device goes up too */
+  const up=Object.entries(mine).filter(([id,v])=>!rows.some(r=>r.record_id===id && new Date(r.seen_at)>=new Date(v.at))).map(([id,v])=>({id, at:v.at, snap:{n:v.n,e:v.e,s:v.s,d:v.d}}));
+  if(up.length) actPush(k, up);
+  if(changed){ actSave(k); try{ if(route.page===k) render(); }catch{} } }
+function actPush(k, rows, base){ ACT.q=ACT.q||{}; const q=ACT.q[k]=ACT.q[k]||{rows:new Map(), base:null};
+  rows.forEach(r=>q.rows.set(r.id, r)); if(base) q.base=base;
+  clearTimeout(q.t); q.t=setTimeout(async()=>{ const list=[...q.rows.values()].slice(0,2000), b=q.base; q.rows=new Map(); q.base=null;
+    try{ await rpc("eos_seen_mark",{p_table:k, p_rows:list, p_base:b}); }catch{} }, 1200); }
+const actSnap = r => ({ at:new Date().toISOString(), n:+r.note_count||0, e:+r.email_count||0, s:r.status||"", d:r.due_date||"" });
+function actSeen(k, r){ if(!r || !r.id) return; const st=actStore(k), v=actSnap(r), was=st.s[r.id];
+  if(was && was.n===v.n && was.e===v.e && was.s===v.s && was.d===v.d && r.last_modified && new Date(r.last_modified)<=new Date(was.at)) return;   // nothing new: no write
+  st.s[r.id]=v; actSave(k); actPush(k, [{id:r.id, at:v.at, snap:{n:v.n,e:v.e,s:v.s,d:v.d}}]); }
+function actSeenAll(k, rows){ const st=actStore(k), now=new Date().toISOString(), up=[];
+  rows.forEach(r=>{ const a=actInfo(k,r); if(a && a.isNew){ const v=actSnap(r); st.s[r.id]=v; up.push({id:r.id, at:v.at, snap:{n:v.n,e:v.e,s:v.s,d:v.d}}); } });
+  st.base=now; actSave(k); actPush(k, up, now); }
+const actMine = r => typeof ME!=="undefined" && ME && (r.last_modified_by_id ? r.last_modified_by_id===ME.id : r.last_modified_by && r.last_modified_by===ME.full_name);
+/* null, or {who, what, at, fresh (0–1, how warm the glow is), live (in the last hour)} */
+function actInfo(k, r){
+  if(!r || !r.last_modified || actMine(r)) return null;
+  const at=new Date(r.last_modified), age=Date.now()-at; if(!(age>=0)) return null;
+  const st=actStore(k), was=st.s[r.id], since=new Date(was ? was.at : st.base);
+  const isNew = at>since;
+  const fresh = age<864e5 ? Math.max(.18, 1-age/864e5) : 0;
+  if(!isNew && !fresh) return null;
+  const what=[]; if(was){ if((r.status||"")!==was.s) what.push(`moved to ${r.status}`); const dn=(+r.note_count||0)-was.n, de=(+r.email_count||0)-was.e;
+    if(dn>0) what.push(`added ${dn} note${dn>1?"s":""}`); if(de>0) what.push(`${de} new email${de>1?"s":""}`); if((r.due_date||"")!==was.d) what.push("changed the due date"); }
+  return { isNew, who:modBy(r)||"From an email", what: what.join(", ") || (was?"edited it":"updated it"), at, fresh, live: age<36e5 }; }
+function actChipHTML(n, on){ return n||on ? `<button type="button" class="k-act-chip${on?" on":""}" id="actChip" aria-pressed="${!!on}" title="${on?"Show every task again":"Show only what changed since you last looked"}"><i></i>${n} new since you looked</button>${on&&n?K.btn("Mark all seen",{kind:"quiet",size:"sm",attrs:{id:"actSeenAll"}}):""}` : ""; }
+function actRowAttr(a){ return a && a.fresh ? ` data-act="${a.isNew?"new":"seen"}" style="--h:${a.fresh.toFixed(2)}"` : a && a.isNew ? ` data-act="new"` : ""; }
+function actLineHTML(a){ return a && a.isNew ? `<div class="k-act-l">${a.live?`<i class="k-act-live" aria-hidden="true"></i>`:""}<b>${esc(a.who)}</b> ${esc(a.what)} · <span title="${esc(fdt(a.at.toISOString()))}">${esc(ago(a.at.toISOString()))}</span></div>`
+  : a && a.live ? `<div class="k-act-l"><i class="k-act-live" aria-hidden="true"></i>Active ${esc(ago(a.at.toISOString()))}</div>` : ""; }
 /* Work › Tasks rollout · the list card's own top line (Design Kit › Tables): its name and count, then Filter and the filters in use.
    Filter belongs to the list it filters, not to the page header (Sam, Dec 1). workChips() fills the chips. */
-function workListHead(page, title, n){ return `<div class="k-lh"><h3 class="k-lh-t">${esc(title)} <span class="k-lh-n">${Number(n).toLocaleString()}</span></h3><span id="lhFind"></span>${K.filterBtn(false,{id:"wfBtn"})}<span class="k-lh-chips" id="wfChipSlot"></span><span id="lhView"></span></div>`; }
+function workListHead(page, title, n, extra){ return `<div class="k-lh"><h3 class="k-lh-t">${esc(title)} <span class="k-lh-n">${Number(n).toLocaleString()}</span></h3><span id="lhFind"></span>${K.filterBtn(false,{id:"wfBtn"})}${extra||""}<span class="k-lh-chips" id="wfChipSlot"></span><span id="lhView"></span></div>`; }
 /* the status filter on the page: one chip beside Filter when it is not "every open status" */
 function workStChip(ui){ const st=ui.stInfo||[], keys=st.map(x=>x[0]), on=keys.filter(k=>ui.statuses.has(k)), open=keys.filter(k=>ST_OPEN_P.includes(k));
   if(on.length===open.length && open.every(k=>ui.statuses.has(k))) return "";
@@ -18267,6 +18331,10 @@ function renderTasks(){
   rows = rows.filter(r=>workMatch("tasks", r));
   setHL(ui.q);
   if(ui.q){ const q=qLow(ui.q); rows=rows.filter(t=>qHit(hay(t.task_id,t.opengov_id,t.legacy_id,t.title,t.instructions,t.notes,t.context,t.next_steps,t.waiting_on,t.key_details,t.tags,t.work_order_name,t.labor_names,t.organization_name,t.activity,t.work_type,t.trade,t.progress_status,t.department,t.asset,t.street),q)); }
+  if(route.id && route.id!=="new") actSeen("tasks", all.find(t=>t.id===route.id));   // opening a task marks it seen
+  const ACTI=new Map(); all.forEach(t=>{ const a=actInfo("tasks",t); if(a) ACTI.set(t.id,a); });
+  const actNew=[...ACTI.entries()].filter(([,a])=>a.isNew).map(([id])=>id);
+  if(ui.newOnly) rows = rows.filter(t=>ACTI.get(t.id)?.isNew);
   const fAll = rows; rows = rows.filter(t=>!ui.statuses.size || ui.statuses.has(t.status));   // v267: every filter but status, for the cards
   rows = sortBy(rows,ui.sort,ui.dir,{ priority:(a,b)=>((PRI[a.priority]??9)-(PRI[b.priority]??9))||((STO[a.status]??9)-(STO[b.status]??9)), status:(a,b)=>(STO[a.status]??9)-(STO[b.status]??9), task_id:(a,b)=>a.task_id.localeCompare(b.task_id) });
   ui.lastRows = rows;     // Export takes exactly what the list shows
@@ -18280,16 +18348,16 @@ function renderTasks(){
   const cols = compact
     ? `<colgroup><col style="width:92px"><col style="width:46px"><col><col style="width:140px"><col style="width:78px"><col style="width:120px"><col style="width:100px"><col style="width:72px"></colgroup>`
     : `<colgroup><col style="width:100px"><col style="width:50px"><col><col style="width:178px"><col style="width:92px"><col style="width:150px"><col style="width:130px"><col style="width:130px"><col style="width:140px"><col style="width:90px"><col style="width:104px">${xc.map(f=>`<col style="width:${f.w||150}px">`).join("")}</colgroup>`;
-  const row = t => `<tr class="r${route.id===t.id?" sel":""}${rowWarn(t.is_overdue, isOpen(t)?t.due_date:null)}" data-id="${esc(t.id)}" tabindex="0">
+  const row = t => { const a=ACTI.get(t.id); return `<tr class="r${route.id===t.id?" sel":""}${rowWarn(t.is_overdue, isOpen(t)?t.due_date:null)}" data-id="${esc(t.id)}" tabindex="0"${actRowAttr(a)}>
     ${idCell(t.task_id, t.opengov_id)}<td class="num muted seq-c">${t.seq!=null?esc(String(t.seq)):""}</td>
-    <td><div class="t">${t.review_status==="open"?`<span class="flag review" title="${esc((t.review_reasons||[]).join(" · "))}">Review</span>`:""}${t.is_overdue?`<span class="flag over">Overdue</span>`:""}${hl(ttl(t))}${recTags(t)}</div>${ui.filter==="review"&&(t.review_reasons||[]).length?`<div class="d rv-why">${hl(t.review_reasons.join(" · "))}</div>`:(t.context||t.notes)&&!compact?`<div class="d">${hl(t.context||t.notes)}</div>`:""}<div class="type" style="text-transform:none">${esc(t.activity||t.work_type||"")}${t.note_count?` · ${t.note_count} note${t.note_count>1?"s":""}`:""}${t.doc_count?` · ${t.doc_count} doc${t.doc_count>1?"s":""}`:""}</div></td>
+    <td><div class="t">${t.review_status==="open"?`<span class="flag review" title="${esc((t.review_reasons||[]).join(" · "))}">Review</span>`:""}${t.is_overdue?`<span class="flag over">Overdue</span>`:""}${hl(ttl(t))}${recTags(t)}</div>${actLineHTML(a)}${ui.filter==="review"&&(t.review_reasons||[]).length?`<div class="d rv-why">${hl(t.review_reasons.join(" · "))}</div>`:(t.context||t.notes)&&!compact?`<div class="d">${hl(t.context||t.notes)}</div>`:""}<div class="type" style="text-transform:none">${esc(t.activity||t.work_type||"")}${t.note_count?` · ${t.note_count} note${t.note_count>1?"s":""}`:""}${t.doc_count?` · ${t.doc_count} doc${t.doc_count>1?"s":""}`:""}</div></td>
     <td>${pill(t.status)}</td><td>${prio(t.priority)}</td>
     <td class="ellip">${t.work_order_name?`<a href="#/workorders/${esc(t.work_order_id)}" onclick="event.stopPropagation()">${hl(t.work_order_name)}</a>`:`<span class="muted">—</span>`}</td>
     ${compact?"":`<td class="ellip">${t.department?hl(t.department):`<span class="muted">—</span>`}</td>`}
     <td class="ellip">${t.lead_labor_name?`${pLink(t.lead_labor_name,t.lead_labor_id,hl(t.lead_labor_name))}${(t.labor_names||[]).length>1?`<div class="d" title="${esc(t.labor_names.join(", "))}">+${t.labor_names.length-1} more</div>`:""}`:`<span class="muted">—</span>`}</td>
     ${compact?"":`<td class="ellip">${t.progress_status?esc(t.progress_status):`<span class="muted">—</span>`}</td>`}
     <td class="num" style="${t.is_overdue?"color:var(--s-blocked);font-weight:600":""}">${t.due_date?esc(compact?dayOf(t.due_date).toLocaleDateString("en-US",{month:"short",day:"numeric"}):fd(t.due_date)):`<span class="muted">—</span>`}</td>
-    ${compact?"":`<td class="num muted" title="${esc(fdt(t.last_modified))}${modBy(t)?` by ${esc(modBy(t))}`:""}">${esc(ago(t.last_modified))}${modBy(t)?`<div class="d ellip">${hl(modBy(t))}</div>`:""}</td>`}${xc.map(f=>fcCell(t,f)).join("")}</tr>`;
+    ${compact?"":`<td class="num muted" title="${esc(fdt(t.last_modified))}${modBy(t)?` by ${esc(modBy(t))}`:""}">${esc(ago(t.last_modified))}${modBy(t)?`<div class="d ellip">${hl(modBy(t))}</div>`:""}</td>`}${xc.map(f=>fcCell(t,f)).join("")}</tr>`; };
 
   let tableHTML;
   if(!all.length){
@@ -18311,7 +18379,7 @@ function renderTasks(){
     tableHTML = `<div class="grp-tools"><span class="muted">${ordered.length} group${ordered.length!==1?"s":""} · ${rows.length} task${rows.length!==1?"s":""}</span><span class="grow"></span><button class="lnk" data-gall="${allCollapsed?"expand":"collapse"}">${allCollapsed?"Expand all":"Collapse all"}</button></div>` +
       ordered.map(([k,ts])=>{ const c=ui.collapsed.has(gkey(k)); return `<div class="tbl grp${c?" closed":""}" style="margin-bottom:10px"><div class="ch grp-h" data-g="${esc(k)}" role="button" tabindex="0" aria-expanded="${!c}"><span class="chev">▾</span><b>${esc(k)}</b><span class="muted num">${summary([k,ts])}</span></div>${c?"":`<div class="scroll"><table${tblAttr}>${cols}${header}<tbody>${ts.map(row).join("")}</tbody></table></div>`}</div>`; }).join("");
   }else{
-    tableHTML = `<div class="tbl">${workListHead("tasks","Tasks",rows.length)}<div class="scroll"><table${tblAttr}>${cols}${header}<tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${all.length} tasks</span><span>Click a row for details</span></div></div>`;
+    tableHTML = `<div class="tbl">${workListHead("tasks","Tasks",rows.length,actChipHTML(actNew.length, ui.newOnly))}<div class="scroll"><table${tblAttr}>${cols}${header}<tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${all.length} tasks</span><span>Click a row for details</span></div></div>`;
   }
   // Flagged for review: the ingest marked these for a human decision. One email carries every
   // decision back; the next ingest applies it and marks the task resolved.
@@ -18323,10 +18391,11 @@ function renderTasks(){
   const chip = ui.filter && FLT[ui.filter] ? `<div class="lk-chip">Showing: ${esc(FLT[ui.filter])}<button id="fltX" title="Show all again">×</button></div>` : "";
   ui.stInfo = tiles.map(([k])=>[k, fAll.filter(t=>t.status===k).length]);   // the Filter pop-over's Status rows read this
   const stTiles = workStTiles(ui, tiles.map(([k,l,n,c],i)=>[k,l,n,c,ui.stInfo[i][1]]));
-  if(!tableHTML.startsWith(`<div class="tbl">`)) tableHTML = `<div class="k-lh-solo">${workListHead("tasks","Tasks",rows.length)}</div>${tableHTML}`;
   const hdKeep=hd2Keep();
   $("#content").innerHTML = `${stTiles}${chip}${rvBar}${tableHTML}`; hd2Slot(hdKeep); workStTilesWire(ui);
   $("#wfBtn")?.addEventListener("click",e=>workFilterMenu(e.currentTarget,"tasks"));
+  $("#actChip")?.addEventListener("click",()=>{ ui.newOnly=!ui.newOnly; render(); });
+  $("#actSeenAll")?.addEventListener("click",()=>{ actSeenAll("tasks", all); ui.newOnly=false; render(); editToast("Marked as seen"); });
   $("#fltX")?.addEventListener("click",()=>{ ui.filter=""; render(); });
   if(ui.view==="board") lkWireBoard("tasks");
   $("#content").querySelectorAll("tr.r").forEach(tr=>{ tr.addEventListener("click",()=>go("tasks",tr.dataset.id)); tr.addEventListener("keydown",e=>{if(e.key==="Enter")go("tasks",tr.dataset.id);}); });
