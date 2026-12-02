@@ -6844,7 +6844,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v611 · 2026-12-02";
+const BUILD = "v612 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -6984,6 +6984,13 @@ function stLab(l){ const m=/^([A-Z]{2}) - (.+)$/.exec(String(l)); if(!m) return 
 function stToggle(ui, st){ ui.statuses.delete("__none"); ui.statuses.has(st) ? ui.statuses.delete(st) : ui.statuses.add(st); if(!ui.statuses.size) ui.statuses.add("__none"); render(); }
 function stAllHTML(ui, keys){ const on=keys.filter(k=>ui.statuses.has(k)).length;
   return `<div class="st-all" data-keys="${esc(JSON.stringify(keys))}"><button type="button" data-stall="1" class="${on===keys.length?"on":""}" title="Show every status">All on</button><button type="button" data-stall="0" class="${on===0?"on":""}" title="Hide every status, then click the ones you want">All off</button></div>`; }
+/* v612: the status cards are back above the Tasks, Work Orders and Projects lists (they had moved into Filter in v603; Sam kept the
+   cards on the page). items = [[status, label, total, colour class, count under the filters]]. Filter keeps its Status rows; both
+   switch the same ui.statuses. */
+function workStTiles(ui, items){ return `<div class="tiles eq" style="--n:${items.length};--c:${Math.ceil(items.length/2)}">${items.map(([k,l,n,c,fn])=>{ const on=ui.statuses.has(k);
+  return `<div class="tile stt ${c} ${on?"on":""}" data-f="${esc(k)}" role="button" tabindex="0" aria-pressed="${on}" title="Click to ${on?"hide":"show"} ${esc(l)}">${tileNum(fn, n)}<span>${stLab(esc(l))}</span></div>`; }).join("")}${stAllHTML(ui, items.map(t=>t[0]))}</div>`; }
+function workStTilesWire(ui){ $("#content").querySelectorAll(".tiles.eq > .tile.stt").forEach(x=>{ x.addEventListener("click",()=>stToggle(ui, x.dataset.f));
+  x.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); stToggle(ui, x.dataset.f); } }); }); stAllWire(ui); }
 function stAllWire(ui){ const el=$("#content .st-all"); if(!el) return; const keys=JSON.parse(el.dataset.keys||"[]");
   el.querySelectorAll("[data-stall]").forEach(b=>b.addEventListener("click", e=>{ e.stopPropagation(); ui.statuses = b.dataset.stall==="1" ? new Set(keys) : new Set(["__none"]); render(); })); }
 const ST_OPEN = ["Backlog","Prioritized","Planned","Waiting on Materials","Waiting on Others","Ready to Schedule","Scheduled","In Progress"];
@@ -18284,10 +18291,11 @@ function renderTasks(){
     rvBar = `<div class="rv-bar"><span>${fl.length?`<b>${fl.length}</b> task${fl.length!==1?"s":""} waiting on a decision. Write the decision under each one and send — the next ingest applies it.`:"Nothing is waiting on a decision."}</span>${fl.length?`<a href="${esc(gmailCompose("EOS review corrections", body))}" target="_blank" rel="noopener">Compose correction email (${fl.length})</a>`:""}</div>`; }
   const FLT = {mine:"My tasks", overdue:"Overdue", week:"Due in the next 7 days", unassigned:"No labor assigned", review:"Flagged for review", noproject:"No work order", blocked:"Has a progress status", done:"Completed"};
   const chip = ui.filter && FLT[ui.filter] ? `<div class="lk-chip">Showing: ${esc(FLT[ui.filter])}<button id="fltX" title="Show all again">×</button></div>` : "";
-  ui.stInfo = tiles.map(([k])=>[k, fAll.filter(t=>t.status===k).length]);   // Work › Tasks rollout: the status cards live in Filter now (Sam, Dec 1)
+  ui.stInfo = tiles.map(([k])=>[k, fAll.filter(t=>t.status===k).length]);   // the Filter pop-over's Status rows read this
+  const stTiles = workStTiles(ui, tiles.map(([k,l,n,c],i)=>[k,l,n,c,ui.stInfo[i][1]]));
   if(!tableHTML.startsWith(`<div class="tbl">`)) tableHTML = `<div class="k-lh-solo">${workListHead("tasks","Tasks",rows.length)}</div>${tableHTML}`;
   const hdKeep=hd2Keep();
-  $("#content").innerHTML = `${chip}${rvBar}${tableHTML}`; hd2Slot(hdKeep);
+  $("#content").innerHTML = `${stTiles}${chip}${rvBar}${tableHTML}`; hd2Slot(hdKeep); workStTilesWire(ui);
   $("#wfBtn")?.addEventListener("click",e=>workFilterMenu(e.currentTarget,"tasks"));
   $("#fltX")?.addEventListener("click",()=>{ ui.filter=""; render(); });
   if(ui.view==="board") lkWireBoard("tasks");
@@ -26579,10 +26587,11 @@ function renderProjects(){
     tbl=`<div class="grp-tools"><span class="muted">${ordered.length} group${ordered.length!==1?"s":""} · ${rows.length} shown</span></div>`+ordered.map(([k,ps])=>{ const cl=ui.collapsed.has(gk(k));
       return `<div class="tbl grp${cl?" closed":""}" style="margin-bottom:10px"><div class="ch grp-h" data-g="${esc(k)}" role="button" tabindex="0"><h3><span class="chev">▾</span>${esc(k)}</h3><span class="muted">${ps.length} · ${ps.reduce((n,p)=>n+(p.open_tasks||0),0)} open tasks</span></div>${cl?"":`<div class="scroll"><table>${cols}${header}<tbody>${ps.map(row).join("")}</tbody></table></div>`}</div>`; }).join("");
   } else tbl=`<div class="tbl"><div class="scroll"><table>${cols}${header}<tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${ofKind.length} ${ui.kind==="Program"?"programs":ui.kind==="Project"?"projects":"projects and programs"}</span></div></div>`;
-  ui.stInfo = tiles.map(t=>[t[0], fAll.filter(p=>p.status===t[0]).length]);   // Work › Tasks rollout: the status cards live in Filter now (Sam, Dec 1)
+  ui.stInfo = tiles.map(t=>[t[0], fAll.filter(p=>p.status===t[0]).length]);   // the Filter pop-over's Status rows read this
+  const stTiles = workStTiles(ui, tiles.map(([k,n,c],i)=>[k,STATUS[k]||k,n,c,ui.stInfo[i][1]]));
   { const lh=workListHead("projects", (ui.kind==="Program"?"Programs":ui.kind==="Project"?"Projects":"Projects and programs"), rows.length); tbl = tbl.startsWith(`<div class="tbl"><div class="scroll">`) ? tbl.replace(`<div class="tbl">`, `<div class="tbl">`+lh) : `<div class="k-lh-solo">${lh}</div>`+tbl; }
   const hdKeep=hd2Keep();
-  $("#content").innerHTML = tbl; hd2Slot(hdKeep);
+  $("#content").innerHTML = stTiles+tbl; hd2Slot(hdKeep); workStTilesWire(ui);
   $("#wfBtn")?.addEventListener("click",e=>workFilterMenu(e.currentTarget,"projects"));
   $("#content").querySelectorAll("tr.r").forEach(tr=>{ tr.addEventListener("click",()=>go("projects",tr.dataset.id)); tr.addEventListener("keydown",e=>{if(e.key==="Enter")go("projects",tr.dataset.id);}); });
   if(ui.view==="board") lkWireBoard("projects");
@@ -28926,10 +28935,11 @@ function renderWorkOrders(){
       ordered.map(([k,ws])=>{ const cl=ui.collapsed.has(gkey(k)); const op=ws.reduce((n,w)=>n+(+w.open_tasks||0),0);
         return `<div class="tbl grp${cl?" closed":""}" style="margin-bottom:10px"><div class="ch grp-h" data-g="${esc(k)}" role="button" tabindex="0"><h3><span class="chev">▾</span>${esc(k)}</h3><span class="muted">${ws.length} work order${ws.length!==1?"s":""}${op?` · ${op} open tasks`:""}</span></div>${cl?"":`<div class="scroll"><table>${cols}${header}<tbody>${ws.map(row).join("")}</tbody></table></div>`}</div>`; }).join("");
   } else tbl = `<div class="tbl"><div class="scroll"><table>${cols}${header}<tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${all.length} work orders</span></div></div>`;
-  ui.stInfo = tiles.map(t=>[t[0], fAll.filter(w=>w.status===t[0]).length]);   // Work › Tasks rollout: the status cards live in Filter now (Sam, Dec 1)
+  ui.stInfo = tiles.map(t=>[t[0], fAll.filter(w=>w.status===t[0]).length]);   // the Filter pop-over's Status rows read this
+  const stTiles = workStTiles(ui, tiles.map(([k,l,n,c],i)=>[k,l,n,c,ui.stInfo[i][1]]));
   { const lh=workListHead("workorders", "Work orders", rows.length); tbl = tbl.startsWith(`<div class="tbl"><div class="scroll">`) ? tbl.replace(`<div class="tbl">`, `<div class="tbl">`+lh) : `<div class="k-lh-solo">${lh}</div>`+tbl; }
   const hdKeep=hd2Keep();
-  $("#content").innerHTML = tbl; hd2Slot(hdKeep);
+  $("#content").innerHTML = stTiles+tbl; hd2Slot(hdKeep); workStTilesWire(ui);
   $("#wfBtn")?.addEventListener("click",e=>workFilterMenu(e.currentTarget,"workorders"));
   $("#content").querySelectorAll("tr.r").forEach(tr=>{ tr.addEventListener("click",()=>go("workorders",tr.dataset.id)); tr.addEventListener("keydown",e=>{if(e.key==="Enter")go("workorders",tr.dataset.id);}); });
   if(ui.view==="board") lkWireBoard("workorders");
