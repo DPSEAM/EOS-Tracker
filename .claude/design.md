@@ -169,6 +169,8 @@ Small pictures that stand for an action or a kind of thing. One drawn set, used 
 The bar across the top of every page: where you are on the left, the same few buttons on the right.
 
 - Left, unchanged: the EOS button opens the list of modules; the module's sections are tabs across the bar.
+- **Messages is not a module** (Sam, Dec 2): the header's Messages button opens a small card of the latest conversations, unread first (`msgCardOpen`); a row opens the Messages page at that conversation. Messages is not in the EOS menu or the phone's More sheet, and on a phone it keeps its own button (the bell holds Alerts and What's Happening).
+- **A page's search box is in the header, beside the tabs** (Sam, Dec 2, after Eric's feedback: a search that covers every tab of a module sits with the tabs; replaces "Find lives on the list card"). Filter and List / Grid stay on the list card or the slim toolbar. On a phone the box stays on the page (`hd2SearchUp`). The magnifier still searches all of EOS.
 - Right, in this order: search · + New · a thin line · ⋯ this page · Modes · Messages · Alerts · What's Happening · you. Nothing else, and the same on every page.
 - ⋯ is always there, holds only the rare actions for this whole page, and always ends with Print this page and Help for this page. Tools for a list live on the list; tools for a record live on the record.
 - Modes holds Meeting Mode, Money Mode (Budget staff) and Work space. While one is on, the Modes button becomes that mode's coloured chip with its own Exit — try it.
@@ -221,8 +223,8 @@ Pages where you change how something works: values you type, on/off settings, an
 
 - **Settings you type into** (`K.setList`, `K.setRow`, wired with `setForm`): the label and one line of help on the left, the box on the right; **Cancel and Save at the bottom of the card**, which stay off until something changes and say how many changes are not saved (Sam, Nov 25).
 - **An on/off setting is a small status light on the right** (`K.toggle`, or class `k-tg` on a tick box): a green light and the word **On**, a grey light and **Off**, never a round phone-style switch (Sam, Dec 1 — the EOS control set, "C · Rows, no boxes").
-- **A list of choices is rows that light up** (`K.opt(attrs, on, html)`, class `k-opt`): the chosen row gets a navy bar, a light navy tint, bold text and a tick on the right; no tick box shows (Sam, Dec 1). Used for status in Filter and any "pick several of these" list.
-- **A tick box on its own** (a table's row select, Required / On the form in a table) is the kit tick box (`K.check`, class `k-ck`), a navy square when ticked (Sam, Dec 1; was blue). All three sit on a real tick box, so existing code reading `.checked` keeps working.
+- **A list of choices is rows that light up** (`K.opt(attrs, on, html)`, class `k-opt`): the chosen row gets a bar and a light tint in the person's accent (Sam, Dec 2; was navy), bold text and a tick on the right; no tick box shows (Sam, Dec 1). Used for status in Filter and any "pick several of these" list.
+- **A tick box on its own** (a table's row select, Required / On the form in a table) is the kit tick box (`K.check`, class `k-ck`), a square in the person's accent when ticked (Sam, Dec 2). All three sit on a real tick box, so existing code reading `.checked` keeps working.
 - Tables in Administration keep today's look (Sam, Nov 25).
 
 *Replaces:* a Save button beside one box, the browser's own tick boxes, and on/off settings written as a tick box before the words.
@@ -254,7 +256,7 @@ Every action on a button. Four kinds, two sizes — nothing else.
 - Labels are short verbs in sentence case: “Add update”, “Save”, not “OK”.
 - Order: Quiet, Secondary, then Primary last (on the right).
 - Height 32 (28 for tight spots such as a table row). Secondary is white with a thin outline (Sam, Nov 24).
-- **Buttons do not take the person's colour** (Sam, Dec 1 — "something unique to EOS but still conventionally made"): Primary and + New are **EOS navy** (light text; in dark mode a light button with dark text); Quiet is plain ink; a Filter that is on is a light grey. A filter in use is a **solid navy chip** with ✕. Links and the selected row keep the person's colour. Tokens: `--eos-nv`, `--eos-nv-h`, `--eos-nv-t`, `--eos-go` (the green of "On").
+- **One colour system: grey plus the person's accent** (Sam, Dec 2; navy went). Buttons do not take the person's colour: Primary and + New are **EOS grey** (`#2C2C2E` with light text; in dark mode a light button `#E5E5EA` with dark text); Quiet is plain ink; a Filter that is open is a light grey. **Whatever is switched on or chosen takes the accent**: a filter in use (a chip tinted in the accent with ✕), a chosen row and its tick, a ticked box, the ring of an On switch, an unread count. Links and the selected tab and row keep the accent. Status and priority colours never change. Tokens: `--eos-nv`, `--eos-nv-h`, `--eos-nv-t` (the grey), `--accent`, `--accent-soft`, `--accent-line`, `--eos-go` (the green of "On").
 - Every button has the same states: pointed at, pressed, a blue ring for keyboard focus, faded when it can't be used (and its tooltip says why), and busy — a spinner with “Saving…” that stops a second click.
 
 *Replaces:* About 125 button styles today. On rollout: tbtn (500 places) and ed-btn become Secondary; tbtn new and btn-update become Primary; lnk becomes Quiet; bd-btn and h4btn become small Secondary; the rest are matched one by one.
