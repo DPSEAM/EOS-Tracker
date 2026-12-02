@@ -6844,7 +6844,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v613 · 2026-12-02";
+const BUILD = "v614 · 2026-12-02";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -22017,9 +22017,14 @@ function renderFleet(){
   if(u.tab==="fuel"){ content.innerHTML=flFuelPageHTML(rows); flFuelWire(content); renderFleetDetail(); return; }
   // summary strip
   const withWork=base.filter(v=>flWork(v).some(x=>x.open)).length, d30=Date.now()-30*864e5, f30=(FL.fuel||[]).filter(f=>new Date(f.filled_at)>=d30);
-  const kpi=(k, n, s, act)=>`<${act?`button type="button" data-flk="${act}"`:"div"} class="fl-kpi${act&&u.work?" on":""}"><span>${k}</span><b>${n}</b><small>${s}</small></${act?"button":"div"}>`;
-  const kpis=`<div class="fl-kpis">${kpi(u.status==="retired"?"Retired":"Vehicles and equipment", base.length.toLocaleString(), `${new Set(base.map(v=>v.department).filter(Boolean)).size} departments`)}
-    ${kpi("With open work", withWork.toLocaleString(), u.work?"Showing only these. Click to show all":"Click to show only these", "work")}
+  const kpi=(k, n, s, act, on, tip)=>`<${act?`button type="button" data-flk="${act}"`:"div"} class="fl-kpi${act&&on?" on":""}"${tip?` title="${esc(tip)}"`:""}><span>${k}</span><b>${n}</b><small>${s}</small></${act?"button":"div"}>`;
+  // the first card says which vehicles it counts (the "In service or retired" filter), and a click on it brings the retired ones in or out
+  const nRet=FL.rows.filter(v=>v.retired_at).length, nAct=FL.rows.length-nRet, nDept=new Set(base.map(v=>v.department).filter(Boolean)).size, depts=`${nDept} department${nDept===1?"":"s"}`;
+  const stCard = u.status==="retired" ? ["Retired", `${depts} · ${nAct.toLocaleString()} in service not counted. Click to show those`]
+    : u.status==="all" ? ["In service and retired", `${nAct.toLocaleString()} in service · ${nRet.toLocaleString()} retired. Click for in service only`]
+    : ["In service", nRet ? `${depts} · ${nRet.toLocaleString()} retired not counted. Click to include` : depts];
+  const kpis=`<div class="fl-kpis">${kpi(stCard[0], base.length.toLocaleString(), stCard[1], nRet?"status":"", u.status!=="active", "Counts the vehicles and equipment picked by the “In service or retired” filter. A vehicle is retired when its OpenGov equipment record is marked Inactive.")}
+    ${kpi("With open work", withWork.toLocaleString(), u.work?"Showing only these. Click to show all":"Click to show only these", "work", u.work)}
     ${kpi("Fuel, last 30 days", FL.fuelOff?"—":`${flNum(f30.reduce((s,f)=>s+(+f.gallons||0),0), 1)} gal`, FL.fuelOff?"The fuel log isn't switched on yet":`${f30.length} fill-up${f30.length===1?"":"s"}${f30.some(f=>f.total_cost!=null)?` · ${usd(f30.reduce((s,f)=>s+(+f.total_cost||0),0))}`:""}`)}
     ${kpi("Listed", rows.length.toLocaleString(), rows.length===base.length?"Everything":"After search and filters")}</div>`;
   const th=(k, l, cls)=>`<th${cls?` class="${cls}"`:""}><button type="button" class="fl-th${u.sort===k?" on":""}" data-fls="${k}" title="Sort by ${esc(l.toLowerCase())}">${esc(l)}${u.sort===k?`<i>${u.dir>0?"▲":"▼"}</i>`:""}</button></th>`;
@@ -22035,6 +22040,7 @@ function renderFleet(){
   content.querySelectorAll("[data-flv]").forEach(el=>{ const o=()=>go("fleet", el.dataset.flv); el.addEventListener("click", o); el.addEventListener("keydown", e=>{ if(e.key==="Enter") o(); }); });
   content.querySelectorAll("[data-fls]").forEach(b=>b.addEventListener("click", ()=>{ const k=b.dataset.fls; if(u.sort===k) u.dir=-u.dir; else { u.sort=k; u.dir = k==="meter"||k==="fuel"||k==="work" ? -1 : 1; } renderFleet(); }));
   content.querySelector('[data-flk="work"]')?.addEventListener("click", ()=>{ u.work=!u.work; renderFleet(); });
+  content.querySelector('[data-flk="status"]')?.addEventListener("click", ()=>{ u.status = u.status==="active" ? "all" : "active"; renderFleet(); });
   renderFleetDetail();
 }
 function flExport(){
