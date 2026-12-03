@@ -3156,6 +3156,7 @@ html:not([data-gcursor="on"]) #gCursor{display:none}
 .age{display:inline-block;border-radius:var(--radius-pill);padding:1px 8px;font-size:var(--fs-xs);font-weight:var(--fw-semibold);font-variant-numeric:tabular-nums;background:var(--s-pending-bg);color:var(--ink-2,var(--ink))}
 .age.a2{background:#FFF6E5;color:#8A5200}.age.a3{background:#FFE4C7;color:var(--warning-ink)}.age.a4{background:var(--s-blocked-bg,#FDE7E7);color:var(--s-blocked,#B3261E)}
 .bl-filters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.bl-filters select{max-width:260px}.bl-chk{font-size:var(--fs-sm);display:inline-flex;gap:5px;align-items:center}
+.bl-used{white-space:nowrap}.bl-dl{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:1px 9px;border-radius:var(--radius-pill);font-size:var(--fs-xs);font-weight:var(--fw-semibold);background:var(--accent-soft);color:var(--accent);text-decoration:none;white-space:nowrap}.bl-dl:hover{background:var(--accent);color:#fff}.bl-dl + .bl-dl{margin-left:4px}
 .bl-rv{margin-bottom:10px}.bl-g{cursor:pointer;background:var(--panel-2,transparent)}.bl-g td{font-weight:var(--fw-semibold)}.bl-l td{font-size:var(--fs-sm);color:var(--ink-2,var(--ink))}.bl-l td:first-child{padding-left:26px}
 .caret{display:inline-block;width:12px;color:var(--ink-3)}
 .tbl tfoot td{border-top:2px solid var(--line);font-variant-numeric:tabular-nums}
@@ -6983,7 +6984,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v631 · 2026-12-03";
+const BUILD = "v632 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -28379,6 +28380,15 @@ function bhBannerHTML(ui, rows){
     ${loose.length?`<details class="bh-loose"><summary>${loose.length}${loose.length>=100?"+":""} matching invoice${loose.length===1?"":"s"} not tied to a PO in the PO log (no budget line)</summary><table class="bl-po-t"><thead><tr><th>Invoice</th><th>Vendor</th><th>Description</th><th>PO on invoice</th><th>Status</th><th class="num">Net</th></tr></thead><tbody>${loose.map(x=>`<tr><td class="mono">${hl(x.invoice_number||x.document_number||"")}</td><td class="ellip">${hl(x.vendor||"")}</td><td class="ellip">${hl(x.description||"")}</td><td class="mono">${hl(x.po_raw||"")}</td><td>${esc(x.status||"")}</td><td class="num">${x.net_amount!=null?usd(x.net_amount):"—"}</td></tr>`).join("")}</tbody></table></details>`:""}</div>`;
 }
 const blSum = xs => xs.reduce((t,r)=>{ t.orig+=r.orig||0; t.adj+=r.adj||0; t.bud+=r.bud; t.act+=r.act; t.enc+=r.enc; t.rem+=r.rem; return t; },{orig:0,adj:0,bud:0,act:0,enc:0,rem:0});
+/* v632: a dashboard link at the right of a budget group that has dashboards managing it. settings.budget_dashboards maps an Org to the dashboard ids
+   ({"205392":["<dashboard id>"]}); add an Org there when its dashboard is built. Only dashboards this person may see are shown. */
+function blDashLoad(){ if(D.blDash!==undefined) return; D.blDash=null;
+  rest("v_settings?select=value&key=eq.budget_dashboards").then(async r=>{ const m=(r[0]&&r[0].value)||{}, ids=[...new Set(Object.values(m).flat())]; let ds=[];
+    if(ids.length) ds=await rest(`v_dashboards?select=${DASH_COLS}&id=in.(${ids.join(",")})`).catch(()=>[]);
+    const by=new Map(ds.filter(dashApproved).map(d=>[d.id,d]));
+    D.blDash=new Map(Object.entries(m).map(([o,a])=>[o,(a||[]).map(i=>by.get(i)).filter(Boolean)]).filter(([,a])=>a.length)); if(route.page==="budget") render(); }).catch(()=>{ D.blDash=new Map(); }); }
+const blDashLink = org => { const a=D.blDash instanceof Map?D.blDash.get(String(org)):null; if(!a||!a.length) return "";
+  return a.map(d=>`<a class="bl-dl" href="${esc(dashUrl(d))}" title="Open the dashboard that manages this budget: ${esc(dashName(d))}">▦ ${a.length>1?esc(d.title):"Dashboard"}</a>`).join(""); };
 const blBar = p => p==null?"":`<span class="fbar${p>100?" over":""}" title="${p}% used"><i style="width:${Math.max(0,Math.min(100,p))}%"></i></span>${p}%`;
 const blCells = t => `<td class="num">${usd(t.orig)}</td><td class="num">${usd(t.adj)}</td><td class="num">${usd(t.bud)}</td><td class="num">${usd(t.act)}</td><td class="num">${usd(t.enc)}</td><td class="num">${usd(t.rem)}</td>`;   // v449: Original Appropriation · Transfers/Adjstmts · Revised Budget · YTD Expended · Enc/Req · Available Budget
 const BL_COLS = [["orig","Original Appropriation","As adopted"],["adj","Transfers/ Adjstmts","Transfers and adjustments since adoption"],["bud","Revised Budget","Original appropriation plus transfers and adjustments"],["act","YTD Expended (Actual Spent)","Spent so far this fiscal year"],["enc","Enc/Req","POs and requisitions encumbered this fiscal year"],["rem","Available Budget","Revised budget less YTD expended and Enc/Req"]];
@@ -28416,6 +28426,7 @@ function blHTML(ui){
     body=`<div class="tbl"><div class="scroll"><table class="bl-t"><thead><tr>${BL_RB_TH}${th("Org","org",L)}${th("Object","object",L)}${th("Account","desc",L)}${th("Type","type",L)}${BL_COLS.map(([k,l,t])=>th(`<span title="${t}">${l}</span>`,k,L).replace("<th ",'<th class="num" ')).join("")}${th("Used","pct",L)}</tr></thead><tbody>${xs.map(r=>`<tr class="bl-r${r.type==="Revenue"?" bl-rev":""}${r.reimb?" bl-reimb":""}" data-id="${esc(r.id)}" tabindex="0">${blRbCell(r)}<td class="mono">${esc(r.org)}<div class="d">${hl(r.org_name)}</div></td><td class="mono">${hl(r.object)}</td><td>${hl(r.desc)}${boReimbDue([r])>0.005?` <span class="bo-st over bl-rbflag">⚠ ${boReimbTxt(boReimbDue([r]))}</span>`:""}</td><td>${blTy(r.type,r.fund_group)}</td>${blCells(r)}<td>${blBar(r.pct)}</td></tr>`).join("")}</tbody>
       <tfoot>${blFoot(exp,rev,4)}</tfoot></table></div></div>`;
   } else {
+    if(L.grp==="org") blDashLoad();
     const key=L.grp==="org"?(r=>r.org):(r=>r.object), label=L.grp==="org"?(r=>r.org_name):(r=>r.desc);
     const m=new Map(); rows.forEach(r=>{ const k=key(r); if(!m.has(k)) m.set(k,{k,label:label(r),rs:[]}); m.get(k).rs.push(r); });
     const gs=[...m.values()].sort((a,b)=>a.k.localeCompare(b.k));
@@ -28425,7 +28436,7 @@ function blHTML(ui){
         const id=L.grp+":"+g.k, o=bhQ(ui)?!L.shut.has(id):L.open.has(id), p=t.bud?Math.round(1000*(t.act+t.enc)/t.bud)/10:null;
         const kids=rs=>rs.slice().sort((a,b)=>(L.grp==="org"?a.object.localeCompare(b.object):a.org.localeCompare(b.org))).map(r=>`<tr class="bl-l bl-r${r.type==="Revenue"?" bl-rev":""}${r.reimb?" bl-reimb":""}" data-id="${esc(r.id)}" tabindex="0">${blRbCell(r)}<td class="mono">${esc(L.grp==="org"?r.object:r.org)}</td><td>${hl(L.grp==="org"?r.desc:r.org_name)}${boReimbDue([r])>0.005?` <span class="bo-st over bl-rbflag">⚠ ${boReimbTxt(boReimbDue([r]))}</span>`:""}</td>${blCells(r)}<td>${blBar(r.pct)}</td></tr>`).join("");
         const sub=(ty, tt)=>`<tr class="bl-sub${ty==="Revenue"?" bl-rev":""}"><td></td><td></td><td>${blTy(ty,g.rs[0].fund_group)}</td>${blCells(tt)}<td></td></tr>`;
-        return `<tr class="bl-g${revOnly?" bl-rev":""}" data-g="${esc(id)}" tabindex="0" aria-expanded="${o}"><td class="bl-rb">${(()=>{ const n=g.rs.filter(r=>r.reimb).length; return n?`<span class="bl-rbn" title="${n} reimbursement account${n===1?"":"s"} in this group">${n}</span>`:""; })()}</td><td class="mono"><span class="caret">${o?"▾":"▸"}</span> ${hl(g.k)}</td><td>${hl(g.label)}${revOnly?` ${blTy("Revenue",g.rs[0].fund_group)}`:gr.length?(g.rs[0].fund_group==="Capital"?` <span class="bl-ty rev" title="Authorization in this ${L.grp==="org"?"organization":"object"}: appropriated, of the total authorized">+ authorization ${boK(tr.act)} of ${boK(tr.bud)}</span>`:` <span class="bl-ty rev" title="Revenue in this ${L.grp==="org"?"organization":"object"}: collected, of the amount budgeted">+ revenue ${boK(tr.act)} of ${boK(tr.bud)}</span>`):""}</td>${blCells(t)}<td>${blBar(p)}</td></tr>`
+        return `<tr class="bl-g${revOnly?" bl-rev":""}" data-g="${esc(id)}" tabindex="0" aria-expanded="${o}"><td class="bl-rb">${(()=>{ const n=g.rs.filter(r=>r.reimb).length; return n?`<span class="bl-rbn" title="${n} reimbursement account${n===1?"":"s"} in this group">${n}</span>`:""; })()}</td><td class="mono"><span class="caret">${o?"▾":"▸"}</span> ${hl(g.k)}</td><td>${hl(g.label)}${revOnly?` ${blTy("Revenue",g.rs[0].fund_group)}`:gr.length?(g.rs[0].fund_group==="Capital"?` <span class="bl-ty rev" title="Authorization in this ${L.grp==="org"?"organization":"object"}: appropriated, of the total authorized">+ authorization ${boK(tr.act)} of ${boK(tr.bud)}</span>`:` <span class="bl-ty rev" title="Revenue in this ${L.grp==="org"?"organization":"object"}: collected, of the amount budgeted">+ revenue ${boK(tr.act)} of ${boK(tr.bud)}</span>`):""}</td>${blCells(t)}<td class="bl-used">${blBar(p)}${L.grp==="org"?blDashLink(g.k):""}</td></tr>`
           +(o ? (gr.length && ge.length ? sub("Revenue", tr)+kids(gr)+sub("Expense", blSum(ge))+kids(ge) : kids(g.rs)) : ""); }).join("")}</tbody>
       <tfoot>${blFoot(exp,rev,2)}</tfoot></table></div></div>`;
   }
@@ -28499,7 +28510,7 @@ function blWire(){
   /* while a search is on, groups start open and L.shut holds the ones closed by hand (T-27-03597) */
   $("#blExpAll")?.addEventListener("click",e=>{ keepPlace(e.currentTarget,()=>{ c.querySelectorAll("tr.bl-g").forEach(tr=>L.open.add(tr.dataset.g)); L.shut.clear(); render(); }); });   // v449
   $("#blColAll")?.addEventListener("click",e=>{ keepPlace(e.currentTarget,()=>{ L.open.clear(); c.querySelectorAll("tr.bl-g").forEach(tr=>L.shut.add(tr.dataset.g)); render(); }); });
-  c.querySelectorAll("tr.bl-g").forEach(tr=>{ const t=()=>{ const id=tr.dataset.g; keepPlace(tr,()=>{ if(bhQ(UI.budget)) L.shut.has(id)?L.shut.delete(id):L.shut.add(id); else L.open.has(id)?L.open.delete(id):L.open.add(id); render(); }); }; tr.addEventListener("click",t); tr.addEventListener("keydown",e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); t(); } }); });
+  c.querySelectorAll("tr.bl-g").forEach(tr=>{ const t=()=>{ const id=tr.dataset.g; keepPlace(tr,()=>{ if(bhQ(UI.budget)) L.shut.has(id)?L.shut.delete(id):L.shut.add(id); else L.open.has(id)?L.open.delete(id):L.open.add(id); render(); }); }; tr.addEventListener("click",e=>{ if(e.target.closest(".bl-dl")) return; t(); }); tr.addEventListener("keydown",e=>{ if(e.target.closest(".bl-dl")) return; if(e.key==="Enter"||e.key===" "){ e.preventDefault(); t(); } }); });
   c.querySelectorAll(".tbl").forEach(tb=>wireSort(tb,L,{orig:-1,adj:-1,bud:-1,act:-1,enc:-1,rem:-1,pct:-1}));
 }
 function blExport(btn){
