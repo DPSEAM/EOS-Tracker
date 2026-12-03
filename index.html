@@ -2141,6 +2141,7 @@ h2 .rc-cp svg{width:13px;height:13px}
 .k-ib.k-on{background:var(--accent-soft);color:var(--accent-text)}.k-ib.k-on::after{content:"";position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}.k-ib[disabled]{opacity:.4;cursor:not-allowed;background:none}
 .k-ib:not([disabled]):active{transform:translateY(1px)}
 .k-tip{position:fixed;z-index:20000;pointer-events:none;display:inline-flex;align-items:center;gap:8px;max-width:260px;padding:5px 8px;border-radius:var(--radius-sm,4px);background:var(--ink);color:var(--bg);font:var(--fw-medium) 12px/1.3 var(--sans);box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
+.k-tip.rich{white-space:normal;max-width:390px;flex-direction:column;align-items:flex-start;gap:7px;padding:9px 12px;font-weight:var(--fw-regular);line-height:1.4}.k-tip .kt-h{font-size:13px;font-weight:var(--fw-semibold)}.k-tip .kt-r{display:block}.k-tip .kt-r i{display:block;font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.07em;opacity:.65;margin-bottom:1px}
 .k-tip.wrap{white-space:normal;max-width:340px;overflow-wrap:anywhere}.k-tip kbd{font:inherit;font-size:11px;opacity:.75;border:1px solid currentColor;border-radius:3px;padding:0 4px}
 /* v519 · pressed and busy */
 .k-btn:not([disabled]):active{transform:translateY(1px);filter:brightness(.93)}.k-btn.k-busy{opacity:.85;cursor:progress}
@@ -6984,7 +6985,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v632 · 2026-12-03";
+const BUILD = "v633 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -13912,6 +13913,51 @@ function kitWinHTML(){
   return `<div class="kw-desk">${page}${win}${tray}${ask}${toast}</div><p class="kw-say">Drag the title to move the window. Try minimise, snap, full screen and Delete task. Remove a note to see Undo. Type in a field, then close.</p>`;
 }
 function kitWinPaint(){ const el=$("#kitWin"); if(el) el.innerHTML=kitWinHTML(); }
+/* ═════════ v633 · FIELD_HELP: what a field is, where its data comes from, how it is worked out ═════════
+   Hover a label, a column heading or a number tile and the tip explains it in three lines:
+     what     the purpose of the field, in plain words
+     src      how the data reaches EOS (who loads it, from what)
+     math     how the figure is worked out (or "as loaded" when nothing is calculated)
+   An entry is [ [names it goes by…], { what, src, math } ]. A name is the label's words in lower case with digits and symbols dropped
+   (a RegExp also works). The same words can be written in the database without a release: settings.field_help = { "<name>": { what, src, math } }
+   adds or replaces an entry. Preliminary: Budget module, City Hall dashboard, purchase orders and invoices first; other modules follow. */
+const FH_LEDGER = "The City's Ytd_Budget_Report workbook (from Munis), loaded by the business managers with Budget › Load. Each load is a dated snapshot; EOS shows the newest.";
+const FIELD_HELP = [
+  [["original appropriation"], { what:"The budget the City Council adopted for this line at the start of the fiscal year.", src:FH_LEDGER, math:"Not calculated: shown as loaded. Revenue and authorization lines arrive as negatives in the ledger and are shown positive here." }],
+  [["transfers/ adjstmts","transfers/adjstmts","transfers / adjustments","transfers/ adjustments"], { what:"Changes to the line since adoption: transfers between lines and approved adjustments. A negative number lowers the line.", src:FH_LEDGER, math:"Not calculated: shown as loaded. Original appropriation + transfers and adjustments = revised budget." }],
+  [["revised budget"], { what:"The line's current budget: what it is allowed to spend today.", src:FH_LEDGER, math:"Original appropriation + transfers and adjustments, as the ledger reports it." }],
+  [["ytd expended (actual spent)","ytd expended","actual (spent)","actual spent","spent"], { what:"Money already paid out against the line, from July 1 of the fiscal year to the ledger date. On a revenue line it is what has come in.", src:FH_LEDGER, math:"Not calculated: shown as loaded. A total adds the lines shown." }],
+  [["enc/req","encumbered (req/po)","encumbered"], { what:"Money set aside for open purchase orders and requisitions: committed, but not yet spent. It still counts against the budget.", src:"The ledger's encumbrance column (same workbook as the budget). The purchase orders behind it come from the Purchase Order Log, loaded in the same step.", math:"Not calculated: shown as loaded. When a PO is paid, its amount moves from encumbered to spent. A total adds the lines shown." }],
+  [["available budget","available","available (budget)"], { what:"What the line can still commit before it reaches its budget.", src:"Worked out in EOS from the ledger numbers (revised budget, spent, encumbered).", math:"Expense lines: revised budget − spent − encumbered. Revenue lines: budget − collected. A total adds the lines shown." }],
+  [["used"], { what:"How much of the budget is gone, counting both money spent and money committed.", src:"Worked out in EOS from the ledger numbers (spent, encumbered, revised budget).", math:"(Spent + encumbered) ÷ revised budget. A line with no budget shows a dash. A bar over 100% means the line is over budget." }],
+  [["expense budget"], { what:"What the expense lines in view are allowed to spend in total.", src:FH_LEDGER, math:"Sum of the revised budget of the expense lines that match the filters on screen (revenue lines are never added in)." }],
+  [["revenue budget"], { what:"The money this fund group expects to bring in.", src:FH_LEDGER, math:"Sum of the revised budget of the revenue lines in view, shown positive (the ledger stores revenue as negative)." }],
+  [["revenue collected","funding received"], { what:"Money that has actually come in so far.", src:FH_LEDGER, math:"Sum of YTD on the revenue lines in view, shown positive. Collected ÷ revenue budget is the percent shown under it." }],
+  [["total authorization"], { what:"The cap. The total funding the City has authorized for a capital project: its funding sources added together (bond proceeds, transfers from the general fund and trust funds, grants). Spending and commitments should never pass it.", src:"The Capital fund's revenue lines in the ledger. For a capital project the ledger records authorizations on the revenue side. "+FH_LEDGER, math:"Sum of the revised budget on the project's authorization lines, shown positive. Authorization left = total authorization − spent − encumbered." }],
+  [["funds appropriated"], { what:"The part of the Total Authorization that has actually been put in place so far, so the money can be spent.", src:FH_LEDGER, math:"Sum of YTD on the project's authorization lines. Funds appropriated ÷ total authorization is the percent shown under it." }],
+  [["projected year-end"], { what:"Where the expense budget is heading by June 30, so an overrun shows before it happens.", src:"Worked out in EOS from the ledger and how much of the fiscal year has passed. The method (Committed, Run rate, or Spent + Enc/Req) is chosen above the trend chart.", math:"Committed: payroll (51xxx) at its run rate; other lines at spent + encumbered, or their run rate up to the budget if higher. Run rate: spent ÷ share of the year gone. Spent + Enc/Req: only what is already spent or encumbered." }],
+  [["reimb"], { what:"Reimbursement accounts run negative until the City is reimbursed. They are flagged so a negative balance is not mistaken for an overspend.", src:"A mark kept in EOS on each account (Budget › account flags), set by the business office.", math:"The number in the column counts the reimbursement accounts inside a group." }],
+  [/^authorization( |$)/, { sel:".bl-ty", name:"Authorization in this organization", what:"The authorization (funding) held inside this organization.", src:FH_LEDGER, math:"Shown as appropriated so far, of the total authorized: sum of YTD, of the sum of the revised budget, on its authorization lines." }],
+  [/^revenue( |$)/, { sel:".bl-ty", name:"Revenue in this group", what:"The revenue held inside this group.", src:FH_LEDGER, math:"Shown as collected so far, of the amount budgeted: sum of YTD, of the sum of the revised budget, on its revenue lines." }],
+  /* City Hall dashboard */
+  [["left on the budget"], { what:"Budget not yet used across all of the project's expense lines.", src:"The ledger lines of the project's organization (Budget module).", math:"Expense budget − spent − encumbered. The percent is that amount ÷ the expense budget." }],
+  [["authorization left"], { what:"How much of the Total Authorization the project can still use. This is the number to protect.", src:"Ledger lines of the project's organization.", math:"Total Authorization − spent − encumbered. The percent is that ÷ the Total Authorization. A REVIEW task is sent when it falls to 25% or less." }],
+  [["budget not yet used"], { what:"The part of the expense budget not yet spent or committed.", src:"Ledger lines of the project's organization.", math:"Expense budget − spent − encumbered." }],
+  [["authorized, not budgeted"], { what:"Authorized money that no expense line has been given yet. A line can only grow if this is above zero or another line shrinks.", src:"Ledger lines of the project's organization.", math:"Total Authorization − expense budget. Zero means every authorized dollar is already budgeted." }],
+  [["against the total authorization"], { what:"One bar showing the whole authorization split into what is spent, committed, still budgeted, and not yet budgeted.", src:"Ledger lines of the project's organization (newest load).", math:"Each segment ÷ the Total Authorization. The dashed line marks where 25% remains. Click a segment to list its lines." }],
+  [["how much of each line is left"], { what:"Each expense line's own budget as a bar: how much is spent, how much is committed, how much is left.", src:"Ledger lines of the project's organization.", math:"Left = line budget − spent − encumbered. The bar's full width is that line's budget. Amber at 25% left or less, red when over." }],
+  [["flags"], { what:"Lines and totals that need a decision before the budget is blown.", src:"Checked in EOS every time a ledger is loaded.", math:"Amber: 25% or less of a line's budget remains. Red: a line is over budget, or has spending and no budget, or spending passes the Total Authorization. Each amber or red line gets a REVIEW task for Tracy, Jenn, Mike and Eric." }],
+  [["trend against the cap"], { what:"How fast the project is committing money against the Total Authorization.", src:"Purchase orders (Purchase Order Log: PO date and the amount charged to the project's lines) and a point for each ledger load.", math:"Line: running total of PO amounts by PO month, as a share of the Total Authorization. Dots: spent + encumbered at each ledger load." }],
+  [["budget by line"], { what:"How the expense budget is divided among the lines.", src:"Ledger lines (revised budget).", math:"Each line's revised budget ÷ the expense budget." }],
+  [["spent and encumbered by line"], { what:"Where the money already used or committed went.", src:"Ledger lines.", math:"Each line's (spent + encumbered) ÷ the total of both." }],
+  [["total authorization by source"], { what:"Where the authorized funding comes from.", src:"The ledger's revenue lines for the project's organization.", math:"Each source's revised budget ÷ the Total Authorization." }],
+  [["left"], { what:"The share of the line's budget that is still available.", src:"Worked out in EOS from the ledger.", math:"(Budget − spent − encumbered) ÷ budget. 25% or less is flagged." }],
+  [["open pos"], { what:"Purchase orders still open on the line: money committed but not fully invoiced.", src:"Purchase Order Log workbook, loaded with the budget (Budget › Load).", math:"Count of POs with status open charged to the line." }],
+  [["po total"], { what:"The full amount of the purchase order, across every budget line it is charged to.", src:"Purchase Order Log.", math:"As loaded." }],
+  [["on this line"], { what:"The part of the purchase order charged to this budget line. A PO can be split across several lines.", src:"Purchase Order Log: the account (Org/OBJ) splits recorded for the PO.", math:"The amount the PO's split puts on this line. Line amount ÷ PO total is this line's share of the PO." }],
+  [["open balance"], { what:"What is still to be invoiced on the purchase order, for this line.", src:"Purchase Order Log: the PO's balance, as Munis reports it.", math:"PO balance × this line's share of the PO (line amount ÷ PO total), rounded to the cent." }],
+  [["invoiced"], { what:"What the vendor has billed against the purchase order so far.", src:"Invoice Log workbook, loaded with the budget; matched to the PO by its number.", math:"Sum of the invoice amounts (net) carrying that PO number. Invoices with no PO number do not appear." }]
+];
 /* v520 · EOS's own name label for icon buttons (data-ktip; shortcut in data-kkey). One label, shown straight away, kept on screen.
    v630 · system-wide hover tips (preliminary rules, to be tuned). The same label now also shows for:
    1. any element with a title="…" (the browser's slow grey tip is swapped for this one while the pointer is on it, the title is put back after);
@@ -13919,28 +13965,45 @@ function kitWinPaint(){ const el=$("#kitWin"); if(el) el.innerHTML=kitWinHTML();
    3. a button or link with no words on it (its aria-label is the tip).
    Not on touch screens, not inside the map or the charts (they have their own), and not where an element carries data-notip.
    Off switch: My profile › Appearance › Hover tips (saved with the person, pref eos_tips). */
-(function kTipWire(){ if(typeof document==="undefined" || window.__kTip) return; window.__kTip=true; let tip=null, cur=null, hold=null, timer=0;
+(function kTipWire(){ if(typeof document==="undefined" || window.__kTip) return; window.__kTip=true; let tip=null, cur=null, hold=[], timer=0;
   const on=()=>{ try{ return eosPrefGet("eos_tips")!=="0" && localStorage.getItem("eos.tips")!=="off"; }catch{ return true; } };
-  const unhold=()=>{ if(hold){ const [el,t]=hold; if(el.isConnected && !el.hasAttribute("title")) el.setAttribute("title",t); hold=null; } };
+  const unhold=()=>{ hold.forEach(([el,t])=>{ if(el.isConnected && !el.hasAttribute("title")) el.setAttribute("title",t); }); hold=[]; };
   const hide=()=>{ clearTimeout(timer); tip&&tip.remove(); tip=null; cur=null; unhold(); };
   const SKIP=".leaflet-container,#cpTip,[data-notip],.k-tip,input:focus,textarea:focus,select:focus,[contenteditable=true]";
   const clipped=e=>{ if(!e.clientWidth) return false; const cs=getComputedStyle(e); return (cs.textOverflow==="ellipsis" && e.scrollWidth>e.clientWidth+1) || (cs.webkitLineClamp && cs.webkitLineClamp!=="none" && e.scrollHeight>e.clientHeight+1); };
+  /* the glossary (FIELD_HELP): a label, a column heading or a number tile that has an entry explains itself in three lines */
+  const fhN=x=>String(x||"").toLowerCase().replace(/[^a-z\/ ]+/g," ").replace(/\s*\/\s*/g,"/").replace(/\s+/g," ").trim();
+  let FH=null; const fhAdd=(names,e)=>{ [].concat(names).forEach(n=>{ if(n instanceof RegExp) FH.re.push([n,e]); else FH.m.set(fhN(n),e); }); };
+  const fhGet=()=>{ if(FH) return FH; FH={ m:new Map(), re:[], over:false }; FIELD_HELP.forEach(([n,e])=>fhAdd(n,e));
+    try{ rest("v_settings?select=value&key=eq.field_help").then(r=>{ const o=(r[0]&&r[0].value)||{}; Object.keys(o).forEach(k=>{ if(o[k] && typeof o[k]==="object") FH.m.set(fhN(k),o[k]); }); }).catch(()=>{}); }catch{}
+    return FH; };
+  const FH_SEL="th,dt,.k-stat-l,.bo-lab,.fin-sum span,.bo-legend span,.bl-ty,.k-card-h h3,.chd-col>header b,.chd-sub,.k-fl,.set-l";
+  const fhLabel=e=>e.matches(".k-stat")?e.querySelector(".k-stat-l"):e.matches(".bo-tile")?e.querySelector(".bo-lab"):e.matches(".fin-sum > div")?e.querySelector("span"):e.matches(FH_SEL)?e:null;
+  const fhFind=t=>{ const G=fhGet(); for(let e=t, n=0; e && e!==document.body && n<4; e=e.parentElement, n++){ if(e.nodeType!==1) continue; const lab=fhLabel(e); if(!lab) continue;
+      const raw=(lab.textContent||"").replace(/\s+/g," ").trim(); if(!raw || raw.length>60) continue; const k=fhN(raw); let r=G.m.get(k);
+      if(!r){ const hit=G.re.find(([re,en])=>re.test(k) && (!en.sel || lab.matches(en.sel))); r=hit&&hit[1]; }
+      if(r && r.what) return { el:e, rich:{ name:r.name||raw.replace(/\s*[·|].*$/,""), what:r.what, src:r.src, math:r.math }, hold:[e.closest("[title]"), e.querySelector("[title]")].filter(Boolean) }; }
+    return null; };
   /* → { el, text, key, now } for the element under the pointer, or null */
   const find=t=>{ if(!t || !t.closest || t.closest(SKIP)) return null;
     const k=t.closest("[data-ktip]"); if(k) return { el:k, text:k.dataset.ktip, key:k.dataset.kkey, now:true };
+    const g=fhFind(t); if(g) return g;
     const ti=t.closest("[title]"); if(ti && ti.getAttribute("title").trim()) return { el:ti, text:ti.getAttribute("title").trim(), title:true };
     for(let e=t, n=0; e && e!==document.body && n<4; e=e.parentElement, n++){
       if(e.nodeType!==1) continue;
       if(clipped(e)){ const x=(e.innerText||e.textContent||"").replace(/\s+/g," ").trim(); if(x) return { el:e, text:x }; }
       if(e.matches("button,a[href],[role=button],[role=tab],[role=menuitem]")){ const l=e.getAttribute("aria-label"); if(l && !(e.innerText||"").trim()) return { el:e, text:l }; break; } }
     return null; };
-  const show=f=>{ cur=f.el; tip=document.createElement("span"); tip.className="k-tip"+(f.text.length>44?" wrap":""); tip.setAttribute("role","tooltip"); tip.innerHTML=esc(f.text)+(f.key?` <kbd>${esc(f.key)}</kbd>`:""); document.body.appendChild(tip);
-    if(f.title && f.el.hasAttribute("title")){ hold=[f.el, f.el.getAttribute("title")]; f.el.removeAttribute("title"); }
+  const show=f=>{ cur=f.el; tip=document.createElement("span"); const R=f.rich;
+    tip.className="k-tip"+(R?" rich":(f.text.length>44?" wrap":"")); tip.setAttribute("role","tooltip");
+    tip.innerHTML=R ? `<b class="kt-h">${esc(R.name)}</b>`+[["What it is",R.what],["Where the data comes from",R.src],["How it is worked out",R.math]].filter(x=>x[1]).map(([l,x])=>`<span class="kt-r"><i>${l}</i>${esc(x)}</span>`).join("") : esc(f.text)+(f.key?` <kbd>${esc(f.key)}</kbd>`:"");
+    document.body.appendChild(tip);
+    (f.hold||(f.title?[f.el]:[])).forEach(h=>{ if(h.hasAttribute("title")){ hold.push([h,h.getAttribute("title")]); h.removeAttribute("title"); } });
     const r=f.el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight; let x=r.left+r.width/2-w/2, y=r.bottom+6; if(y+h>innerHeight-4) y=r.top-h-6;
     tip.style.left=Math.max(4,Math.min(innerWidth-w-4,x))+"px"; tip.style.top=Math.max(4,y)+"px"; };
   document.addEventListener("pointerover", e=>{ if(e.pointerType==="touch") return; if(!on()){ if(cur) hide(); return; }
     const f=find(e.target); if(!f){ if(cur && !cur.contains(e.target)) hide(); return; } if(f.el===cur) return; hide();
-    if(f.now) show(f); else { cur=f.el; timer=setTimeout(()=>{ const c=cur; if(c===f.el && c.matches(":hover")){ cur=null; show(f); } }, 450); } }, true);
+    if(f.now) show(f); else { cur=f.el; timer=setTimeout(()=>{ const c=cur; if(c===f.el && c.matches(":hover")){ cur=null; show(f); } }, f.rich?300:450); } }, true);
   document.addEventListener("pointerout", e=>{ if(cur && !cur.contains(e.relatedTarget)) hide(); }, true);
   ["pointerdown","scroll","keydown","wheel"].forEach(t=>document.addEventListener(t, hide, true)); })();
 /* The Menus specimen (v524): one menu look, + New with descriptions, a sub-menu, a pop-over; every item clickable */
