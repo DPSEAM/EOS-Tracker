@@ -234,6 +234,7 @@ html[data-theme="dark"] :is(.st-backlog,.st-prioritized,.st-waiting_on_materials
 .flag.agenda{background:var(--accent);color:var(--accent-ink,#fff)}
 .flag.over{background:var(--s-blocked);color:var(--white)}
 .flag.review{background:var(--warn);color:var(--white)}
+.flag.split{background:var(--accent);color:var(--accent-ink)}   /* v640: a PO split across budget lines (T-27-03706) */
 .rv-bar{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--warn-bg);border:1px solid #F2D9A6;border-radius:var(--radius-lg);padding:9px 14px;margin:0 0 12px;font-size:var(--fs-sm)}
 .rv-bar a{font-weight:var(--fw-semibold);white-space:nowrap}.d.rv-why{color:var(--warn)}
 .hrec-tog{background:none;border:0;padding:0;margin-top:4px;font:inherit;font-size:var(--fs-sm);font-weight:var(--fw-semibold);color:var(--accent);cursor:pointer}
@@ -2998,18 +2999,7 @@ body[data-page="messages"] .content{padding:0!important}
 .pl-tbl .scroll{overflow-x:auto}.pl-tbl table{min-width:3200px!important;width:max-content!important;table-layout:auto!important}.pl-tbl td,.pl-tbl th{white-space:nowrap;max-width:260px}.pl-tbl td.ellip{overflow:hidden;text-overflow:ellipsis}
 .pl-tbl th.pl-fl,.pl-tbl td.pl-fl{width:34px;min-width:34px;text-align:center;position:sticky;left:0;background:var(--panel);z-index:1}
 .pl-tbl tr.pl-att td.pl-fl{box-shadow:inset 3px 0 0 var(--s-blocked)}
-.pl-split{font-size:var(--fs-xs)}
-/* v637 (T-27-03706): a PO split across budget lines wears one Split flag; its lines open under the row */
-.pl-split-f{font:inherit;font-size:var(--fs-xs);line-height:1.5;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink-2);border-radius:999px;padding:1px 9px;white-space:nowrap}
-.pl-split-f:hover{border-color:var(--accent);color:var(--accent)}
-.pl-split-f.on{border-color:var(--accent);background:var(--accent-soft);color:var(--accent)}
-.pl-split-f.off{border-color:var(--warn);color:var(--warn)}
-.pl-off{color:var(--warn)}
-tr.pl-split-row>td{padding:0 8px 10px!important;background:var(--bg)}
-/* the log is 31 columns wide: the split window hugs its own content and stays at the left edge while the table scrolls sideways */
-tr.pl-split-row .il-po-box{position:sticky;left:0;max-width:min(1040px,94vw);overflow:auto}
-tr.pl-split-row .il-po-box>table{min-width:620px!important;width:auto!important;max-width:100%}
-tr.pl-split-row .il-po-box>table td.ellip{max-width:200px}.pl-h3{margin:22px 0 8px;font-size:var(--fs-base)}
+.pl-split{font-size:var(--fs-xs)}.pl-h3{margin:22px 0 8px;font-size:var(--fs-base)}
 .bl-po-chip{margin-left:8px;border:1px solid var(--line);background:var(--panel);color:var(--accent);border-radius:999px;padding:1px 9px;font:inherit;font-size:var(--fs-xs);cursor:pointer;white-space:nowrap}
 .bl-po-chip.on,.bl-po-chip:hover{border-color:var(--accent);background:var(--accent-soft)}
 .bh-note{margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-md,10px);background:var(--panel-2);font-size:var(--fs-sm);line-height:1.5}.bh-note.muted{color:var(--ink-3)}.bh-loose{margin-top:8px}.bh-loose summary{cursor:pointer;color:var(--accent)}.bh-loose table{margin-top:6px}
@@ -7047,7 +7037,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v639 · 2026-12-03";
+const BUILD = "v640 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -27785,11 +27775,11 @@ const plHead = h => String(h??"").replace(/\s+/g," ").trim();
 const plVal = v => v==null||v==="" ? null : v instanceof Date ? (isNaN(v)?null:`${v.getFullYear()}-${String(v.getMonth()+1).padStart(2,"0")}-${String(v.getDate()).padStart(2,"0")}`) : typeof v==="number" ? Math.round(v*100)/100===v?v:Math.round(v*1e6)/1e6 : typeof v==="boolean" ? v : String(v).trim()||null;
 /* the POs tab: the log, filtered on the server */
 const POLOG = { data:null, meta:null, key:"", busy:false };
-UI.polog = { st:"open", att:false, fy:"", q:"", n:300, split:new Set(), inv:(()=>{ try{ return localStorage.getItem("eos_po_inv")!=="0"; }catch{ return true; }/* v555: on unless someone turned it off */ })() };
+UI.polog = { st:"open", att:false, fy:"", q:"", n:300, inv:(()=>{ try{ return localStorage.getItem("eos_po_inv")!=="0"; }catch{ return true; }/* v555: on unless someone turned it off */ })() };
 /* v487: Show invoices — one switch for the POs tab and the POs under budget lines */
 document.addEventListener("change",e=>{ const t=e.target; if(!t||!t.classList||!t.classList.contains("plInvTg")) return; UI.polog.inv=t.checked; try{ localStorage.setItem("eos_po_inv",t.checked?"1":"0"); }catch{}
   if(t.checked && route.page==="budget" && !UI.budgetL.pos){ UI.budgetL.pos=true; try{ localStorage.setItem("eos_bl_pos","1"); }catch{} poLineTotLoad(); } render(); });
-const POL_SEL = "id,po_number,status,log_status,dept_code,category,basis_of_award,council_order,fiscal_year,project_ref,requisition_number,full_liquidation,po_date,vendor_number,vendor_name,total,invoices_applied,close_requested_on,balance_at_request,po_balance,pct_remaining,general_description,detailed_description,gl1,multi_orgobj,gl2,requested_by,authorized_by,docusign_date,buyer_id,requested_by_2,eta,comments,balance_history,lines,lines_total,multi_coded,flags,link_wo_id,link_wo_ref,alloc_confirmed_at";
+const POL_SEL = "id,po_number,status,log_status,dept_code,category,basis_of_award,council_order,fiscal_year,project_ref,requisition_number,full_liquidation,po_date,vendor_number,vendor_name,total,invoices_applied,close_requested_on,balance_at_request,po_balance,pct_remaining,general_description,detailed_description,gl1,multi_orgobj,gl2,requested_by,authorized_by,docusign_date,buyer_id,requested_by_2,eta,comments,balance_history,lines,flags,link_wo_id,link_wo_ref,alloc_confirmed_at";
 function plQuery(){ const u=UI.polog, p=[`select=${POL_SEL}`];
   if(u.st==="open") p.push("status=neq.closed"); else if(u.st==="closed") p.push("status=eq.closed");
   if(u.att) p.push("flags=neq.[]"); if(u.fy) p.push(`fiscal_year=eq.${encodeURIComponent(u.fy)}`);
@@ -27805,52 +27795,18 @@ const plCell = (r,[h,f,k]) => { const v=r[f]; if(v==null||v==="") return `<td cl
   if(k==="date") return `<td class="nowrap">${esc(fd(v))}</td>`; if(k==="bool") return `<td>${v?"Yes":"No"}</td>`;
   if(f==="log_status") return `<td><span class="pill ${v==="Closed"?"fin-paid":"fin-pending"}">${esc(v)}</span></td>`;
   return `<td class="${k==="mono"?"mono ":""}ellip" title="${esc(v)}">${hl(String(v))}</td>`; };
-/* ═════════ v637 (T-27-03706): PO splits ═════════
-   A PO coded to more than one org-object is split. Each split is a purchase_order_lines row and carries its own ID:
-   the PO number and the split's number, through poSplitRef() — never built inline, so the format is changed in one place.
-   The log's own "Multi Org/Obj" / "1st GL Account *" / "2nd GL Account" columns set multi_coded on v_po_log, so a PO the
-   log calls split but whose lines EOS does not have yet says "split?" rather than showing a single account as if it were whole. */
+/* ═════════ v640 (T-27-03706): PO splits ═════════
+   A PO is split when the PO log carries its PO number on more than one row: every one of those rows is a split of that PO,
+   kept as a purchase_order_lines row. The list marks the PO with one Split flag; open the PO for the splits themselves.
+   A split's own ID is the PO number and the split's number, through poSplitRef() — never built inline, so the format is
+   changed in one place. */
 const poSplitRef = (po, n) => `${po}-${String(n).padStart(2,"0")}`;
-const poSplitSrc = s => s==="manual" ? "a person" : s==="po" ? "the PO document" : "the PO log";
-const poSplitOff = r => { const t=r.total==null?null:Number(r.total); return t!=null && Math.abs(Number(r.lines_total||0)-t) > 0.005; };
 function plSplitCell(r){
   const L=r.lines||[];
-  if(L.length>1){ const off=poSplitOff(r);
-    return `<td class="pl-split"><button type="button" class="pl-split-f${off?" off":""}" data-split="${esc(r.id)}" aria-expanded="false" title="${esc(off?`${L.length} splits come to ${usd(r.lines_total)} — the PO is ${usd(r.total)}`:`${L.length} budget lines — open them`)}">Split · ${L.length}${off?" ⚠":""}</button></td>`; }
-  if(r.multi_coded) return `<td class="pl-split">${L.length?`<span class="mono">${esc(L[0].org)}-${esc(L[0].obj)}</span> `:""}<span class="flag review" title="The log codes this PO to more than one account; its splits aren't loaded yet">split?</span></td>`;
+  if(L.length>1) return `<td class="pl-split"><span class="flag split" title="${esc(`This PO is split across ${L.length} budget lines — open it for the splits`)}">Split</span></td>`;
   if(!L.length) return `<td class="pl-split"><span class="muted">—</span></td>`;
   const l=L[0]; return `<td class="mono pl-split">${esc(l.org)}-${esc(l.obj)} ${l.amount!=null?usd(l.amount):""}${l.source==="manual"?" ✓":""}</td>`;
 }
-function plSplitTable(r){
-  const L=r.lines||[], tot=r.total==null?null:Number(r.total), sum=Number(r.lines_total||0), off=poSplitOff(r);
-  return `<table class="bl-po-t il-sub"><thead><tr><th>Split</th><th>Org-Obj</th><th>Account</th><th>Note</th><th class="num">Amount</th><th class="num">Share of the PO</th><th>Set by</th></tr></thead>
-    <tbody>${L.map((l,i)=>`<tr><td class="mono">${esc(poSplitRef(r.po_number,i+1))}</td>
-      <td class="mono">${esc(l.org||"")}-${esc(l.obj||"")}${l.in_budget?"":` <span class="flag review" title="This account is not on a budget line EOS has loaded">not in the budget</span>`}</td>
-      <td class="ellip" title="${esc(l.account||"")}">${esc(l.account||"")||`<span class="muted">—</span>`}</td>
-      <td class="ellip" title="${esc(l.note||"")}">${esc(l.note||"")||`<span class="muted">—</span>`}</td>
-      <td class="num">${l.amount!=null?usd(l.amount):`<span class="muted">—</span>`}</td>
-      <td class="num">${l.pct!=null?esc(Number(l.pct).toFixed(1))+"%":tot?esc((Number(l.amount||0)/tot*100).toFixed(1))+"%":`<span class="muted">—</span>`}</td>
-      <td>${esc(poSplitSrc(l.source))}</td></tr>`).join("")}</tbody>
-    <tfoot><tr><td colspan="4">${L.length} split${L.length===1?"":"s"} of ${esc(poNum(r.po_number))}</td><td class="num${off?" pl-off":""}">${usd(sum)}</td>
-      <td colspan="2">${off?`<span class="pl-off">The PO is ${usd(tot)} — the splits are ${usd(Math.abs(sum-tot))} ${sum>tot?"over":"short"}</span>`:tot==null?`<span class="muted">The PO amount isn't recorded</span>`:"matches the PO amount"}</td></tr></tfoot></table>`;
-}
-function plSplitOpen(btn){
-  const tr=btn.closest("tr"); if(!tr) return;
-  if(tr.nextElementSibling && tr.nextElementSibling.classList.contains("pl-split-row")) return;
-  const r=(POLOG.data||[]).find(x=>x.id===btn.dataset.split); if(!r) return;
-  const row=document.createElement("tr"); row.className="pl-split-row";
-  row.innerHTML=`<td></td><td colspan="${tr.cells.length-1}"><div class="il-po-box">${plSplitTable(r)}</div></td>`;
-  tr.after(row); btn.classList.add("on"); btn.setAttribute("aria-expanded","true");
-}
-function plSplitToggle(btn){
-  const id=btn.dataset.split, tr=btn.closest("tr"); if(!tr) return;
-  const nx=tr.nextElementSibling;
-  if(nx && nx.classList.contains("pl-split-row")){ nx.remove(); UI.polog.split.delete(id); btn.classList.remove("on"); btn.setAttribute("aria-expanded","false"); return; }
-  UI.polog.split.add(id); plSplitOpen(btn);
-}
-/* the open splits survive a re-render, the way the invoices under a PO do */
-function plSplitDecorate(){ if(!UI.polog.split.size) return;
-  document.querySelectorAll("#content .pl-split-f").forEach(b=>{ if(UI.polog.split.has(b.dataset.split)) plSplitOpen(b); }); }
 function plHTML(ui){
   plLoad(); const u=UI.polog, M=POLOG.meta||{}, data=POLOG.data;
   const snaps=[...new Set((data||[]).flatMap(r=>Object.keys(r.balance_history||{})))];
@@ -27875,8 +27831,6 @@ function plHTML(ui){
     $("#plFy")?.addEventListener("change",e=>{ u.fy=e.target.value.replace(/\D/g,"").slice(0,4); u.n=300; render(); });
     $("#plMore")?.addEventListener("click",()=>{ u.n+=500; render(); });
     $("#plLoadBtn")?.addEventListener("click",ldDialog);
-    c.querySelectorAll(".pl-split-f").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); plSplitToggle(b); }));
-    plSplitDecorate();
     if(u.inv) plInvDecorate();
   },0);
   return tiles+tools+body;
@@ -28162,7 +28116,7 @@ async function plDetailSec(po){
     if(r.total && r.invoices_applied!=null){ const u=Math.max(0,Math.min(100,100*r.invoices_applied/r.total)); if(bar) bar.style.width=u+"%"; if(lb) lb.textContent=Math.round(u)+"% applied"; } }
   box.innerHTML=`${fl.length?`<div class="po-review pl-flags">${fl.map(f=>`<div><b>Needs attention</b> ${esc(f.text)}</div>`).join("")}</div>`:""}
     <div class="sec"><h4>Budget split <span>${r.alloc_confirmed_at?`set in EOS ${esc(fd(r.alloc_confirmed_at))}${r.alloc_mode==="pct"?" · by percent":""}`:"from the PO log"}</span></h4>
-      <table class="pd-t pl-lines"><thead><tr><th>Account</th><th>Name</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody>${lines.map(l=>`<tr><td class="mono">${esc(l.org)}-${esc(l.obj)}${l.in_budget?"":` <span class="flag review" title="Not one of the budget lines in EOS">not a budget line</span>`}</td><td>${esc(l.account||"")}${l.alt_name&&l.alt_name!==l.account?`<div class="muted" style="font-size:var(--fs-xs)">also ${esc(l.alt_name)}</div>`:""}${l.note?`<div class="muted" style="font-size:var(--fs-xs)">${esc(l.note)}</div>`:""}</td><td class="num">${l.amount!=null?usd(l.amount):"—"}</td><td class="num">${r.total&&l.amount!=null?Math.round(100*l.amount/r.total)+"%":l.pct!=null?esc(l.pct)+"%":"—"}</td></tr>`).join("")||`<tr><td colspan="4" class="muted">No account in the log.</td></tr>`}</tbody></table>
+      <table class="pd-t pl-lines"><thead><tr><th>Split</th><th>Account</th><th>Name</th><th class="num">Amount</th><th class="num">Share</th></tr></thead><tbody>${lines.map((l,i)=>`<tr><td class="mono">${lines.length>1?esc(poSplitRef(r.po_number,i+1)):`<span class="muted">—</span>`}</td><td class="mono">${esc(l.org)}-${esc(l.obj)}${l.in_budget?"":` <span class="flag review" title="Not one of the budget lines in EOS">not a budget line</span>`}</td><td>${esc(l.account||"")}${l.alt_name&&l.alt_name!==l.account?`<div class="muted" style="font-size:var(--fs-xs)">also ${esc(l.alt_name)}</div>`:""}${l.note?`<div class="muted" style="font-size:var(--fs-xs)">${esc(l.note)}</div>`:""}</td><td class="num">${l.amount!=null?usd(l.amount):"—"}</td><td class="num">${r.total&&l.amount!=null?Math.round(100*l.amount/r.total)+"%":l.pct!=null?esc(l.pct)+"%":"—"}</td></tr>`).join("")||`<tr><td colspan="5" class="muted">No account in the log.</td></tr>`}</tbody></table>
       ${can&&lines.some(l=>l.source==="po")?`<p class="muted" style="font-size:var(--fs-xs);margin:6px 0 0">These lines were entered from the PO document; change them with ✎ Edit.</p>`:""}
       ${can&&!lines.some(l=>l.source==="po")?`<div class="pl-acts"><button type="button" class="tbtn" data-plsplit="update">Update split</button><button type="button" class="tbtn" data-plsplit="multi">Multi-code…</button>${r.alloc_confirmed_at?`<button type="button" class="lnk" data-plsplit="reset">Back to the log's coding</button>`:""}</div>`:""}</div>
     <div class="sec"><h4>Invoices <span>from the invoice log</span></h4><div id="plInvSec" class="il-po-box"><span class="muted">Loading invoices…</span></div></div>
