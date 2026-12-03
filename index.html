@@ -6855,6 +6855,31 @@ body.gfl-drag-h,body.gfl-drag-h *{cursor:ew-resize!important;user-select:none!im
 .alk-legend .alk-tl{border-top:1px solid var(--line);margin-top:4px}
 /* the search box stays where it is, whatever opens beside it */
 .gis.v7 .gis-map #gisSbWrap.gis-srch-c{left:50%!important;width:min(460px,calc(100% - 150px))!important;display:flex!important}
+/* ═════════ v622 · Mapping: one pop-up for everything on the map; the asset page at the right edge ═════════ */
+.gpp-t b .mono{font-weight:var(--fw-semibold);color:var(--ink-2)}
+.gpp-tag{display:inline-flex;align-self:flex-start;align-items:center;gap:6px;padding:2px 9px 2px 7px;border-radius:var(--radius-pill);background:color-mix(in srgb,var(--ink) 8%,transparent);font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--ink-2)}
+.gpp-tag i{width:8px;height:8px;border-radius:50%;flex:none}
+.gpp-dot{width:14px;height:14px;border-radius:50%;display:block;box-shadow:0 0 0 2px var(--panel)}
+.gpp-wl{display:flex;flex-direction:column;border-top:1px solid var(--line-2);padding-top:6px}
+.gpp-wl small{color:var(--ink-3);font-size:var(--fs-xs);padding:0 0 3px}
+.gpp-wl a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:1px 8px;align-items:baseline;padding:5px 6px;margin:0 -6px;border-radius:var(--radius-md);text-decoration:none;color:var(--ink)} .gpp-wl a span{grid-column:1 / -1}
+.gpp-wl a:hover{background:var(--row-hover,var(--panel-2))} .gpp-wl a:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.gpp-wl a b{font-size:var(--fs-xs);color:var(--accent);font-weight:var(--fw-semibold)} .gpp-wl a span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .gpp-wl a em{font-style:normal;color:var(--ink-3);font-size:var(--fs-xs);white-space:nowrap}
+.gpp-note{color:var(--ink-3);font-size:var(--fs-xs)}
+.gpp-a a.btn-update,.gpp-a a.tbtn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;box-sizing:border-box} .gpp-a .tbtn{white-space:nowrap}
+.gpp-h .gpp-tl{width:30px;height:30px;border-radius:var(--radius-lg);display:flex;align-items:center;justify-content:center}
+.gis.v7{--gmw:560px}
+@media (min-width:701px){
+  .gis.v7 .gis-map .gmp{top:0;right:0;bottom:0;width:var(--gmw);max-width:calc(100% - 60px);border-radius:0;border-width:0 0 0 1px!important;box-shadow:-10px 0 26px -12px rgba(0,0,0,.35)!important;animation:none}
+  .gmp-edge{position:absolute;z-index:1310;top:0;bottom:0;right:calc(var(--gmw) - 5px);width:11px;cursor:ew-resize;touch-action:none}
+  .gmp-edge::after{content:"";position:absolute;left:4px;top:50%;width:3px;height:38px;margin-top:-19px;border-radius:2px;background:color-mix(in srgb,var(--ink) 26%,transparent);opacity:0;transition:opacity .15s} .gmp-edge:hover::after{opacity:1}
+  .gis.v7 .gis-map:has(#gmp) .gis-tools{right:calc(var(--gmw) + 12px)}
+  .gis.v7 .gis-map:has(#gmp) .map-hint{right:calc(var(--gmw) + 70px)}
+  .gis.v7 .gis-map:has(#gmp) .alk-legend{right:calc(var(--gmw) + 72px)}
+  .gis.v7 .gis-map:has(#gmp) .gtb,.gis.v7:not(.pc) .gis-map:has(#gmp) .gtb{right:var(--gmw)}
+}
+@media (min-width:1500px){ .gis.v7 .gis-map:has(#gmp) .gai{right:calc(var(--gmw) + 70px)} }
+@media (max-width:700px){ .gmp-edge{display:none} }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -6927,7 +6952,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v621 · 2026-12-03";
+const BUILD = "v622 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12250,12 +12275,14 @@ function renderMap(){
    The layer panel is fixed to the left: drag its right edge to make it wider. The records table is fixed to the bottom: drag
    its header or its top edge up to make it taller. Neither one moves about the map (v607 let them float; Sam, Dec 2: they
    should only grow the way you drag). The sizes are kept on this computer; a double-click on the edge puts the size back. */
-const gisPos = (()=>{ try{ const j=JSON.parse(localStorage.getItem("eos_gis_pos")||"{}"), o={}; if(j && typeof j==="object"){ if(+j.panelW) o.panelW=+j.panelW; if(+j.tableH || +j.tableH0) o.tableH=+j.tableH||+j.tableH0; } return o; }catch{ return {}; } })();
+const gisPos = (()=>{ try{ const j=JSON.parse(localStorage.getItem("eos_gis_pos")||"{}"), o={}; if(j && typeof j==="object"){ if(+j.panelW) o.panelW=+j.panelW; if(+j.pageW) o.pageW=+j.pageW; if(+j.tableH || +j.tableH0) o.tableH=+j.tableH||+j.tableH0; } return o; }catch{ return {}; } })();
 function gisPosSave(){ try{ localStorage.setItem("eos_gis_pos", JSON.stringify(gisPos)); }catch{} }
 function gisSizeApply(){
   const g=$("#content .gis"); if(!g) return; const small=window.innerWidth<=700, W=g.clientWidth, H=g.clientHeight;
   const pw = !small && gisPos.panelW ? Math.round(Math.max(240, Math.min(gisPos.panelW, 640, W-380))) : 0;
   if(pw) g.style.setProperty("--gpw", pw+"px"); else g.style.removeProperty("--gpw");
+  const gw = !small ? Math.round(Math.max(380, Math.min(gisPos.pageW||560, 900, W-120))) : 0;   // v622: the asset page at the right edge
+  if(gw) g.style.setProperty("--gmw", gw+"px"); else g.style.removeProperty("--gmw");
   const tb=document.getElementById("gtb"); if(tb) tb.style.height = !small && gisPos.tableH ? Math.round(Math.max(150, Math.min(gisPos.tableH, H-90)))+"px" : "";
   try{ alkPlace(); }catch{}
 }
@@ -13003,30 +13030,55 @@ function gisPopClick(id, e){
   GPOP.ids=gisPopHits(id, e); GPOP.i=0;
   const lyr=gisFeat[id].lyr, at = lyr.getLatLng ? lyr.getLatLng() : e.latlng;
   const box=document.createElement("div"); box.className="gpp";
-  box.addEventListener("click", ev=>{ const b=ev.target.closest("[data-gpp]"); if(!b) return; const k=b.dataset.gpp, cur=GPOP.ids[GPOP.i];
-    if(k==="open"){ gisPopClose(); return gmpOpen(cur); }
-    if(k==="zoom"){ const r=gisFeat[cur]; if(!r) return; try{ const bb = r.lyr.getLatLng ? L.latLngBounds(r.lyr.getLatLng(), r.lyr.getLatLng()) : r.lyr.getBounds(); gisMap.fitBounds(bb, {maxZoom:19, padding:[60,60]}); }catch{} return; }
-    if(k==="prev" || k==="next"){ const n=GPOP.ids.length; GPOP.i=(GPOP.i+(k==="next"?1:n-1))%n; gisPopPaint(box); const r=gisFeat[GPOP.ids[GPOP.i]]; if(r){ gisHaloSet("pop", r.f); if(r.lyr.getLatLng) GPOP.pop.setLatLng(r.lyr.getLatLng()); } } });
   if(GPOP.pop){ try{ gisMap.removeLayer(GPOP.pop); }catch{} }
-  GPOP.pop=L.popup({ className:"pp gpp-pop", maxWidth:320, minWidth:250, autoPanPadding:[24,24], offset:[0,-6] }).setLatLng(at).setContent(box);
+  GPOP.pop=L.popup(MAP_POP_OPT).setLatLng(at).setContent(box);
   GPOP.pop.on("remove", ()=>{ gisHaloSet("pop", null); GPOP.lastId=GPOP.ids[GPOP.i]; GPOP.closedAt=Date.now(); });
   gisPopPaint(box); GPOP.pop.openOn(gisMap); gisHaloSet("pop", gisFeat[id].f);
 }
+/* ═════════ v622 (T-27-03694): one pop-up for everything on the map ═════════
+   Assets, work and live traffic all open the same pop-up, drawn by mapPop from one description:
+     { icon, ref, title, sub, tag:{label,color}, pager:{i,n,go(step)}, facts:[[label, html]], work:[{ref,title,status,href}],
+       note, actions:[{label, primary, run | href+ref+title, title}], hint }
+   Top to bottom: a symbol with the name and what it is; a status when it is work; 1 of n when several things lie under the
+   click; up to six facts; the work on it, each line opening that task or work order beside the map (the Work module's own
+   record page, snapped on the right); then the buttons. What differs from one kind of thing to the next is only what is
+   put in: an asset has Open record / Zoom to / Add to work, a task has Open record, traffic has no buttons. */
+const MAP_POP_OPT = { className:"pp gpp-pop", maxWidth:330, minWidth:256, autoPanPadding:[24,24], offset:[0,-6] };
+function mapPopHTML(o){
+  const acts=(o.actions||[]).filter(Boolean), work=o.work||[], facts=(o.facts||[]).filter(x=>x && x[1]!=null && x[1]!=="").slice(0,6);
+  return `<div class="gpp-h">${o.icon?`<span class="gpp-sw">${o.icon}</span>`:""}<div class="gpp-t"><b>${o.ref?`<span class="mono">${esc(o.ref)}</span>${o.title?" ":""}`:""}${esc(o.title||"")}</b><small>${esc(o.sub||"")}</small></div></div>
+    ${o.tag && o.tag.label?`<div class="gpp-tag"><i style="background:${esc(o.tag.color||"var(--ink-3)")}"></i>${esc(o.tag.label)}</div>`:""}
+    ${o.pager && o.pager.n>1?`<div class="gpp-pg"><button type="button" data-gpa="prev" title="The one before" aria-label="The one before">‹</button><span>${o.pager.i+1} of ${o.pager.n} here</span><button type="button" data-gpa="next" title="The next one" aria-label="The next one">›</button></div>`:""}
+    ${facts.length?`<dl class="gpp-f">${facts.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`:""}
+    ${work.length?`<div class="gpp-wl"><small>${work.length} ${o.workLabel||"open"} · opens beside the map</small>${work.slice(0,5).map(w=>`<a href="${esc(w.href)}" data-snapopen data-ref="${esc(w.ref||"")}" data-title="${esc(w.title||"")}"><b class="mono">${esc(w.ref||"")}</b><em>${esc(w.status||"")}</em><span>${esc(w.title||"")}</span></a>`).join("")}${work.length>5?`<small>and ${work.length-5} more on the record</small>`:""}</div>`:""}
+    ${o.note?`<div class="gpp-note">${esc(o.note)}</div>`:""}
+    ${acts.length?`<div class="gpp-a">${acts.map((a,i)=>a.href?`<a class="${a.primary?"btn-update":"tbtn"}" href="${esc(a.href)}" data-snapopen data-ref="${esc(a.ref||"")}" data-title="${esc(a.ttl||"")}"${a.title?` title="${esc(a.title)}"`:""}>${esc(a.label)}</a>`:`<button type="button" class="${a.primary?"btn-update":"tbtn"}" data-gpa="${i}"${a.title?` title="${esc(a.title)}"`:""}>${esc(a.label)}</button>`).join("")}</div>`:""}
+    ${o.hint?`<div class="gpp-hint">${esc(o.hint)}</div>`:""}`;
+}
+function mapPopFill(box, o){
+  box.innerHTML=mapPopHTML(o);
+  box.onclick=e=>{ const b=e.target.closest("[data-gpa]"); if(!b) return; const k=b.dataset.gpa;
+    if(k==="prev" || k==="next"){ if(o.pager && o.pager.go) o.pager.go(k==="next"?1:-1); return; }
+    const a=(o.actions||[]).filter(Boolean)[+k]; if(a && a.run) a.run(); };
+}
+function mapPop(o){ const box=document.createElement("div"); box.className="gpp"; mapPopFill(box, typeof o==="function" ? o(box) : o); return box; }
+/* the lines of work on an asset, as the pop-up shows them */
+const mapPopWork = items => items.map(x=>({ ref: x.kind==="task" ? x.rec.task_id : woNum(x.rec), title: x.kind==="task" ? ttl(x.rec) : (x.rec.project_name||""), status: STATUS[x.rec.status]||x.rec.status||"", href:`#/${x.kind==="task"?"tasks":"workorders"}/${x.rec.id}` }));
 function gisPopPaint(box){
   const id=GPOP.ids[GPOP.i], rec=gisFeat[id]; if(!rec){ box.innerHTML=""; return; }
   const {l, f}=rec, p=rec.full || f.properties || {}, oid=featOid(l, f), tf=titleFieldFor(l); let c=null, idf=null, aid=null;
   try{ c=astLayerClass(l.name); idf=astIdFieldOf(l); aid=c ? astIdOf(l, p) : null; }catch{}
   const tfv = tf && p[tf]!=null && p[tf]!=="" ? String(p[tf]) : "", title = aid || tfv || `${layerLabel(l)}${oid!=null?" #"+oid:""}`;
   const skip=new Set([l.oid_field||"OBJECTID", idf, aid||tfv ? (aid ? null : tf) : null].filter(Boolean));
-  const rows=(popupFieldsFor(l)||Object.keys(p)).filter(k=>!skip.has(k) && !SYS_FIELD.test(k)).map(k=>[fieldLabel(l,k), fmtVal(l, k, p[k])]).filter(([,v])=>v!=null && v!=="").slice(0,6);
-  let nOpen=0; try{ nOpen=alkWorkFor(l.name, oid, aid).filter(x=>x.open).length; }catch{}
-  const n=GPOP.ids.length;
-  box.innerHTML=`<div class="gpp-h"><span class="gpp-sw">${swatchFor(l, featureStyle(l, f.properties||{}))}</span><div class="gpp-t"><b>${esc(title)}</b><small>${esc(layerLabel(l))}${l.feature_class?` · ${esc(l.feature_class)}`:""}</small></div></div>
-    ${n>1?`<div class="gpp-pg"><button type="button" data-gpp="prev" title="The one before" aria-label="The one before">‹</button><span>${GPOP.i+1} of ${n} here</span><button type="button" data-gpp="next" title="The next one" aria-label="The next one">›</button></div>`:""}
-    ${rows.length?`<dl class="gpp-f">${rows.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${v}</dd>`).join("")}</dl>`:""}
-    ${nOpen?`<div class="gpp-w"><i></i>${nOpen} open task${nOpen===1?"":"s"} or work order${nOpen===1?"":"s"} on it</div>`:""}
-    <div class="gpp-a"><button type="button" class="btn-update" data-gpp="open">Open record</button><button type="button" class="tbtn" data-gpp="zoom">Zoom to</button></div>
-    <div class="gpp-hint">Or click it again on the map</div>`;
+  const facts=(popupFieldsFor(l)||Object.keys(p)).filter(k=>!skip.has(k) && !SYS_FIELD.test(k)).map(k=>[fieldLabel(l,k), fmtVal(l, k, p[k])]);
+  let work=[]; try{ work=mapPopWork(alkWorkFor(l.name, oid, aid).filter(x=>x.open)); }catch{}
+  const n=GPOP.ids.length, may = (typeof canEdit==="function") && (canEdit("tasks") || canEdit("work_orders"));
+  mapPopFill(box, { icon:swatchFor(l, featureStyle(l, f.properties||{})), title, sub:`${layerLabel(l)}${l.feature_class?` · ${l.feature_class}`:""}`, facts, work,
+    pager:{ i:GPOP.i, n, go:step=>{ GPOP.i=(GPOP.i+step+n)%n; gisPopPaint(box); const r=gisFeat[GPOP.ids[GPOP.i]]; if(r){ gisHaloSet("pop", r.f); if(r.lyr.getLatLng && GPOP.pop) GPOP.pop.setLatLng(r.lyr.getLatLng()); } } },
+    actions:[ { label:"Open record", primary:true, title:"Its full page, at the right of the map", run:()=>{ gisPopClose(); gmpOpen(id); } },
+      { label:"Zoom to", run:()=>{ const r=gisFeat[id]; if(!r) return; try{ const bb = r.lyr.getLatLng ? L.latLngBounds(r.lyr.getLatLng(), r.lyr.getLatLng()) : r.lyr.getBounds(); gisMap.fitBounds(bb, {maxZoom:19, padding:[60,60]}); }catch{} } },
+      may ? { label:"Add to work", title:"Start a task or work order on this, or link it to open work", run:()=>gisAddToWork(id) } : null ],
+    hint:"Or click it again on the map" });
   try{ if(GPOP.pop) GPOP.pop.update(); }catch{}
 }
 /* ═════════ v493 (T-27-03540): the EOS Design Kit ═════════
@@ -14577,14 +14629,16 @@ function gmpOpenOid(l, oid){
 }
 function gmpClose(){
   const u=UI.gmp, rec=gisFeat[u.id]; if(rec) rec.editing=false;
-  u.id=null; u.wasEd=false; $("#gmp")?.remove();
+  u.id=null; u.wasEd=false; $("#gmp")?.remove(); document.querySelectorAll("#content .gmp-edge").forEach(x=>x.remove());
   gisHaloSet("gmp", null); gmpMark=null;
 }
 function gmpMount(){
-  const mapEl=$("#content .gis-map"); $("#gmp")?.remove();
+  const mapEl=$("#content .gis-map"); $("#gmp")?.remove(); document.querySelectorAll("#content .gmp-edge").forEach(x=>x.remove());
   const id=UI.gmp.id; if(id==null || !mapEl || !gisFeat[id]) return;
   const el=document.createElement("aside"); el.id="gmp"; el.className="gmp"; el.setAttribute("role","dialog"); el.setAttribute("aria-label","Asset page");
   mapEl.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch{}
+  { const ed=document.createElement("div"); ed.className="gmp-edge"; ed.title="Drag to make the page wider or narrower. Double-click to put it back."; mapEl.appendChild(ed);   // v622: flush to the right edge, sized by its left edge
+    gisEdgeDrag(ed, ()=>el.offsetWidth, (start, dx)=>{ gisPos.pageW=start-dx; gisSizeApply(); }, ()=>{ delete gisPos.pageW; gisSizeApply(); }); gisSizeApply(); }
   el.addEventListener("click", e=>{
     const tb=e.target.closest("[data-gmptab]"); if(tb){ const k=tb.dataset.gmptab; UI.gmp.tab=k;   // v385: switch tabs without redrawing
       el.querySelectorAll("[data-gmptab]").forEach(b=>{ const on=b===tb; b.classList.toggle("on",on); b.setAttribute("aria-selected",on); });
@@ -15744,10 +15798,11 @@ async function trafficIdentify(latlng){
   if(!res.length) return;   // nothing measured there: say nothing, the click may have been meant for the map
   const nice=k=>String(k).replace(/[_.]+/g," ").replace(/([a-z])([A-Z])/g,"$1 $2").replace(/^\w/,c=>c.toUpperCase());
   const val=v=>{ if(typeof v==="number" && v>1e11){ const d=new Date(v); if(!isNaN(d)) return d.toLocaleString("en-US",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}); } return String(v); };
-  const html=`<div class="gpp gpp-tr">${res.map(r=>{ const rows=Object.entries(r.attributes||{}).filter(([k,v])=>!TRAFFIC_HIDE.test(k) && v!=null && v!=="" && !/^null$/i.test(String(v))).slice(0,9);
-    return `<div class="gpp-h"><span class="gpp-sw gpp-tl"><i></i><i></i><i></i></span><div class="gpp-t"><b>${esc(r.layerName||"Traffic")}</b><small>${esc(r.value && String(r.value)!=="Null" ? String(r.value) : (cfg.name||"Traffic"))}</small></div></div>${rows.length?`<dl class="gpp-f">${rows.map(([k,v])=>`<dt>${esc(nice(k))}</dt><dd>${esc(val(v))}</dd>`).join("")}</dl>`:""}`; }).join(`<hr class="gpp-hr">`)}
-    <div class="gpp-hint">${esc(cfg.attr||"Live traffic")} · as of ${esc(new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"}))}</div></div>`;
-  L.popup({ className:"pp gpp-pop", maxWidth:330, minWidth:240, autoPanPadding:[24,24] }).setLatLng(latlng).setContent(html).openOn(gisMap);
+  let i=0; const box=document.createElement("div"); box.className="gpp";
+  const paint=()=>{ const r=res[i], rows=Object.entries(r.attributes||{}).filter(([k,v])=>!TRAFFIC_HIDE.test(k) && v!=null && v!=="" && !/^null$/i.test(String(v)));
+    mapPopFill(box, { icon:`<span class="gpp-tl"><i></i><i></i><i></i></span>`, title:r.layerName||"Traffic", sub: r.value && String(r.value)!=="Null" ? String(r.value) : (cfg.name||"Traffic"), facts:rows.map(([k,v])=>[nice(k), esc(val(v))]),
+      pager:{ i, n:res.length, go:step=>{ i=(i+step+res.length)%res.length; paint(); } }, hint:`${cfg.attr||"Live traffic"} · as of ${new Date().toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}` }); };
+  paint(); L.popup(MAP_POP_OPT).setLatLng(latlng).setContent(box).openOn(gisMap);
 }
 function drawTraffic(){
   const cfg=trafficCfg();
@@ -21598,7 +21653,10 @@ function wmPaint(){
               iconCreateFunction:c=>docHeatIcon(c.getChildCount())}) : L.layerGroup();
   rows.forEach(p=>{ const t=WM_TYPES.find(x=>x[0]===p.record_type);
     const m=L.marker([p.latitude,p.longitude],{icon:wmIcon(p)});
-    m.bindPopup(`<div class="wm-pop"><small style="color:${t[2]}">${esc(t[1].replace(/s$/,""))}</small><br>${wmKindsOf(p)[0][1]==="(none)"?"":`<small class="muted">${esc(wmKindsOf(p).slice(0,4).map(([l,v])=>l==="Kind"?v:`${l}: ${v}`).join(" · "))}</small><br>`}<b>${esc(p.ref||"")}</b> ${esc(p.title||"")}<br>${esc(p.status||"")}${p.on_date?` · ${esc(fd(p.on_date))}`:""}<br><small class="muted">placed by ${esc(p.how||"")}</small><br><small>Could be tied to: <b>${esc(WM_GUESS[wmGuess(p)].label)}</b></small><br><a href="#/${t[3]}/${esc(p.record_id)}" data-snapopen data-ref="${esc(p.ref||"")}" data-title="${esc(p.title||"")}">Open beside the map ›</a></div>`);
+    m.bindPopup(()=>{ const kinds=wmKindsOf(p).filter(([,v])=>v!=="(none)").slice(0,3);   // v622: the one pop-up
+      return mapPop({ icon:`<i class="gpp-dot" style="background:${t[2]}"></i>`, ref:p.ref||"", title:p.title||"", sub:t[1].replace(/s$/,""), tag: p.status ? { label:STATUS[p.status]||p.status, color:t[2] } : null,
+        facts:[ ...kinds.map(([l,v])=>[l, esc(v)]), p.on_date ? ["Date", esc(fd(p.on_date))] : null, ["Placed by", esc(p.how||"")], ["Could be tied to", esc(WM_GUESS[wmGuess(p)].label)] ],
+        actions:[ { label:"Open record", primary:true, href:`#/${t[3]}/${p.record_id}`, ref:p.ref||"", ttl:p.title||"", title:"Opens beside the map" } ] }); }, MAP_POP_OPT);
     wmLayer.addLayer(m); });
   wmLayer.addTo(wmMap); setTimeout(()=>wmMap&&wmMap.invalidateSize(),60);
 }
@@ -23667,10 +23725,13 @@ function drawAssetWork(opt){
     const lay = g && g.type && !/Point/.test(g.type)
       ? L.geoJSON({type:"Feature", properties:{}, geometry:g}, {pane:"alkPane", renderer:alkSvg, style:()=>({color:col, weight:/Line/.test(g.type)?7:4, opacity:1, fillColor:col, fillOpacity:.38, lineJoin:"round", className:`alk-f alk-${st.k}`})})
       : alkShape(r, col, st.k) || L.circleMarker([r.lat, r.lng], {pane:"alkPane", renderer:alkSvg, radius:st.k==="done"?7:11, color:"#fff", weight:st.k==="done"?1.5:2.5, fillColor:col, fillOpacity:st.k==="done"?.85:1, className:`alk-f alk-pt alk-${st.k}`});
-    const list = items.map(x=>`<a href="#" onclick="${alkRecGo(x)};return false">${esc(alkRecTitle({kind:x.kind, rec:x.rec}))} <small>${esc(STATUS[x.rec.status]||x.rec.status||"")}</small></a>`).join("");
     const nOpen=items.filter(x=>!x.done).length, nD=items.length-nOpen;
     lay.bindTooltip(`<b>${esc(alkRefName(r))}</b> · ${[nOpen?`${nOpen} open`:"", nD?`${nD} completed`:""].filter(Boolean).join(" · ")}${nOpen?` · ${esc(st.label)}`:""}`, {direction:"top", sticky:true});
-    lay.bindPopup(`<div class="alk-pop"><div class="alk-pop-h"><b class="mono">${esc(alkRefName(r))}</b><span>${esc(r.type||"")} · <i class="alk-dot" style="background:${col}"></i>${esc(st.label)}</span></div><div class="alk-pop-l">${list}</div>${alkAssetRoute(r)?`<a href="#/assets/${esc(alkAssetRoute(r))}" class="alk-pop-a">Open the asset ›</a>`:""}</div>`, {className:"pp", maxWidth:320});
+    lay.bindPopup(()=>{ const g=alkGlyph(r);   // v622: the one pop-up
+      return mapPop({ icon: g && g!=="line" ? `<span class="sw ico">${shapeSVG(g, col, "#fff", 1.6)}</span>` : `<i class="gpp-dot" style="background:${col}"></i>`, title:alkRefName(r), sub:r.type||layerLabel(r.layer)||"", tag:{ label: nOpen ? st.label : "Completed", color:col },
+        facts:[ r.label && r.label!==alkRefName(r) ? ["Where", esc(r.label)] : null ], work:mapPopWork(items), workLabel: nOpen && nD ? "open and finished" : nOpen ? "open" : "finished",
+        actions:[ alkAssetRoute(r) ? { label:"Open asset", primary:true, title:"The asset's page", run:()=>{ try{ gisMap.closePopup(); }catch{} const l=(D.gisLayers||[]).find(x=>x.name===r.layer && !x.live); if(!(l && r.oid!=null && gmpOpenOid(l, r.oid))) go("assets", alkAssetRoute(r)); } } : null,
+          { label:"Zoom to", run:()=>{ try{ gisMap.setView([r.lat, r.lng], Math.max(gisMap.getZoom(), 18)); }catch{} } } ] }); }, MAP_POP_OPT);
     lay._alkCol=col; ms.push(lay);
   });
   alkLayer = L.layerGroup(ms).addTo(gisMap);
