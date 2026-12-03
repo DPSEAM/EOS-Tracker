@@ -2142,7 +2142,7 @@ h2 .rc-cp svg{width:13px;height:13px}
 .k-ib:not([disabled]):active{transform:translateY(1px)}
 .k-tip{position:fixed;z-index:20000;pointer-events:none;display:inline-flex;align-items:center;gap:8px;max-width:260px;padding:5px 8px;border-radius:var(--radius-sm,4px);background:var(--ink);color:var(--bg);font:var(--fw-medium) 12px/1.3 var(--sans);box-shadow:0 4px 14px rgba(0,0,0,.25);white-space:nowrap}
 .k-tip.rich{white-space:normal;max-width:390px;flex-direction:column;align-items:flex-start;gap:7px;padding:9px 12px;font-weight:var(--fw-regular);line-height:1.4}.k-tip .kt-h{font-size:13px;font-weight:var(--fw-semibold)}.k-tip .kt-r{display:block}.k-tip .kt-r i{display:block;font-style:normal;font-size:10px;text-transform:uppercase;letter-spacing:.07em;opacity:.65;margin-bottom:1px}
-.k-tip.live{pointer-events:auto}.k-tip .kt-by{display:block;font-size:11px;opacity:.65}.k-tip .kt-ed{align-self:flex-start;margin-top:2px;border:1px solid currentColor;background:none;color:inherit;border-radius:var(--radius-sm,4px);font:inherit;font-size:12px;padding:3px 9px;cursor:pointer;opacity:.9}.k-tip .kt-ed:hover{background:rgba(255,255,255,.14);opacity:1}
+.k-tip.live{pointer-events:auto}.k-tip.ed{flex-direction:column;align-items:flex-start;gap:5px;white-space:normal;max-width:300px}.k-tip .kt-by{display:block;font-size:11px;opacity:.65}.k-tip .kt-ed{align-self:flex-start;margin-top:2px;border:1px solid currentColor;background:none;color:inherit;border-radius:var(--radius-sm,4px);font:inherit;font-size:12px;padding:3px 9px;cursor:pointer;opacity:.9}.k-tip .kt-ed:hover{background:rgba(255,255,255,.14);opacity:1}
 .kt-scrim{position:fixed;inset:0;z-index:20001;background:rgba(0,0,0,.4);display:grid;place-items:center;padding:16px}.kt-dlg{width:min(560px,100%);max-height:90vh;overflow:auto}.kt-f{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}.kt-f span{font-size:var(--fs-xs);color:var(--ink-3);font-weight:var(--fw-semibold)}.kt-f textarea,.kt-f input{font:inherit;font-size:var(--fs-sm);padding:6px 8px;border:1px solid var(--line);border-radius:var(--r);background:var(--panel);color:var(--ink);resize:vertical}.kt-note{font-size:var(--fs-xs);color:var(--ink-3);margin:4px 0}
 .k-tip.wrap{white-space:normal;max-width:340px;overflow-wrap:anywhere}.k-tip kbd{font:inherit;font-size:11px;opacity:.75;border:1px solid currentColor;border-radius:3px;padding:0 4px}
 /* v519 · pressed and busy */
@@ -6987,7 +6987,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v634 · 2026-12-03";
+const BUILD = "v635 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -13986,22 +13986,24 @@ const FIELD_HELP = [
       const raw=(lab.textContent||"").replace(/\s+/g," ").trim(); if(!raw || raw.length>60) continue; const k=fhN(raw); let r=G.m.get(k);
       if(!r){ const hit=G.re.find(([re,en])=>re.test(k) && (!en.sel || lab.matches(en.sel))); r=hit&&hit[1]; }
       const nm=raw.replace(/\s*[·|].*$/,""), hold=[e.closest("[title]"), e.querySelector("[title]")].filter(Boolean);
-      if(r && r.what) return { el:e, key:k, entry:r, edit:tipEd(), rich:{ name:r.name||nm, what:r.what, src:r.src, math:r.math, by:r.by, at:r.at }, hold };
-      if(tipEd() && eosPrefGet("eos_tips_add")==="1") return { el:e, key:k, edit:true, add:true, rich:{ name:nm, what:"No explanation has been written for this field yet." }, hold }; }
+      if(r && r.what) return { el:e, ek:k, entry:r, edit:tipEd(), rich:{ name:r.name||nm, what:r.what, src:r.src, math:r.math, by:r.by, at:r.at }, hold };
+      if(tipEd() && eosPrefGet("eos_tips_add")==="1") return { el:e, ek:k, edit:true, add:true, rich:{ name:nm, what:"No explanation has been written for this field yet." }, hold }; }
     return null; };
+  /* a plain tip (a title, an icon button's name, a data-ktip): editors can rewrite its words; the saved wording is kept under the original words */
+  const plain=(el, text, x)=>{ const k=fhN(text), o=k?fhGet().m.get(k):null; return { el, text:(o&&o.what)?o.what:text, ek:k, entry:o||null, edit:!!k && tipEd(), plain:true, ...x }; };
   /* → { el, text, key, now } for the element under the pointer, or null */
   const find=t=>{ if(!t || !t.closest || t.closest(SKIP)) return null;
-    const k=t.closest("[data-ktip]"); if(k) return { el:k, text:k.dataset.ktip, key:k.dataset.kkey, now:true };
+    const k=t.closest("[data-ktip]"); if(k) return plain(k, k.dataset.ktip, { key:k.dataset.kkey, now:true });
     const g=fhFind(t); if(g) return g;
-    const ti=t.closest("[title]"); if(ti && ti.getAttribute("title").trim()) return { el:ti, text:ti.getAttribute("title").trim(), title:true };
+    const ti=t.closest("[title]"); if(ti && ti.getAttribute("title").trim()) return plain(ti, ti.getAttribute("title").trim(), { title:true });
     for(let e=t, n=0; e && e!==document.body && n<4; e=e.parentElement, n++){
       if(e.nodeType!==1) continue;
       if(clipped(e)){ const x=(e.innerText||e.textContent||"").replace(/\s+/g," ").trim(); if(x) return { el:e, text:x }; }
-      if(e.matches("button,a[href],[role=button],[role=tab],[role=menuitem]")){ const l=e.getAttribute("aria-label"); if(l && !(e.innerText||"").trim()) return { el:e, text:l }; break; } }
+      if(e.matches("button,a[href],[role=button],[role=tab],[role=menuitem]")){ const l=e.getAttribute("aria-label"); if(l && !(e.innerText||"").trim()) return plain(e, l, {}); break; } }
     return null; };
   const show=f=>{ cur=f.el; tip=document.createElement("span"); const R=f.rich;
-    tip.className="k-tip"+(R?" rich":(f.text.length>44?" wrap":"")); tip.setAttribute("role","tooltip");
-    tip.innerHTML=R ? `<b class="kt-h">${esc(R.name)}</b>`+[["What it is",R.what],["Where the data comes from",R.src],["How it is worked out",R.math]].filter(x=>x[1]).map(([l,x])=>`<span class="kt-r"><i>${l}</i>${esc(x)}</span>`).join("")+(R.by&&R.at?`<span class="kt-by">Written by ${esc(((D.people||[]).find(p=>p.id===R.by)||{}).full_name||"a colleague")} · ${esc(fd(R.at))}</span>`:"")+(f.edit?`<button type="button" class="kt-ed" data-ktkey="${esc(f.key)}">${f.add?"＋ Write the explanation":"✎ Edit this tip"}</button>`:"") : esc(f.text)+(f.key?` <kbd>${esc(f.key)}</kbd>`:"");
+    tip.className="k-tip"+(R?" rich":(f.text.length>44?" wrap":""))+(!R&&f.edit?" ed":""); tip.setAttribute("role","tooltip");
+    tip.innerHTML=R ? `<b class="kt-h">${esc(R.name)}</b>`+[["What it is",R.what],["Where the data comes from",R.src],["How it is worked out",R.math]].filter(x=>x[1]).map(([l,x])=>`<span class="kt-r"><i>${l}</i>${esc(x)}</span>`).join("")+(R.by&&R.at?`<span class="kt-by">Written by ${esc(((D.people||[]).find(p=>p.id===R.by)||{}).full_name||"a colleague")} · ${esc(fd(R.at))}</span>`:"")+(f.edit?`<button type="button" class="kt-ed" data-ktkey="${esc(f.ek)}">${f.add?"＋ Write the explanation":"✎ Edit this tip"}</button>`:"") : esc(f.text)+(f.key?` <kbd>${esc(f.key)}</kbd>`:"")+(f.edit?`<button type="button" class="kt-ed" data-ktkey="${esc(f.ek)}">✎ Edit this tip</button>`:"");
     if(f.edit) tip.classList.add("live"); tip._f=f; document.body.appendChild(tip);
     (f.hold||(f.title?[f.el]:[])).forEach(h=>{ if(h.hasAttribute("title")){ hold.push([h,h.getAttribute("title")]); h.removeAttribute("title"); } });
     const r=f.el.getBoundingClientRect(), w=tip.offsetWidth, h=tip.offsetHeight; let x=r.left+r.width/2-w/2, y=r.bottom+6; if(y+h>innerHeight-4) y=r.top-h-6;
@@ -14016,15 +14018,15 @@ const FIELD_HELP = [
     if(!cur.contains(rt)) hide(); }, true);
   ["pointerdown","scroll","keydown","wheel"].forEach(t=>document.addEventListener(t, e=>{ if(e.target && e.target.closest && e.target.closest(".k-tip")) return; hide(); }, true));
   /* the editor: Administrators and Division heads (permission tips.edit) can change a tip for everyone */
-  document.addEventListener("click", e=>{ const b=e.target.closest && e.target.closest(".kt-ed"); if(!b) return; const f=tip&&tip._f; const key=b.dataset.ktkey; hide(); if(f) fhEdit(key, f.rich.name, f.entry||null); });
-  function fhEdit(key, name, cur){
+  document.addEventListener("click", e=>{ const b=e.target.closest && e.target.closest(".kt-ed"); if(!b) return; const f=tip&&tip._f; const key=b.dataset.ktkey; hide(); if(f) fhEdit(key, f.rich?f.rich.name:f.text, f.entry||null, !!f.plain, f.text); });
+  function fhEdit(key, name, cur, plainTip, shown){
     const G=fhGet(), over=!!(cur && cur.by), ov=document.createElement("div"); ov.className="kt-scrim";
     const ta=(id,l,v,ph)=>`<label class="kt-f"><span>${l}</span><textarea id="${id}" rows="3" maxlength="700" placeholder="${esc(ph)}">${esc(v||"")}</textarea></label>`;
     ov.innerHTML=`<div class="k-dlg kt-dlg" role="dialog" aria-modal="true" aria-label="Edit hover tip"><header><h3>Tip for “${esc(name)}”</h3></header><div class="k-dlg-b">
-      <label class="kt-f"><span>Title on the tip</span><input id="ktN" class="k-in" maxlength="80" value="${esc((cur&&cur.name)||name)}"></label>
+      ${plainTip ? ta("ktW","What the tip says",shown||(cur&&cur.what),"Say it in a sentence a new person would understand.") : `<label class="kt-f"><span>Title on the tip</span><input id="ktN" class="k-in" maxlength="80" value="${esc((cur&&cur.name)||name)}"></label>
       ${ta("ktW","What it is — its purpose, in plain words",cur&&cur.what,"e.g. The total funding authorized for the project.")}
       ${ta("ktS","Where the data comes from",cur&&cur.src,"e.g. The Ytd_Budget_Report workbook, loaded with Budget › Load.")}
-      ${ta("ktM","How it is worked out",cur&&cur.math,"e.g. Sum of the revised budget on the revenue lines.")}
+      ${ta("ktM","How it is worked out",cur&&cur.math,"e.g. Sum of the revised budget on the revenue lines.")}`}
       <p class="kt-note">Saved for everyone. The tip appears wherever a label reads “${esc(key)}”.${cur&&!over?" Your wording replaces the one built into EOS.":""}</p><div class="err" id="ktE" role="alert" hidden></div></div>
       <footer>${over?K.btn("Back to built-in",{kind:"quiet",attrs:{id:"ktR",title:"Remove your wording and use the one built into EOS"}}):""}<span class="grow"></span>${K.btn("Cancel",{kind:"quiet",attrs:{id:"ktC"}})}${K.btn("Save",{kind:"primary",attrs:{id:"ktSv"}})}</footer></div>`;
     document.body.appendChild(ov);
@@ -14033,7 +14035,7 @@ const FIELD_HELP = [
     ov.querySelector("#ktC").onclick=close; setTimeout(()=>ov.querySelector("#ktW").focus(),0);
     ov.querySelector("#ktSv").onclick=async e=>{ const b=e.currentTarget, v=id=>ov.querySelector(id).value.trim(); if(!v("#ktW")){ err("Say what the field is."); return; }
       b.disabled=true; err("");
-      try{ const r=await rpc("eos_field_help_set",{ p_name:key, p_entry:{ name:v("#ktN"), what:v("#ktW"), src:v("#ktS"), math:v("#ktM") } }); G.m.set(key, r); close(); editToast("Tip saved for everyone"); }
+      try{ const r=await rpc("eos_field_help_set",{ p_name:key, p_entry: plainTip ? { what:v("#ktW") } : { name:v("#ktN"), what:v("#ktW"), src:v("#ktS"), math:v("#ktM") } }); G.m.set(key, r); close(); editToast("Tip saved for everyone"); }
       catch(x){ err(x.message||"Couldn't save. Try again."); b.disabled=false; } };
     const rs=ov.querySelector("#ktR"); if(rs) rs.onclick=async()=>{ try{ await rpc("eos_field_help_reset",{p_name:key}); FH=null; close(); editToast("Back to the built-in wording"); }catch(x){ err(x.message||"Couldn't reset."); } };
   } })();
