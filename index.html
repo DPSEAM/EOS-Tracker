@@ -6992,11 +6992,24 @@ body.ar-on{overflow:hidden}
 .arv-rad{display:flex;align-items:center;gap:10px;background:rgba(10,12,16,.6);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);padding:8px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.16)}
 .arv-rad label{font-size:12px;opacity:.85;white-space:nowrap} .arv-rad input{flex:1;accent-color:var(--accent)} .arv-rad b{font-size:12.5px;min-width:52px;text-align:right;font-variant-numeric:tabular-nums}
 .arv-note{font-size:11px;opacity:.75;text-align:center;text-shadow:0 1px 5px #000}
-.arv-pick{position:absolute;left:14px;right:14px;bottom:104px}
+.arv-pick{position:absolute;left:14px;right:14px;bottom:250px}
+@media (max-height:620px){ .arv-pick{bottom:214px} }
 .arv-pick[hidden]{display:none}
 .arv-pk{display:flex;align-items:center;gap:12px;background:rgba(10,12,16,.82);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);padding:11px 13px;border-radius:13px;border:1px solid rgba(255,255,255,.2)}
 .arv-pk div{flex:1;min-width:0;display:flex;flex-direction:column} .arv-pk b{font-size:15px} .arv-pk small{font-size:11.5px;opacity:.8}
 @media print{ .arv{display:none} }
+/* v642 · AR: the little map, and what kind of thing each mark is */
+.arv-mini{position:absolute;left:14px;bottom:104px;width:132px;height:132px;border-radius:50%;overflow:hidden;border:2px solid rgba(255,255,255,.55);box-shadow:0 6px 20px rgba(0,0,0,.5);background:#1b1d20}
+.arv-mini-m{position:absolute;inset:0}
+.arv-mini .leaflet-container{background:#1b1d20}
+.arv-me{position:absolute;left:50%;top:50%;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:#fff;border:2.5px solid var(--accent);box-shadow:0 0 0 2px rgba(0,0,0,.5);z-index:3}
+.arv-cone{position:absolute;left:50%;top:50%;width:66px;height:66px;transform-origin:50% 100%;z-index:2;pointer-events:none;transition:transform .12s linear;
+  background:conic-gradient(from -31deg at 50% 100%, color-mix(in srgb,var(--accent) 60%,transparent) 0deg, color-mix(in srgb,var(--accent) 60%,transparent) 62deg, transparent 62deg);
+  -webkit-mask-image:radial-gradient(circle at 50% 100%, #000 62%, transparent 100%); mask-image:radial-gradient(circle at 50% 100%, #000 62%, transparent 100%)}
+.arv-mini-s{position:absolute;left:0;right:0;bottom:7px;z-index:4;text-align:center;font-size:9.5px;font-weight:600;color:#fff;text-shadow:0 1px 4px #000,0 0 3px #000;opacity:.92}
+.arv-m i.arv-k-line{border-radius:3px;width:20px;height:7px}
+.arv-m i.arv-k-area{border-radius:4px;width:17px;height:17px;opacity:.9}
+@media (max-height:620px){ .arv-mini{width:104px;height:104px;bottom:96px} }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -7069,7 +7082,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v641 · 2026-12-03";
+const BUILD = "v642 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12416,7 +12429,7 @@ function arFix(cb){
   UI.ar.watch = navigator.geolocation.watchPosition(p=>{
     UI.ar.pos=[p.coords.latitude, p.coords.longitude]; UI.ar.acc=p.coords.accuracy;
     if(p.coords.heading!=null && !isNaN(p.coords.heading) && p.coords.speed>1){ UI.ar.head=p.coords.heading; UI.ar.headSrc="movement"; }
-    arFind(); cb && cb();
+    if(!arMiniFit.done && arMap){ arMiniFit.done=true; arMiniFit(); } arFind(); cb && cb();
   }, e=>{ UI.ar.err = e.code===1 ? "EOS needs permission to use your location. Allow it, then open AR again." : "Your location could not be read."; arPaint(); },
     { enableHighAccuracy:true, maximumAge:1000, timeout:15000 });
 }
@@ -12436,16 +12449,47 @@ function arHeadStart(){
   if(D && typeof D.requestPermission === "function") D.requestPermission().then(r=>{ if(r==="granted") go(); else { UI.ar.headSrc="refused"; arPaint(); } }).catch(()=>{ UI.ar.headSrc="refused"; arPaint(); });
   else go();
 }
+/* v642: where a line or an area actually is from where you stand — the nearest point on it, not its middle. A water main
+   running past your feet is 2 m away, not 80 m away at its midpoint, and a facility you are standing in is at 0.
+   Returns { lat, lng, d, inside }. Everything is in metres on a local flat approximation, which is right to a few cm here. */
+function arNearPt(g, lat, lng){
+  if(!g) return null;
+  const mx=111320*Math.cos(lat*Math.PI/180), my=110540;
+  const X=p=>(p[0]-lng)*mx, Y=p=>(p[1]-lat)*my;                       // metres east and north of the person
+  const back=(x,y)=>({ lat: lat + y/my, lng: lng + x/mx, d: Math.hypot(x,y) });
+  const seg=(a,b)=>{ const ax=X(a), ay=Y(a), bx=X(b), by=Y(b), dx=bx-ax, dy=by-ay, L=dx*dx+dy*dy;
+    let t = L ? -(ax*dx+ay*dy)/L : 0; t=Math.max(0, Math.min(1, t)); return back(ax+t*dx, ay+t*dy); };
+  const line=cs=>{ let best=null; for(let i=1;i<cs.length;i++){ const p=seg(cs[i-1], cs[i]); if(!best || p.d<best.d) best=p; } return best || (cs[0] ? back(X(cs[0]), Y(cs[0])) : null); };
+  const inRing=cs=>{ let yes=false; for(let i=0,j=cs.length-1;i<cs.length;j=i++){ const xi=X(cs[i]), yi=Y(cs[i]), xj=X(cs[j]), yj=Y(cs[j]);
+      if(((yi>0)!==(yj>0)) && (0 < (xj-xi)*(0-yi)/((yj-yi)||1e-12) + xi)) yes=!yes; } return yes; };
+  const t=g.type, c=g.coordinates;
+  if(t==="Point") return back(X(c), Y(c));
+  if(t==="MultiPoint"){ let b=null; c.forEach(p=>{ const q=back(X(p), Y(p)); if(!b||q.d<b.d) b=q; }); return b; }
+  if(t==="LineString") return line(c);
+  if(t==="MultiLineString"){ let b=null; c.forEach(cs=>{ const q=line(cs); if(q && (!b||q.d<b.d)) b=q; }); return b; }
+  if(t==="Polygon" || t==="MultiPolygon"){
+    const polys = t==="Polygon" ? [c] : c; let b=null, inside=false;
+    polys.forEach(rings=>{ if(rings[0] && inRing(rings[0])){ let hole=false; for(let i=1;i<rings.length;i++) if(inRing(rings[i])) hole=true; if(!hole) inside=true; }
+      rings.forEach(cs=>{ const q=line(cs); if(q && (!b||q.d<b.d)) b=q; }); });
+    return inside ? { lat, lng, d:0, inside:true, edge:b } : b;
+  }
+  return null;
+}
 /* the assets around you: taken from the layers already drawn on the map, so AR shows what the map shows */
 function arFind(){
   const u=UI.ar; if(!u.pos) return; const [lat,lng]=u.pos, out=[];
   Object.keys(gisStore).forEach(n=>{ const l=(D.gisLayers||[]).find(x=>x.name===n), S=gisStore[n]; if(!l || !gisMap || !gisMap.hasLayer(S.grp)) return;
     const sym=(()=>{ try{ return featureStyle(l, {}); }catch{ return {fillColor:"#1565c0", color:"#fff"}; } })();
-    S.feats.forEach(r=>{ let c=null;
-      try{ c = r.lyr.getLatLng ? r.lyr.getLatLng() : r.lyr.getBounds().getCenter(); }catch{}
-      if(!c) return; const d=gisDistM(lat, lng, c.lat, c.lng); if(d>u.radius) return;
+    S.feats.forEach(r=>{ let n=null;
+      try{ n = arNearPt(r.f && r.f.geometry, lat, lng); }catch{}
+      if(!n && r.lyr.getLatLng){ const c=r.lyr.getLatLng(); n={ lat:c.lat, lng:c.lng, d:gisDistM(lat, lng, c.lat, c.lng) }; }
+      if(!n || n.d>u.radius) return;
       let id=null; try{ id=astIdOf(l, r.f.properties||{}); }catch{}
-      out.push({ id:id || `#${featOid(l, r.f)??""}`, layer:layerLabel(l), d, b:arBearing(lat, lng, c.lat, c.lng), col:sym.fillColor||sym.color||"#1565c0", key:L.stamp(r.lyr) });
+      const g=(r.f && r.f.geometry && r.f.geometry.type)||"", kind = /Polygon/.test(g) ? "area" : /Line/.test(g) ? "line" : "point";
+      // standing inside an area: it is all around you, so it is marked that way and pointed at its nearest edge
+      const at = n.inside && n.edge ? n.edge : n, b = n.inside ? (n.edge ? arBearing(lat, lng, n.edge.lat, n.edge.lng) : 0) : arBearing(lat, lng, at.lat, at.lng);
+      out.push({ id:id || `#${featOid(l, r.f)??""}`, layer:layerLabel(l), d:n.d, b, kind, inside:!!n.inside,
+        lat:at.lat, lng:at.lng, col:sym.fillColor||sym.color||"#1565c0", key:L.stamp(r.lyr) });
     }); });
   u.rows = out.sort((a,b)=>a.d-b.d).slice(0, AR_MAX); arPaint();
 }
@@ -12453,7 +12497,7 @@ async function arOpen(){
   const u=UI.ar;
   if(!arSecure()){ editToast("The camera only works on a secure (https) address."); return; }
   if(!arCan()){ editToast("This device cannot show the camera view."); return; }
-  u.open=true; u.err=""; u.picked=null; u.rows=[]; u.pos=null; u.head=null; u.headSrc="";
+  u.open=true; u.err=""; u.picked=null; u.rows=[]; u.pos=null; u.head=null; u.headSrc=""; arMiniFit.done=false;
   arMount(); arHeadStart(); arFix();
   try{ u.stream = await navigator.mediaDevices.getUserMedia({ video:{ facingMode:{ ideal:"environment" } }, audio:false });
     const v=document.getElementById("arCam"); if(v){ v.srcObject=u.stream; await v.play().catch(()=>{}); } }
@@ -12465,6 +12509,7 @@ function arClose(){
   if(u.stream){ try{ u.stream.getTracks().forEach(t=>t.stop()); }catch{} u.stream=null; }
   if(u.watch!=null && navigator.geolocation){ try{ navigator.geolocation.clearWatch(u.watch); }catch{} u.watch=null; }
   if(u._on){ window.removeEventListener("deviceorientationabsolute", u._on, true); window.removeEventListener("deviceorientation", u._on, true); u._on=null; }
+  if(arMap){ try{ arMap.remove(); }catch{} arMap=null; arMarks=null; }
   document.getElementById("arView")?.remove(); document.body.classList.remove("ar-on");
 }
 function arMount(){
@@ -12475,6 +12520,7 @@ function arMount(){
       <button type="button" class="arv-x" data-ar="close" title="Close (Esc)" aria-label="Close">✕</button></div>
     <div class="arv-warn" id="arWarn"></div>
     <div class="arv-compass" id="arComp"><i></i><span></span></div>
+    <div class="arv-mini" id="arMini"><div class="arv-mini-m" id="arMiniMap"></div><div class="arv-cone" id="arCone"></div><div class="arv-me"></div><div class="arv-mini-s" id="arMiniS"></div></div>
     <div class="arv-bot"><div class="arv-rad"><label for="arRad">How far</label><input type="range" id="arRad" min="25" max="400" step="25" value="${UI.ar.radius}"><b id="arRadL">${UI.ar.radius} m</b></div>
       <div class="arv-note">The phone's GPS and compass place these. Good for finding an asset — never for marking a dig.</div></div>
     <div class="arv-pick" id="arPick" hidden></div>`;
@@ -12483,8 +12529,38 @@ function arMount(){
     if(k==="close") return arClose();
     if(k==="mark"){ UI.ar.picked = UI.ar.picked===b.dataset.k ? null : b.dataset.k; return arPaint(); }
     if(k==="open"){ const r=UI.ar.rows.find(x=>String(x.key)===String(UI.ar.picked)); arClose(); if(r && gisFeat[r.key]) gmpOpen(r.key); return; } });
-  el.querySelector("#arRad").addEventListener("input", e=>{ UI.ar.radius=+e.target.value; const l=el.querySelector("#arRadL"); if(l) l.textContent=UI.ar.radius+" m"; arFind(); });
+  el.querySelector("#arRad").addEventListener("input", e=>{ UI.ar.radius=+e.target.value; const l=el.querySelector("#arRadL"); if(l) l.textContent=UI.ar.radius+" m"; arMiniFit(); arFind(); });
+  arMiniMake();
   if(!arMount.esc){ arMount.esc=true; document.addEventListener("keydown", e=>{ if(e.key==="Escape" && UI.ar.open) arClose(); }); }
+}
+/* the little map: the real basemap, north up, with you in the middle, a wedge for where the camera is pointed, and a dot or
+   a line for everything AR has found. Nothing on it can be dragged — it is a readout, not a second map. */
+let arMap=null, arMarks=null;
+function arMiniMake(){
+  const host=document.getElementById("arMiniMap"); if(!host || !window.L) return;
+  try{ if(arMap){ arMap.remove(); arMap=null; }
+    arMap = L.map(host, { zoomControl:false, attributionControl:false, dragging:false, scrollWheelZoom:false, doubleClickZoom:false, boxZoom:false, keyboard:false, touchZoom:false, tap:false, zoomSnap:0, maxZoom:MAP_MAX_ZOOM })
+      .setView(UI.ar.pos || [42.5584,-70.8801], 18);
+    const b=BASEMAPS[UI.map.basemap]||BASEMAPS.gray; makeBaseLayer(b).addTo(arMap);
+    arMarks = L.layerGroup().addTo(arMap); arMiniFit();
+  }catch{ arMap=null; }
+}
+function arMiniFit(){
+  if(!arMap || !UI.ar.pos) return;
+  const r=UI.ar.radius, host=document.getElementById("arMiniMap"); if(!host) return;
+  const half=Math.max(60, host.offsetWidth/2);                       // fit the chosen range into the circle
+  const mPerPx=(r*1.15)/half, z=Math.log2(156543.034*Math.cos(UI.ar.pos[0]*Math.PI/180)/mPerPx);
+  arMap.setView(UI.ar.pos, Math.max(14, Math.min(MAP_MAX_ZOOM, z)), {animate:false});
+  const s=document.getElementById("arMiniS"); if(s) s.textContent=`${r} m`;
+}
+function arMiniPaint(){
+  const u=UI.ar;
+  const cone=document.getElementById("arCone"); if(cone) cone.style.transform = u.head==null ? "translate(-50%,-100%) rotate(0deg)" : `translate(-50%,-100%) rotate(${u.head.toFixed(1)}deg)`;
+  if(cone) cone.style.opacity = u.head==null ? "0" : "1";
+  if(!arMap || !arMarks || !u.pos) return;
+  arMap.setView(u.pos, arMap.getZoom(), {animate:false}); arMarks.clearLayers();
+  u.rows.forEach(r=>{ const on=String(r.key)===String(u.picked);
+    L.circleMarker([r.lat, r.lng], { radius:on?5:3.4, color:on?"#fff":"rgba(255,255,255,.85)", weight:on?2:1, fillColor:r.col, fillOpacity:1, interactive:false }).addTo(arMarks); });
 }
 function arPaint(){
   const u=UI.ar, el=document.getElementById("arView"); if(!el) return;
@@ -12501,14 +12577,16 @@ function arPaint(){
   if(u.head==null || !u.pos){ marks.innerHTML=""; return; }
   const half=AR_FOV/2;
   marks.innerHTML = u.rows.map(r=>{
-    let dl=((r.b-u.head+540)%360)-180; if(Math.abs(dl)>half) return "";
+    let dl=((r.b-u.head+540)%360)-180; if(Math.abs(dl)>half && !r.inside) return "";
+    if(r.inside && Math.abs(dl)>half) dl=0;
     const x=50+(dl/AR_FOV)*100, near=Math.max(0, Math.min(1, 1-(r.d/u.radius)));
     const y=42+near*34, sc=0.72+near*0.5, on=String(r.key)===String(u.picked);
     return `<button type="button" class="arv-m${on?" on":""}" data-ar="mark" data-k="${esc(r.key)}" style="left:${x.toFixed(2)}%;top:${y.toFixed(1)}%;--s:${sc.toFixed(2)};--c:${esc(r.col)}">
-      <i></i><span><b>${esc(r.id)}</b><small>${esc(r.layer)} · ${esc(arFt(r.d))}</small></span></button>`; }).join("");
+      <i class="arv-k-${esc(r.kind||"point")}"></i><span><b>${esc(r.id)}</b><small>${esc(r.layer)} · ${r.inside?"you are inside it":esc(arFt(r.d))}</small></span></button>`; }).join("");
+  arMiniPaint();
   const pick=el.querySelector("#arPick"), row=u.rows.find(x=>String(x.key)===String(u.picked));
   if(pick){ pick.hidden=!row;
-    if(row) pick.innerHTML=`<div class="arv-pk"><div><b>${esc(row.id)}</b><small>${esc(row.layer)} · ${esc(arFt(row.d))} away · bearing ${Math.round(row.b)}°</small></div>
+    if(row) pick.innerHTML=`<div class="arv-pk"><div><b>${esc(row.id)}</b><small>${esc(row.layer)} · ${row.inside?`you are inside it · its edge is ${esc(arFt((UI.ar.rows.find(x=>x.key===row.key)||{}).d||0))} off`:`${esc(arFt(row.d))} away`} · bearing ${Math.round(row.b)}°${row.kind==="line"?" · nearest point on it":row.kind==="area"?" · nearest edge":""}</small></div>
       <button type="button" class="btn-update" data-ar="open">Open record</button></div>`; }
 }
 /* ═════════ v618: the layer panel and the records table stay where they are and are made bigger by dragging ═════════
