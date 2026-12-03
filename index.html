@@ -6952,7 +6952,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v625 · 2026-12-03";
+const BUILD = "v626 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -27908,7 +27908,7 @@ function blFgOpts(){
   const gs=[...new Set((D.bl||[]).map(r=>r.fund_group).filter(Boolean))].sort((a,b)=>(BL_FG_ORDER.indexOf(a)+1||99)-(BL_FG_ORDER.indexOf(b)+1||99) || a.localeCompare(b));
   return [["all","All funds"], ...(gs.some(boProj) && gs.some(g=>!boProj(g)) ? [["ops","Operating"]] : []), ...gs.map(g=>[g, g.replace(/ Fund$/,"")])];
 }
-const blTy = ty => ty==="Revenue" ? `<span class="bl-ty rev">Revenue</span>` : `<span class="bl-ty exp">Expense</span>`;
+const blTy = (ty, fg) => ty==="Revenue" ? `<span class="bl-ty rev">${fg==="Capital"?"Authorization":"Revenue"}</span>` : `<span class="bl-ty exp">Expense</span>`;   // v626: capital budgets are authorizations
 const BL_ONLY = { act:"with money spent", enc:"with an encumbrance", rem:"with budget left, or overspent", idle:"with money encumbered and nothing spent this fiscal year", reimb:"flagged as reimbursement accounts" };
 function blOnlyHTML(){ const L=UI.budgetL; if(!L.only || !BL_ONLY[L.only]) return "";
   return `<div class="bl-only"><span>Showing ${L.only==="reimb"?"":L.type==="Revenue"?"revenue ":"expense "}lines ${L.type==="Revenue"&&L.only==="act"?"with money collected":BL_ONLY[L.only]}, largest first.</span><button type="button" class="tbtn" id="blOnlyX">Show every line</button></div>`; }
@@ -28159,7 +28159,7 @@ function blHTML(ui){
     const cmp={org:(a,b)=>a.org.localeCompare(b.org)||a.object.localeCompare(b.object), object:(a,b)=>a.object.localeCompare(b.object)||a.org.localeCompare(b.org), desc:(a,b)=>a.desc.localeCompare(b.desc),
       type:(a,b)=>a.type.localeCompare(b.type), orig:(a,b)=>a.orig-b.orig, adj:(a,b)=>a.adj-b.adj, bud:(a,b)=>a.bud-b.bud, act:(a,b)=>a.act-b.act, enc:(a,b)=>a.enc-b.enc, rem:(a,b)=>a.rem-b.rem, pct:(a,b)=>(a.pct??-1)-(b.pct??-1)};
     const xs=rows.slice().sort((a,b)=>(cmp[L.sort]||cmp.org)(a,b)*L.dir);
-    body=`<div class="tbl"><div class="scroll"><table class="bl-t"><thead><tr>${BL_RB_TH}${th("Org","org",L)}${th("Object","object",L)}${th("Account","desc",L)}${th("Type","type",L)}${BL_COLS.map(([k,l,t])=>th(`<span title="${t}">${l}</span>`,k,L).replace("<th ",'<th class="num" ')).join("")}${th("Used","pct",L)}</tr></thead><tbody>${xs.map(r=>`<tr class="bl-r${r.type==="Revenue"?" bl-rev":""}${r.reimb?" bl-reimb":""}" data-id="${esc(r.id)}" tabindex="0">${blRbCell(r)}<td class="mono">${esc(r.org)}<div class="d">${hl(r.org_name)}</div></td><td class="mono">${hl(r.object)}</td><td>${hl(r.desc)}${boReimbDue([r])>0.005?` <span class="bo-st over bl-rbflag">⚠ ${boReimbTxt(boReimbDue([r]))}</span>`:""}</td><td>${blTy(r.type)}</td>${blCells(r)}<td>${blBar(r.pct)}</td></tr>`).join("")}</tbody>
+    body=`<div class="tbl"><div class="scroll"><table class="bl-t"><thead><tr>${BL_RB_TH}${th("Org","org",L)}${th("Object","object",L)}${th("Account","desc",L)}${th("Type","type",L)}${BL_COLS.map(([k,l,t])=>th(`<span title="${t}">${l}</span>`,k,L).replace("<th ",'<th class="num" ')).join("")}${th("Used","pct",L)}</tr></thead><tbody>${xs.map(r=>`<tr class="bl-r${r.type==="Revenue"?" bl-rev":""}${r.reimb?" bl-reimb":""}" data-id="${esc(r.id)}" tabindex="0">${blRbCell(r)}<td class="mono">${esc(r.org)}<div class="d">${hl(r.org_name)}</div></td><td class="mono">${hl(r.object)}</td><td>${hl(r.desc)}${boReimbDue([r])>0.005?` <span class="bo-st over bl-rbflag">⚠ ${boReimbTxt(boReimbDue([r]))}</span>`:""}</td><td>${blTy(r.type,r.fund_group)}</td>${blCells(r)}<td>${blBar(r.pct)}</td></tr>`).join("")}</tbody>
       <tfoot>${blFoot(exp,rev,4)}</tfoot></table></div></div>`;
   } else {
     const key=L.grp==="org"?(r=>r.org):(r=>r.object), label=L.grp==="org"?(r=>r.org_name):(r=>r.desc);
@@ -28170,8 +28170,8 @@ function blHTML(ui){
         const ge=g.rs.filter(r=>r.type==="Expense"), gr=g.rs.filter(r=>r.type==="Revenue"), revOnly=!ge.length, t=blSum(revOnly?gr:ge), tr=blSum(gr);
         const id=L.grp+":"+g.k, o=bhQ(ui)?!L.shut.has(id):L.open.has(id), p=t.bud?Math.round(1000*(t.act+t.enc)/t.bud)/10:null;
         const kids=rs=>rs.slice().sort((a,b)=>(L.grp==="org"?a.object.localeCompare(b.object):a.org.localeCompare(b.org))).map(r=>`<tr class="bl-l bl-r${r.type==="Revenue"?" bl-rev":""}${r.reimb?" bl-reimb":""}" data-id="${esc(r.id)}" tabindex="0">${blRbCell(r)}<td class="mono">${esc(L.grp==="org"?r.object:r.org)}</td><td>${hl(L.grp==="org"?r.desc:r.org_name)}${boReimbDue([r])>0.005?` <span class="bo-st over bl-rbflag">⚠ ${boReimbTxt(boReimbDue([r]))}</span>`:""}</td>${blCells(r)}<td>${blBar(r.pct)}</td></tr>`).join("");
-        const sub=(ty, tt)=>`<tr class="bl-sub${ty==="Revenue"?" bl-rev":""}"><td></td><td></td><td>${blTy(ty)}</td>${blCells(tt)}<td></td></tr>`;
-        return `<tr class="bl-g${revOnly?" bl-rev":""}" data-g="${esc(id)}" tabindex="0" aria-expanded="${o}"><td class="bl-rb">${(()=>{ const n=g.rs.filter(r=>r.reimb).length; return n?`<span class="bl-rbn" title="${n} reimbursement account${n===1?"":"s"} in this group">${n}</span>`:""; })()}</td><td class="mono"><span class="caret">${o?"▾":"▸"}</span> ${hl(g.k)}</td><td>${hl(g.label)}${revOnly?` ${blTy("Revenue")}`:gr.length?` <span class="bl-ty rev" title="Revenue in this ${L.grp==="org"?"organization":"object"}: collected, of the amount budgeted">+ revenue ${boK(tr.act)} of ${boK(tr.bud)}</span>`:""}</td>${blCells(t)}<td>${blBar(p)}</td></tr>`
+        const sub=(ty, tt)=>`<tr class="bl-sub${ty==="Revenue"?" bl-rev":""}"><td></td><td></td><td>${blTy(ty,g.rs[0].fund_group)}</td>${blCells(tt)}<td></td></tr>`;
+        return `<tr class="bl-g${revOnly?" bl-rev":""}" data-g="${esc(id)}" tabindex="0" aria-expanded="${o}"><td class="bl-rb">${(()=>{ const n=g.rs.filter(r=>r.reimb).length; return n?`<span class="bl-rbn" title="${n} reimbursement account${n===1?"":"s"} in this group">${n}</span>`:""; })()}</td><td class="mono"><span class="caret">${o?"▾":"▸"}</span> ${hl(g.k)}</td><td>${hl(g.label)}${revOnly?` ${blTy("Revenue",g.rs[0].fund_group)}`:gr.length?(g.rs[0].fund_group==="Capital"?` <span class="bl-ty rev" title="Authorization in this ${L.grp==="org"?"organization":"object"}: appropriated, of the total authorized">+ authorization ${boK(tr.act)} of ${boK(tr.bud)}</span>`:` <span class="bl-ty rev" title="Revenue in this ${L.grp==="org"?"organization":"object"}: collected, of the amount budgeted">+ revenue ${boK(tr.act)} of ${boK(tr.bud)}</span>`):""}</td>${blCells(t)}<td>${blBar(p)}</td></tr>`
           +(o ? (gr.length && ge.length ? sub("Revenue", tr)+kids(gr)+sub("Expense", blSum(ge))+kids(ge) : kids(g.rs)) : ""); }).join("")}</tbody>
       <tfoot>${blFoot(exp,rev,2)}</tfoot></table></div></div>`;
   }
@@ -28374,7 +28374,7 @@ function boEntCards(rows, yr, life){
         : `${when} · ${boPct(r.bud?r.act/r.bud:null)} of revenue in, ${boPct(e.bud?(e.act+e.enc)/e.bud:null)} of expense used${gone}`;
       return `<div class="bo-card bo-ent" role="button" tabindex="0" data-div="${esc([...g.keys].sort().join(","))}" data-fg="${esc(g.fg)}" title="${esc(pace)}">
         <div class="bo-ct"><b>${esc(g.name)}</b>${noRev?"":`<span class="bo-st ${ok?"ok":"over"}">${ok?"▲ Covering costs":"▼ Costs ahead of revenue"}</span>`}</div>
-        <div class="bo-ent-r"><span class="bl-ty rev">Revenue</span>${bar(r.act,max,"rev")}<span class="num">${noRev?`<small>none recorded</small>`:`${boK(r.act)} <small>of ${boK(r.bud)}</small>`}</span></div>
+        <div class="bo-ent-r"><span class="bl-ty rev">${g.fg==="Capital"?"Authorization":"Revenue"}</span>${bar(r.act,max,"rev")}<span class="num">${noRev?`<small>none recorded</small>`:`${boK(r.act)} <small>of ${boK(r.bud)}</small>`}</span></div>
         <div class="bo-ent-r"><span class="bl-ty exp">Expense</span>${bar(e.act+e.enc,max,"exp")}<span class="num">${boK(e.act+e.enc)} <small>of ${boK(e.bud)}</small></span></div>
         <div class="bo-cf">${noRev?`<span><small>Revised</small>${boK(e.bud)}</span><span><small>Actual + Enc/Req</small>${boK(e.act+e.enc)}</span><span><small>Available</small>${boK(e.rem)}</span>`
           :`<span><small>Net budgeted</small>${boK(netB)}</span><span><small>Net to date</small><b class="${ok?"pos":"neg"}">${boK(netA)}</b></span><span><small>Revenue in</small>${boPct(r.bud?r.act/r.bud:null)}</span>`}<span><small>Expense used</small>${boPct(e.bud?(e.act+e.enc)/e.bud:null)}</span></div></div>`; }).join("")}</div>`;
@@ -28599,7 +28599,9 @@ function boHTML(ui){
     ${tile(3,"Available",t.rem,`${boPct(t.bud?t.rem/t.bud:null)} of budget left`,boThin(t.rem,t.bud,"a",null,`${boPct(t.bud?t.rem/t.bud:null)} of budget available`),"rem")}
     ${life?"":proj==null?`<div class="bo-tile" style="--i:4"><span class="bo-lab">Projected year-end</span><b class="bo-n">—</b><span class="bo-sub">Too early in the year</span></div>`
       :tile(4,"Projected year-end",proj,`<span class="bo-st ${projOver?"over":"ok"}">${projOver?"⚠":"✓"} ${usd(Math.abs(t.bud-proj))} ${projOver?"over":"under"}</span> <span title="${esc(BO_T_PROJ[UI.boT.proj][1])}">${esc(BO_T_PROJ[UI.boT.proj][0].toLowerCase())} projection</span>`,boThin(proj,Math.max(t.bud,proj),projOver?"o":"p",t.bud/Math.max(t.bud,proj),`Projected ${boPct(t.bud?proj/t.bud:null)} of budget`))}
-    ${rev.length?tile(5,O.fund==="Capital"?"Funds Appropriated":life?"Funding received":"Revenue collected",tr.act,O.fund==="Capital"?`${boPct(tr.bud?tr.act/tr.bud:null)} of ${boM(tr.bud)} total authorization`:`${boPct(tr.bud?tr.act/tr.bud:null)} of ${boM(tr.bud)} budgeted`,boThin(tr.act,tr.bud,"r",life?null:yr.elapsed,O.fund==="Capital"?`${boPct(tr.bud?tr.act/tr.bud:null)} of total authorization appropriated`:`${boPct(tr.bud?tr.act/tr.bud:null)} of revenue budget collected`),"rev"):""}
+    ${rev.length ? (O.fund==="Capital"
+      ? tile(5,"Total Authorization",tr.bud,"Funds the City may spend",boThin(tr.bud,Math.max(tr.bud,t.bud),"r",null,`Total authorization ${boM(tr.bud)}`),"rev")+tile(6,"Funds Appropriated",tr.act,`${boPct(tr.bud?tr.act/tr.bud:null)} of ${boM(tr.bud)} total authorization`,boThin(tr.act,tr.bud,"r",null,`${boPct(tr.bud?tr.act/tr.bud:null)} of total authorization appropriated`),"rev")
+      : tile(5,life?"Funding received":"Revenue collected",tr.act,`${boPct(tr.bud?tr.act/tr.bud:null)} of ${boM(tr.bud)} budgeted`,boThin(tr.act,tr.bud,"r",life?null:yr.elapsed,`${boPct(tr.bud?tr.act/tr.bud:null)} of revenue budget collected`),"rev")) : ""}
   </div>`;
   const seg=(k,id)=>`<div class="seg" data-bo="${k}">${[["chart","Chart"],["table","Table"]].map(([v,l])=>`<button data-v="${v}" class="${O[k]===v?"on":""}">${l}</button>`).join("")}</div>`;
   const trend = life ? "" : boTHTML(O);   // v452: operating funds only, with show/hide, group and tally
