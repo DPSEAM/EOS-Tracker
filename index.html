@@ -5704,8 +5704,8 @@ html.ws-pane .tiles.eq > .st-all{grid-column:-2 / -1;grid-row:1 / span 2;flex-di
 .detail .rec-db > .dtabs button.on .dtc{background:var(--accent-soft);color:var(--accent)}
 .rov-body{padding-top:0;border-top:0}
 /* v423: two even rows of five folder tabs; Details, History and Documents are round buttons beside the progress bar */
-.rec-db > .dtabs{display:grid!important;grid-template-columns:repeat(30,minmax(0,1fr));gap:4px 3px!important}
-.rec-db > .dtabs > button{grid-column:span 5}   /* v439: six across, two rows (Map joins row 1) */
+.rec-db > .dtabs{display:grid!important;grid-template-columns:repeat(var(--dtcols,6),minmax(0,1fr));gap:4px 3px!important}
+.rec-db > .dtabs > button{grid-column:span 1}   /* six across by default; a project has 14 tabs, seven across in two even rows */
 .detail .rec-db > .dtabs button{min-width:0;overflow:hidden;text-overflow:ellipsis;text-align:center;padding:6px 4px!important;font-size:var(--fs-xs)!important}
 .detail .rec-db > .dtabs button.on{padding-top:6px!important}
 .detail .rec-db > .dtabs button{display:flex;align-items:center;justify-content:center;gap:4px}.rec-db > .dtabs .dtl{min-width:0;overflow:hidden;text-overflow:ellipsis}.rec-db > .dtabs .dtc{flex:0 0 auto;margin-left:0!important}
@@ -6967,7 +6967,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v627 · 2026-12-03";
+const BUILD = "v628 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -15239,12 +15239,12 @@ function formRecordHTML(r){
 
 /* ── Tabs on record pages (like OpenGov's Details | Attachments | <form> | Progress Comments …) ── */
 UI.dtab = UI.dtab || {};
-function dTabs(key, tabs){
+function dTabs(key, tabs, cols){
   tabs=tabs.filter(Boolean);
   const own = (typeof mpRecGet==="function" ? mpRecGet() : {}).tab;   // v311: the tab this record was left on
   const cur = tabs.some(t=>t.id===own) ? own : tabs.some(t=>t.id===UI.dtab[key]) ? UI.dtab[key] : tabs[0].id;
   const bar=tabs.filter(t=>!t.circ), circ=tabs.filter(t=>t.circ);   // v423: circ tabs are round buttons (moved beside the progress bar)
-  return `<div class="dtabs" role="tablist" data-dt="${esc(key)}">${bar.map(t=>`<button type="button" role="tab" data-dtab="${esc(t.id)}" class="${t.id===cur?"on":""}${t.na?" na":""}" aria-selected="${t.id===cur}" title="${esc(t.label)}"><span class="dtl">${esc(t.label)}</span><span class="dtc" id="dtc-${esc(t.id)}">${t.count==null?"":esc(t.count)}</span></button>`).join("")}</div>`
+  return `<div class="dtabs" role="tablist" data-dt="${esc(key)}"${cols?` style="--dtcols:${+cols}"`:""}>${bar.map(t=>`<button type="button" role="tab" data-dtab="${esc(t.id)}" class="${t.id===cur?"on":""}${t.na?" na":""}" aria-selected="${t.id===cur}" title="${esc(t.label)}"><span class="dtl">${esc(t.label)}</span><span class="dtc" id="dtc-${esc(t.id)}">${t.count==null?"":esc(t.count)}</span></button>`).join("")}</div>`
     + (circ.length?`<div class="dt-circs" data-dt="${esc(key)}">${circ.map(t=>`<button type="button" role="tab" class="dt-circ${t.id===cur?" on":""}" data-dtab="${esc(t.id)}" aria-selected="${t.id===cur}" title="${esc(t.label)}" aria-label="${esc(t.label)}">${t.circ}<span class="dtc" id="dtc-${esc(t.id)}">${t.count==null?"":esc(t.count)}</span></button>`).join("")}</div>`:"")
     + tabs.map(t=>`<div class="dtab-p" data-dtp="${esc(t.id)}"${t.id===cur?"":" hidden"}>${t.html}</div>`).join("");
 }
@@ -15256,7 +15256,7 @@ UI.rmap = { ft:2500, only:"similar", open:true };
 const RM_TYPE = { task:["Task","tasks","#2563eb"], work_order:["Work order","workorders","#9333ea"], project:["Project","projects","#16a34a"], package:["Package","packages","#d97706"], event:["What's happening","events","#dc2626"] };
 let rmMap=null;
 function recMapTab(type, id){
-  return { id:"map", label:"Map", html:`<div class="sec rm" data-rmt="${esc(type)}" data-rmid="${esc(id)}"><h4>Map <span class="rm-ctl">
+  return { id:"map", label:"Maps", html:`<div class="sec rm" data-rmt="${esc(type)}" data-rmid="${esc(id)}"><h4>Map <span class="rm-ctl">
       <label>Within <select data-rmft>${[500,1000,2500,5000,10000].map(f=>`<option value="${f}"${UI.rmap.ft===f?" selected":""}>${f.toLocaleString()} ft</option>`).join("")}</select></label>
       <select data-rmonly><option value="similar"${UI.rmap.only==="similar"?" selected":""}>Similar work</option><option value="all"${UI.rmap.only==="all"?" selected":""}>All work</option></select>
       <label><input type="checkbox" data-rmopen${UI.rmap.open?" checked":""}> Open only</label></span></h4>
@@ -26001,8 +26001,14 @@ function pdShareDialog(d){
     });
 }
 /* ── Work › a project or program's Dashboard tab: its own dashboard, other dashboards linked to it, and how it is shared ── */
-function recProjDashTab(p){
-  return { id:"pdproj", label:"Dashboard", html:`<div class="sec pdp" data-pid="${esc(p.id)}"><h4>Dashboard</h4><div class="pdp-body"><div class="muted">Loading…</div></div></div>` };
+function pjDashCount(p, wos){
+  pjDashLoad();
+  const ids=new Set((wos||[]).map(w=>w.id)), pm=D.dashProj||{};
+  return (D.dashboards||[]).filter(d=>dashApproved(d) && ((pm[d.id]||[]).some(x=>x.id===p.id) || String(d.module||"")==="cityhall/"+p.id || (d.work_order_ids||[]).some(w=>ids.has(w)))).length;
+}
+function recProjDashTab(p, wos){
+  const n=pjDashCount(p, wos);
+  return { id:"pdproj", label:"Dashboards", count:n||"", html:`<div class="sec pdp" data-pid="${esc(p.id)}"><h4>Dashboards</h4><div class="pdp-body"><div class="muted">Loading…</div></div></div>` };
 }
 async function pdProjInit(force){
   const box=document.querySelector("#detail .pdp"); if(!box || (box.dataset.ready==="1"&&!force)) return; box.dataset.ready="1";
@@ -27097,17 +27103,17 @@ function renderProjectDetail(){
     {id:"tasks", label:"Tasks", count:allTasks.filter(isOpen).length||"", html:`<div class="sec"><h4>Project tasks <span>${direct.length}${canEdit("tasks")?` <button class="h4btn" id="prNewTask">+ Task</button>`:""}</span></h4><div class="muted" style="font-size:var(--fs-sm);margin:-2px 0 6px">Items directly on the ${noun}. Tick “Include work-order tasks” to see every task under it.</div>${direct.length?direct.map(t=>`<div class="link-row" onclick="go('tasks','${esc(t.id)}')"><span><span class="mono">${esc(t.task_id)}</span> ${esc(ttl(t))}</span>${pill(t.status)}</div>`).join(""):`<div class="muted">None.</div>`}</div>`},
     recOr(recStepsTab(allTasks), "steps", "Steps", "No steps on the tasks under it yet."),
     recOr(recPkTab("projects", p.id, [], [...wos.map(w=>["work_orders", w.id, woNum(w)]), ...allTasks.map(t=>["tasks", t.id, t.task_id])]), "packages", "Work Packages", "Not in a work package."),
-    recMapTab("project", p.id),
     recTimeTab("project", p.id),
-    recProjDashTab(p),
+    {id:"directory", label:"Directory", html:`<div class="lab-slot"></div><div class="sec"><h4>People on its work orders <span id="pjPplN"></span></h4><div id="pjPpl" class="muted">Loading…</div></div>`},
     recBudgetTab({ planned:[...money2, ...contract], own:{p:[p.id], w:wos.map(w=>w.id), t:allTasks.map(t=>t.id)}, note:`On the ${noun}, its work orders and their tasks.` }),
     {id:"schedule", label:"Schedule", html:`${glance([["Dates",dates],["Progress",`${p.pct_complete!=null?Math.round(p.pct_complete)+"%":"—"}`]])}<div class="sec"><h4>Milestones <span>${ms.filter(m=>m.done).length}/${ms.length}</span></h4>${msHTML}</div><div class="ev-slot"></div>${recEventsRollHTML([...wos.map(w=>["work_order", w.id, woNum(w)]), ...allTasks.map(t=>["task", t.id, t.task_id])])}`},
+    recProjDashTab(p, wos),
+    {id:"assets", label:"Assets", count:assets.length||"", html:`<div class="sec"><h4>Assets <span>${assets.length}</span></h4><div class="muted" style="font-size:var(--fs-sm);margin:-2px 0 6px">Assets linked to its work orders and tasks.</div>${assets.length?assets.map((a,i)=>`<div class="alk-row"><span class="alk-dot" aria-hidden="true"></span><span class="alk-main" role="button" tabindex="0" data-pjasset="${i}"><b class="mono">${esc(alkRefName(a.r))}</b><small>${esc([a.r.type, a.r.label && a.r.label!==a.r.id ? a.r.label : "", a.on].filter(Boolean).join(" · "))}</small></span></div>`).join(""):`<div class="muted">No assets linked to its work orders or tasks yet.</div>`}</div>`},
+    recMapTab("project", p.id),
+    wos.length?{id:"forms", label:"Forms", html:`<div class="sec"><h4>Forms <span class="muted" style="font-weight:var(--fw-regular)">from its work orders' tasks</span></h4><div id="pjForms" class="muted">Loading…</div></div>`}:recNA("forms","Forms","Forms are filled out on tasks under its work orders."),
     {id:"documents", label:"Documents", html:`<div class="sec" id="pdocSec"><h4>Documents <span><span id="pdocN"></span>${canUpload()?` <button class="h4btn" id="pdocUp">+ Upload</button>`:""}${canEdit("documents")?` <button class="h4btn" id="pdocAdd">+ Add existing</button>`:""}</span></h4>
         <div class="muted" style="font-size:var(--fs-sm);margin:-2px 0 6px">Everything filed under this ${noun}: on the ${noun} itself, its work orders and their tasks.</div>
         <div id="pdocFind" hidden></div><div id="pdocs" class="muted">Loading…</div></div>`},
-        {id:"directory", label:"Directory", html:`<div class="lab-slot"></div><div class="sec"><h4>People on its work orders <span id="pjPplN"></span></h4><div id="pjPpl" class="muted">Loading…</div></div>`},
-    {id:"assets", label:"Assets", count:assets.length||"", html:`<div class="sec"><h4>Assets <span>${assets.length}</span></h4><div class="muted" style="font-size:var(--fs-sm);margin:-2px 0 6px">Assets linked to its work orders and tasks.</div>${assets.length?assets.map((a,i)=>`<div class="alk-row"><span class="alk-dot" aria-hidden="true"></span><span class="alk-main" role="button" tabindex="0" data-pjasset="${i}"><b class="mono">${esc(alkRefName(a.r))}</b><small>${esc([a.r.type, a.r.label && a.r.label!==a.r.id ? a.r.label : "", a.on].filter(Boolean).join(" · "))}</small></span></div>`).join(""):`<div class="muted">No assets linked to its work orders or tasks yet.</div>`}</div>`},
-    wos.length?{id:"forms", label:"Forms", html:`<div class="sec"><h4>Forms <span class="muted" style="font-weight:var(--fw-regular)">from its work orders' tasks</span></h4><div id="pjForms" class="muted">Loading…</div></div>`}:recNA("forms","Forms","Forms are filled out on tasks under its work orders."),
     recCirc({id:"details", label:"Details", html:`<div class="sec"><h4>Details</h4>${fieldDetailsHTML(p, laySpec("projects"))||`<div class="muted">No details recorded</div>`}</div>`}),
     recCirc(canEdit("projects")?{id:"history", label:"History", html:historySection("projects", p.id)}:null)];
   el.innerHTML = recTopHTML({ tint:tintFor(p.status,false), title:esc(p.name||""),
@@ -27121,7 +27127,7 @@ function renderProjectDetail(){
         glance: glanceL("projects",[["Lead",lead],["Dates",dates],["Type",p.project_type?esc(p.project_type):`<span class="muted">Not set</span>`],["Category",p.project_category?esc(p.project_category):`<span class="muted">Not set</span>`],
                p.department?["Department",esc(p.department)]:null, (typeof p15Glance==="function"?p15Glance("projects",p.id):null)]),
       })}
-      ${dTabs("project", tabs)}</div>`;
+      ${dTabs("project", tabs, 7)}</div>`;
   twWire(); twArrange(); recShellWire(el);
   if(wos.length) pjForms(p, wos);
   recStepsWire(el);
