@@ -6983,7 +6983,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v630 · 2026-12-03";
+const BUILD = "v631 · 2026-12-03";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -7197,7 +7197,7 @@ const UM_KEYS = { theme:"eos_theme", accent:"eos_accent", accent_custom:"eos_acc
 const umOn = () => !!(ME && ME.view_as_by);
 function eosPrefGet(k){ try{ const o=JSON.parse(sessionStorage.getItem("eos_um_ui")||"null"); if(o && o[k]!=null) return o[k]; }catch{} try{ return localStorage.getItem(k); }catch{ return null; } }
 function eosPrefsCur(){ const p={ theme:eosPrefGet("eos_theme")||"light", accent:eosPrefGet("eos_accent")||"blue" }, c=eosPrefGet("eos_accent_custom"); if(p.accent==="custom" && c) p.accent_custom=c;
-  p.glow=eosPrefGet("eos_glow")==="1"; p.gcursor=eosPrefGet("eos_gcursor")==="1"; const cc=eosPrefGet("eos_gcursor_color"); if(cc) p.gcursor_color=cc; return p; }   // v483: Glow look and glowing cursor travel with the person
+  p.tips=eosPrefGet("eos_tips")!=="0"; p.glow=eosPrefGet("eos_glow")==="1"; p.gcursor=eosPrefGet("eos_gcursor")==="1"; const cc=eosPrefGet("eos_gcursor_color"); if(cc) p.gcursor_color=cc; return p; }   // v483: Glow look and glowing cursor travel with the person
 function eosPrefsSave(){ if(!ME) return; try{ if(!umOn()) localStorage.setItem("eos_prefs_owner", ME.id); }catch{} rpc("eos_set_my_profile",{p_patch:{ui_prefs:eosPrefsCur()}, p_for:ME.id}).catch(()=>{}); }
 /* v483: Glow look (html[data-glow=on]) and the glowing cursor (html[data-gcursor=on], colour --gcursor), per person */
 function eosGlowApply(){
@@ -7223,10 +7223,10 @@ function eosPrefsSync(){
   if(!ME) return;
   setTimeout(()=>{ try{ eosGlowApply(); }catch{} }, 0);
   const u=ME.ui_prefs||null;
-  if(umOn()){ const o={ eos_theme:(u&&u.theme)||"light", eos_accent:(u&&u.accent)||"blue", eos_glow:u&&u.glow?"1":"0", eos_gcursor:u&&u.gcursor?"1":"0" }; if(u&&u.accent_custom) o.eos_accent_custom=u.accent_custom; if(u&&u.gcursor_color) o.eos_gcursor_color=u.gcursor_color; try{ sessionStorage.setItem("eos_um_ui", JSON.stringify(o)); }catch{} }
+  if(umOn()){ const o={ eos_theme:(u&&u.theme)||"light", eos_accent:(u&&u.accent)||"blue", eos_glow:u&&u.glow?"1":"0", eos_gcursor:u&&u.gcursor?"1":"0", eos_tips:u&&u.tips===false?"0":"1" }; if(u&&u.accent_custom) o.eos_accent_custom=u.accent_custom; if(u&&u.gcursor_color) o.eos_gcursor_color=u.gcursor_color; try{ sessionStorage.setItem("eos_um_ui", JSON.stringify(o)); }catch{} }
   else { try{ sessionStorage.removeItem("eos_um_ui"); }catch{}
     if(u){ try{ localStorage.setItem("eos_theme", u.theme||"light"); localStorage.setItem("eos_accent", u.accent||"blue"); if(u.accent_custom) localStorage.setItem("eos_accent_custom", u.accent_custom);
-      localStorage.setItem("eos_glow", u.glow?"1":"0"); localStorage.setItem("eos_gcursor", u.gcursor?"1":"0"); if(u.gcursor_color) localStorage.setItem("eos_gcursor_color", u.gcursor_color); }catch{} }
+      localStorage.setItem("eos_glow", u.glow?"1":"0"); localStorage.setItem("eos_gcursor", u.gcursor?"1":"0"); localStorage.setItem("eos_tips", u.tips===false?"0":"1"); if(u.gcursor_color) localStorage.setItem("eos_gcursor_color", u.gcursor_color); }catch{} }
     else { let own=null; try{ own=localStorage.getItem("eos_prefs_owner"); }catch{}
       if(!own || own===ME.id) eosPrefsSave();   // first time: keep this browser's choice with the person
       else { try{ localStorage.setItem("eos_theme","light"); localStorage.setItem("eos_accent","blue"); localStorage.removeItem("eos_accent_custom"); }catch{} eosPrefsSave(); } } }   // someone else's colours on a shared computer: start from the defaults
@@ -13917,9 +13917,9 @@ function kitWinPaint(){ const el=$("#kitWin"); if(el) el.innerHTML=kitWinHTML();
    2. text that is cut short with "…" (the full text is the tip);
    3. a button or link with no words on it (its aria-label is the tip).
    Not on touch screens, not inside the map or the charts (they have their own), and not where an element carries data-notip.
-   Off switch: localStorage "eos.tips" = "off". */
+   Off switch: My profile › Appearance › Hover tips (saved with the person, pref eos_tips). */
 (function kTipWire(){ if(typeof document==="undefined" || window.__kTip) return; window.__kTip=true; let tip=null, cur=null, hold=null, timer=0;
-  const on=()=>{ try{ return localStorage.getItem("eos.tips")!=="off"; }catch{ return true; } };
+  const on=()=>{ try{ return eosPrefGet("eos_tips")!=="0" && localStorage.getItem("eos.tips")!=="off"; }catch{ return true; } };
   const unhold=()=>{ if(hold){ const [el,t]=hold; if(el.isConnected && !el.hasAttribute("title")) el.setAttribute("title",t); hold=null; } };
   const hide=()=>{ clearTimeout(timer); tip&&tip.remove(); tip=null; cur=null; unhold(); };
   const SKIP=".leaflet-container,#cpTip,[data-notip],.k-tip,input:focus,textarea:focus,select:focus,[contenteditable=true]";
@@ -25062,6 +25062,7 @@ function renderMe(){
     + ($("#accentSeg")?`<div class="set-row stack set-acc"><div class="set-l" id="meAccL">Accent colour</div><div class="set-c" id="meAccSlot"></div></div>`:"")
     + setRow("Glow look", `<input type="checkbox" class="hd-swi" id="meGlow" role="switch" aria-label="Glow look"${eosPrefGet("eos_glow")==="1"?" checked":""}>`, {help:"Selected buttons glow in your accent colour; edges light up as you point at them; late shows red, needs attention yellow"})
     + setRow("Glowing cursor", `<span class="me-gc"><input type="color" id="meGcColor" aria-label="Cursor glow colour" value="${esc(/^#[0-9a-f]{6}$/i.test(eosPrefGet("eos_gcursor_color")||"")?eosPrefGet("eos_gcursor_color"):"#0a84ff")}"${eosPrefGet("eos_gcursor")==="1"?"":" hidden"}><input type="checkbox" class="hd-swi" id="meGcur" role="switch" aria-label="Glowing cursor"${eosPrefGet("eos_gcursor")==="1"?" checked":""}></span>`, {help:"A soft glow follows your pointer, in the colour you pick"})
+    + setRow("Hover tips", `<input type="checkbox" class="hd-swi" id="meTips" role="switch" aria-label="Hover tips"${eosPrefGet("eos_tips")==="0"?"":" checked"}>`, {help:"Point at a button, a cut-off name or an icon to see what it is. Turn off if you find them in the way"})
     + setRow("Home background", meSeg("bgSeg", "Home background", [["eos","EOS"],["photo","My photo", ME.photo_path?"Use your profile photo as the background of Home":"Choose a photo of you. It becomes your profile photo and your Home background"],["custom","My picture", bk==="custom"?"Your own picture is the background of Home. Click to choose a different one":"Choose a picture from this device"],["none","None"]], bk, "bg"), {cls:"wide"})
     + (PANE?"":setRow("Work spaces", `<span class="set-v" id="meWsVal"></span><button type="button" class="tbtn" id="meWsBtn">Set up…</button>`, {cls:"wide"})));
   const open=setGroup("meOpen", "When EOS opens", setRow("Start with", meSeg("meScope", "Start with", [["mine","My Work","Open EOS showing your own work: tasks you are on, work orders you lead or own, your meetings"],["all","All Work","Open EOS showing everyone's work"]], scopeDef(), "sc"), {help:"Your own work, or everyone's"}));
@@ -25087,6 +25088,7 @@ function meWire(){
     Object.assign(UI.work, WORK_F0, { mine:true, over:b.dataset.metile==="over" }); workSave(); workSetQ(""); UI.tasks.statuses=new Set(ST_OPEN); UI.tasks.filter=""; go("tasks"); }));
   $("#meTheme")?.addEventListener("click", e=>{ const b=e.target.closest("button[data-t]"); if(b) themeSet(b.dataset.t); });
   $("#meGlow")?.addEventListener("change", e=>{ eosPrefSet("eos_glow", e.target.checked?"1":"0"); eosGlowApply(); editToast(e.target.checked?"Glow look on":"Glow look off"); });   // v483
+  $("#meTips")?.addEventListener("change", e=>{ eosPrefSet("eos_tips", e.target.checked?"1":"0"); editToast(e.target.checked?"Hover tips on":"Hover tips off"); });
   $("#meGcur")?.addEventListener("change", e=>{ eosPrefSet("eos_gcursor", e.target.checked?"1":"0"); const c=$("#meGcColor"); if(c) c.hidden=!e.target.checked; eosGlowApply(); });
   $("#meGcColor")?.addEventListener("input", e=>{ eosPrefSet("eos_gcursor_color", e.target.value); eosGlowApply(); });
   $("#meWsBtn")?.addEventListener("click",()=>wsEditor());
