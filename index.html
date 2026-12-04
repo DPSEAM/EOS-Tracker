@@ -7127,7 +7127,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v645 · 2026-12-04";
+const BUILD = "v646 · 2026-12-04";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12445,7 +12445,7 @@ function renderMap(){
     gisMap.on("click", e=>{ if(UI.map.traffic && trafficLayer && !UI.map.woPick) trafficIdentify(e.latlng); });   // v618: live traffic answers a click
     setGisBasemap(ui.basemap);
     if(ui.pendingView && ui.pendingView.center_lat){ gisMap.setView([ui.pendingView.center_lat, ui.pendingView.center_lng], ui.pendingView.zoom||13); } ui.pendingView=null;
-    gisMap.on("moveend zoomend", ()=>{ refreshGisLayers({fromMove:true}); updateZoomNotes(); gisDetailHint(); try{ alkScale(); }catch{} mapStateSave(); });
+    gisMap.on("moveend zoomend", ()=>{ refreshGisLayers({fromMove:true}); try{ drawDocLayers(); }catch{} updateZoomNotes(); gisDetailHint(); try{ alkScale(); }catch{} mapStateSave(); });
     // a tab opened in the background has a 0×0 map until it is shown; re-measure when it appears
     document.addEventListener("visibilitychange", ()=>{ if(!document.hidden && gisMap && route.page==="map"){ gisMap.invalidateSize(); refreshGisLayers(); } });
     window.addEventListener("resize", ()=>{ if(gisMap && route.page==="map") gisMap.invalidateSize(); });
@@ -12620,9 +12620,14 @@ function renderMap3D(){
    its documents have one. */
 UI.map.docTypes = (()=>{ try{ const j=JSON.parse(localStorage.getItem("eos_map_doctypes")||"[]"); return new Set(Array.isArray(j)?j:[]); }catch{ return new Set(); } })();
 const dlyLayers = {};     // type key → the layer group on the map
-const dlyRows = {};       // type key → the documents read for it
-let dlyBusy = new Set();
-const DLY_MAX = 4000;
+/* v646: documents are read for the view, not all at once, and the number of pins is capped by the view rather than by
+   how many documents there are. Before this a type fetched up to 4,000 rows and drew a pin for every distinct spot, which
+   brought the map to a halt at city zoom. Now: one page of at most DLY.max rows inside the current view (re-read when the
+   view leaves what was read), gathered into a grid of at most 25 × 16 cells, so the map never draws more than a few
+   hundred pins whatever the zoom. */
+const DLY = { max:1500, pad:0.3, cx:25, cy:16 };
+const dlyState = {};      // type key → { rows, box, z, full, busy }
+const DLY_COLS = "id,title,filename,document_type,document_type_plural,latitude,longitude,location_text,doc_date,department,drive_url,work_order_id,task_id,asset_layer,asset_id";
 function dlySave(){ try{ localStorage.setItem("eos_map_doctypes", JSON.stringify([...UI.map.docTypes])); }catch{} }
 async function dlyLoadTypes(){
   if(D.docTypes!==undefined) return D.docTypes;
@@ -12646,33 +12651,50 @@ function dlyPanel(){
       return `<div class="ly"><label><input type="checkbox" data-dly="${esc(t.key)}" ${live?"checked":""}><span class="sw ico">${shapeSVG(s.shape, s.color, "#fff", 1.5)}</span><span class="nm" title="${esc(t.plural||t.name)}">${esc(t.plural||t.name)}</span></label>
         <span class="cnt" title="${(+t.documents).toLocaleString()} in all, ${(+t.placed).toLocaleString()} with a place on the map">${(+t.placed).toLocaleString()}</span></div>`; }).join("")}</div>`;
 }
-/* read the documents of a type that have a place */
-async function dlyLoad(key){
-  if(dlyRows[key] || dlyBusy.has(key)) return; dlyBusy.add(key);
-  try{ const rows=await restAll(`v_documents_typed?select=id,title,filename,document_type,document_type_plural,latitude,longitude,location_text,doc_date,department,drive_url,work_order_id,task_id,asset_layer,asset_id&document_type_key=eq.${encodeURIComponent(key)}&latitude=not.is.null&limit=${DLY_MAX}`);
-    dlyRows[key]=rows||[]; }
-  catch(e){ dlyRows[key]=[]; gisStatusSay(`Those documents could not be read: ${(e&&e.message)||e}`, 5000); }
-  dlyBusy.delete(key); drawDocLayers();
+/* read one page of the documents of a type that lie in (or near) the view */
+async function dlyLoad(key, box, z){
+  const S = dlyState[key] || (dlyState[key] = { rows:[], box:null, z:null, full:true, busy:false });
+  if(S.busy) return; S.busy=true;
+  const q=`v_documents_typed?select=${DLY_COLS}&document_type_key=eq.${encodeURIComponent(key)}`
+    + `&latitude=gte.${box.getSouth().toFixed(6)}&latitude=lte.${box.getNorth().toFixed(6)}`
+    + `&longitude=gte.${box.getWest().toFixed(6)}&longitude=lte.${box.getEast().toFixed(6)}&limit=${DLY.max}`;
+  try{
+    const rows = await rest(q);
+    S.rows = rows || []; S.box = box; S.z = z; S.full = S.rows.length < DLY.max;
+    if(!S.full){ const t=(D.docTypes||[]).find(x=>x.key===key);
+      gisStatusSay(`Showing ${DLY.max.toLocaleString()} ${(t && (t.plural||t.name)) || "documents"} of the many here — zoom in to see the rest.`, 4000); }
+  }catch(e){ S.rows=[]; S.box=box; S.z=z; S.full=true; gisStatusSay(`Those documents could not be read: ${(e&&e.message)||e}`, 5000); }
+  S.busy=false; drawDocLayers();
+}
+/* one pin per grid cell, so the view decides how many pins there are */
+function dlyCells(rows, b){
+  const latStep=Math.max(1e-7,(b.getNorth()-b.getSouth())/DLY.cy), lngStep=Math.max(1e-7,(b.getEast()-b.getWest())/DLY.cx), by=new Map();
+  rows.forEach(d=>{ const la=+d.latitude, lo=+d.longitude; if(!isFinite(la)||!isFinite(lo)) return;
+    const k=Math.round(la/latStep)+":"+Math.round(lo/lngStep);
+    let g=by.get(k); if(!g){ g={list:[], la:0, lo:0}; by.set(k,g); }
+    g.list.push(d); g.la+=la; g.lo+=lo; });
+  return by;
 }
 function drawDocLayers(){
   if(!gisMap) return;
   const ui=UI.map, types=D.docTypes||[];
   Object.keys(dlyLayers).forEach(k=>{ if(!ui.docTypes.has(k)){ gisMap.removeLayer(dlyLayers[k]); delete dlyLayers[k]; } });
+  if(!ui.docTypes.size) return;
+  const view=gisMap.getBounds(), z=gisMap.getZoom(), want=view.pad(DLY.pad);
   ui.docTypes.forEach(k=>{
     const t=types.find(x=>x.key===k); if(!t) return;
-    if(!dlyRows[k]){ dlyLoad(k); return; }
-    if(dlyLayers[k]) return;                                    // already drawn; the rows do not change under us
-    const by=new Map();                                          // documents at the same spot share one pin
-    dlyRows[k].forEach(d=>{ const key=(+d.latitude).toFixed(5)+","+(+d.longitude).toFixed(5); if(!by.has(key)) by.set(key, []); by.get(key).push(d); });
+    const S=dlyState[k];
+    if(!S || !S.box || !S.box.contains(view) || (!S.full && S.z!==z)){ dlyLoad(k, want, z); if(!S || !S.rows.length) return; }
+    if(dlyLayers[k]){ gisMap.removeLayer(dlyLayers[k]); delete dlyLayers[k]; }
     const ms=[];
-    by.forEach(list=>{ const d0=list[0];
-      const m=L.marker([+d0.latitude, +d0.longitude], { icon:dlyIcon(t, list.length), keyboard:false });
+    dlyCells(S.rows.filter(d=>view.pad(.1).contains([+d.latitude, +d.longitude])), view).forEach(g=>{
+      const n=g.list.length, m=L.marker([g.la/n, g.lo/n], { icon:dlyIcon(t, n), keyboard:false });
       m.bindPopup(()=>{ let i=0;
         const box=document.createElement("div"); box.className="gpp";
-        const paint=()=>{ const d=list[i];
+        const paint=()=>{ const d=g.list[i];
           mapPopFill(box, { icon:`<span class="sw ico">${shapeSVG(dlyShape(t).shape, dlyShape(t).color, "#fff", 1.6)}</span>`,
-            title:d.title || d.filename || "Document", sub:`${t.plural||t.name}${list.length>1?"":""}`,
-            pager:{ i, n:list.length, go:s=>{ i=(i+s+list.length)%list.length; paint(); } },
+            title:d.title || d.filename || "Document", sub:t.plural||t.name,
+            pager:{ i, n, go:s=>{ i=(i+s+n)%n; paint(); } },
             facts:[ d.doc_date?["Date", esc(fd(d.doc_date))]:null, d.location_text?["Where", esc(d.location_text)]:null,
                     d.department?["Department", esc(d.department)]:null, d.asset_id?["On asset", esc(d.asset_id)]:null,
                     d.filename && d.filename!==d.title ? ["File", esc(d.filename)] : null ],
@@ -12685,6 +12707,7 @@ function drawDocLayers(){
 function dlyToggle(key, on){
   const ui=UI.map; on ? ui.docTypes.add(key) : ui.docTypes.delete(key); dlySave();
   if(!on && dlyLayers[key]){ gisMap.removeLayer(dlyLayers[key]); delete dlyLayers[key]; }
+  if(!on) delete dlyState[key];
   drawDocLayers(); renderMap();
 }
 /* ═════════ v643 (T-27-03710): the select tool — a box or a lasso on the map ═════════
