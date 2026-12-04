@@ -7010,6 +7010,24 @@ body.ar-on{overflow:hidden}
 .arv-m i.arv-k-line{border-radius:3px;width:20px;height:7px}
 .arv-m i.arv-k-area{border-radius:4px;width:17px;height:17px;opacity:.9}
 @media (max-height:620px){ .arv-mini{width:104px;height:104px;bottom:96px} }
+/* v643 · the select tool */
+.gis-map.sel-arm .lmap{cursor:crosshair}
+.sel-draw{position:absolute;inset:0;z-index:1180;pointer-events:none}
+.sel-shape{fill:color-mix(in srgb,var(--accent) 16%,transparent);stroke:var(--accent);stroke-width:1.6;stroke-dasharray:5 4}
+.sel-panel{position:absolute;left:50%;transform:translateX(-50%);bottom:14px;z-index:1200;width:min(430px,calc(100% - 28px));display:flex;flex-direction:column;gap:9px;padding:11px 13px;
+  background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-xl);box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
+.gis-map:has(#gtb) .sel-panel{bottom:calc(min(42%,380px) + 14px)}
+.sel-h{display:flex;align-items:center;gap:9px} .sel-h b{flex:1;min-width:0;font-size:var(--fs-md)}
+.sel-seg{display:flex;border:1px solid var(--line);border-radius:var(--radius-md);overflow:hidden}
+.sel-seg button{all:unset;cursor:pointer;padding:4px 11px;font-size:var(--fs-xs);font-weight:var(--fw-semibold);color:var(--ink-2)}
+.sel-seg button+button{border-left:1px solid var(--line)} .sel-seg button.on{background:var(--accent);color:var(--accent-ink,#fff)}
+.sel-x{all:unset;cursor:pointer;width:26px;height:26px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;color:var(--ink-3)} .sel-x:hover{background:var(--panel-2);color:var(--ink)}
+.sel-list{display:flex;flex-direction:column;max-height:150px;overflow:auto;border-top:1px solid var(--line-2);border-bottom:1px solid var(--line-2)}
+.sel-r{display:flex;align-items:baseline;gap:10px;padding:5px 2px;border-bottom:1px solid var(--line-2)} .sel-r:last-child{border-bottom:0}
+.sel-r span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .sel-r em{font-style:normal;font-weight:var(--fw-semibold);font-variant-numeric:tabular-nums;color:var(--ink-2)}
+.sel-a{display:flex;flex-wrap:wrap;gap:7px} .sel-a .btn-update,.sel-a .tbtn{height:30px;padding:0 12px;font-size:var(--fs-sm)}
+.sel-hint{color:var(--ink-3);font-size:var(--fs-sm);line-height:var(--lh-snug)}
+@media (max-width:700px){ .sel-panel{width:calc(100% - 20px);bottom:10px} }
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -7082,7 +7100,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v642 · 2026-12-03";
+const BUILD = "v643 · 2026-12-04";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12307,6 +12325,7 @@ function renderMap(){
         ${tool("gisNear", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v3.3M12 18.2v3.3M2.5 12h3.3M18.2 12h3.3"/><circle cx="12" cy="12" r="7.6"/></svg>`, "Near me: centre the map on your location and list nearby assets", null, null, "Near me")}
         ${tool("gisFull", full?`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>`:`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>`, full?"Leave full screen (Esc)":"Full screen", null, null, full?"Shrink":"Full")}
         ${tool("gisWorkBtn", `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5.5" y="4.5" width="13" height="16" rx="2"/><path d="M9.5 3.5h5v2.5h-5zM9 13l2.2 2.2L15.2 11"/></svg>`, ui.work?"Open work is marked on the map. Click to stop marking it":"Open work: mark the assets with open tasks or work orders", !!ui.work, null, "Work")}
+        ${tool("gisSelBtn", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3M20 8.5V5.5A1.5 1.5 0 0 0 18.5 4h-3M4 15.5v3A1.5 1.5 0 0 0 5.5 20h3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3"/><path d="m10 9.5 5.5 5.5-2.4.5-.9 2.3z"/></svg>`, "Select: drag a box or draw a ring, then act on everything it catches", !!UI.sel.on, null, "Select")}
         ${arCan()&&arSecure() ? tool("gisArBtn", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8.5V5.5a1.5 1.5 0 0 1 1.5-1.5h3M20 8.5V5.5A1.5 1.5 0 0 0 18.5 4h-3M4 15.5v3A1.5 1.5 0 0 0 5.5 20h3M20 15.5v3a1.5 1.5 0 0 1-1.5 1.5h-3"/><circle cx="12" cy="12" r="2.6"/><path d="M12 9.4V7M12 17v-2.4"/></svg>`, "AR: hold the phone up and see the assets on your layers through the camera", null, null, "AR") : ""}
         ${tool("gisBmBtn", `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 7.5 12 3.5l8.5 4L12 11.5z"/><path d="m3.5 12 8.5 4 8.5-4M3.5 16.5 12 20.5l8.5-4"/></svg>`, "Basemap: the picture under the map", null, null, "Basemap")}
         ${typeof streetAllowed==="function" && streetAllowed() ? tool("gisStreetBtn", `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="6" r="2.4"/><path d="M12 8.6v5.2M9.8 18.4l2.2-4.6 2.2 4.6"/><path d="M7 15.6c-2 .5-3.3 1.3-3.3 2.2 0 1.6 3.7 2.8 8.3 2.8s8.3-1.2 8.3-2.8c0-.9-1.3-1.7-3.3-2.2"/></svg>`, ui.street?"360° Street View is on: click a purple street. Click here to turn it off":"360° Street View: show the drive runs, then click a purple street", !!ui.street, null, "360°") : ""}
@@ -12324,6 +12343,8 @@ function renderMap(){
   { const mp=$("#content .gis-map"); if(mp && !$("#bmGal")){ const g=document.createElement("div"); g.id="bmGal"; g.className="bm-gal"; g.hidden=true; mp.appendChild(g); try{ L.DomEvent.disableClickPropagation(g); L.DomEvent.disableScrollPropagation(g); }catch{} } }
   $("#gisBmBtn")?.addEventListener("click", e=>{ e.stopPropagation(); const g=$("#bmGal"); if(!g) return; g.hidden=!g.hidden; $("#gisBmBtn")?.classList.toggle("on", !g.hidden); if(!g.hidden) paintBmGallery(); });
   $("#gisArBtn")?.addEventListener("click", arOpen);
+  $("#gisSelBtn")?.addEventListener("click", ()=>selToggle());
+  selWire($("#content .gis-map")); if(UI.sel.on || UI.sel.items.length) selPanel();
   $("#gisNear")?.addEventListener("click", gisNearMe);
   $("#gisWo")?.addEventListener("click", gisWoToggle);
   $("#gisWorkBtn")?.addEventListener("click", alkWorkToggle);
@@ -12404,6 +12425,128 @@ function renderMap(){
   drawTraffic();
   drawAssetWork();
   mapStateSave();
+}
+/* ═════════ v643 (T-27-03710): the select tool — a box or a lasso on the map ═════════
+   Press Select, drag a box (or draw a lasso) over the map, and everything under it from the layers you have on is ticked.
+   What is caught is listed by layer, and the whole lot can be sent to a task or a work order, exported, or have the status
+   of its open work set — the same actions the records table has, but for what you can see rather than what you can filter.
+   Nothing is written until one of those is pressed. */
+UI.sel = { on:false, mode:"box", pts:[], items:[], busy:false };
+const SEL_MAX = 2000;
+function selToggle(on){
+  const u=UI.sel; u.on = on==null ? !u.on : !!on;
+  const b=$("#gisSelBtn"); if(b){ b.classList.toggle("on", u.on); b.setAttribute("aria-pressed", String(u.on)); }
+  const m=$("#content .gis-map"); if(m) m.classList.toggle("sel-arm", u.on);
+  if(!u.on){ selDrawClear(); if(gisMap){ gisMap.dragging.enable(); gisMap.boxZoom.enable(); } }
+  else if(gisMap){ gisMap.dragging.disable(); gisMap.boxZoom.disable(); gisStatusSay(u.mode==="box" ? "Drag a box over what you want" : "Draw a ring around what you want", 3500); }
+  selPanel();
+}
+function selDrawClear(){ document.getElementById("selDraw")?.remove(); }
+function selSvg(){
+  let s=document.getElementById("selDraw");
+  if(!s){ const m=$("#content .gis-map"); if(!m) return null;
+    s=document.createElementNS("http://www.w3.org/2000/svg","svg"); s.id="selDraw"; s.setAttribute("class","sel-draw"); m.appendChild(s); }
+  return s;
+}
+/* the drag itself, in screen points, so a lasso is drawn exactly where the finger goes */
+function selWire(mapEl){
+  if(!mapEl || mapEl.dataset.selWired) return; mapEl.dataset.selWired="1";
+  mapEl.addEventListener("pointerdown", e=>{
+    const u=UI.sel; if(!u.on || e.button) return;
+    const box=mapEl.getBoundingClientRect(); e.preventDefault(); e.stopPropagation();
+    u.pts=[[e.clientX-box.left, e.clientY-box.top]];
+    const s=selSvg(); if(!s) return; s.innerHTML="";
+    const sh=document.createElementNS("http://www.w3.org/2000/svg", u.mode==="box" ? "rect" : "path"); sh.setAttribute("class","sel-shape"); s.appendChild(sh);
+    const mv=ev=>{ const x=ev.clientX-box.left, y=ev.clientY-box.top;
+      if(u.mode==="box"){ const [x0,y0]=u.pts[0]; sh.setAttribute("x", Math.min(x0,x)); sh.setAttribute("y", Math.min(y0,y)); sh.setAttribute("width", Math.abs(x-x0)); sh.setAttribute("height", Math.abs(y-y0)); u.pts[1]=[x,y]; }
+      else { const last=u.pts[u.pts.length-1]; if(Math.hypot(x-last[0], y-last[1])<3) return; u.pts.push([x,y]); sh.setAttribute("d", "M"+u.pts.map(p=>p.join(" ")).join("L")+"Z"); } };
+    const up=()=>{ mapEl.removeEventListener("pointermove", mv); mapEl.removeEventListener("pointerup", up); mapEl.removeEventListener("pointercancel", up); selFinish(); };
+    mapEl.addEventListener("pointermove", mv); mapEl.addEventListener("pointerup", up); mapEl.addEventListener("pointercancel", up);
+  }, true);
+}
+const selIn = (p, poly) => { let yes=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i], [xj,yj]=poly[j];
+  if(((yi>p[1])!==(yj>p[1])) && (p[0] < (xj-xi)*(p[1]-yi)/((yj-yi)||1e-12)+xi)) yes=!yes; } return yes; };
+/* what the shape caught: every drawn feature from the layers that are on, tested in screen points */
+function selFinish(){
+  const u=UI.sel; if(!gisMap || u.pts.length<2){ selDrawClear(); return; }
+  const poly = u.mode==="box"
+    ? (()=>{ const [a,b]=u.pts, x0=Math.min(a[0],b[0]), x1=Math.max(a[0],b[0]), y0=Math.min(a[1],b[1]), y1=Math.max(a[1],b[1]);
+        return (Math.abs(x1-x0)<4 || Math.abs(y1-y0)<4) ? null : [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]; })()
+    : (u.pts.length>5 ? u.pts : null);
+  selDrawClear(); u.pts=[];
+  if(!poly){ gisStatusSay("Nothing was selected — drag further", 2500); return; }
+  const got=[], seen=new Set();
+  const at = ll => { const p=gisMap.latLngToContainerPoint(ll); return [p.x, p.y]; };
+  Object.keys(gisStore).forEach(n=>{ const l=(D.gisLayers||[]).find(x=>x.name===n), S=gisStore[n];
+    if(!l || !gisMap.hasLayer(S.grp)) return;
+    S.feats.forEach(r=>{ if(got.length>=SEL_MAX) return; const g=r.f && r.f.geometry; if(!g) return;
+      const key=n+"|"+(featOid(l, r.f)??L.stamp(r.lyr)); if(seen.has(key)) return;
+      let hit=false;
+      const pts = g.type==="Point" ? [g.coordinates] : g.type==="MultiPoint" ? g.coordinates
+        : g.type==="LineString" ? g.coordinates : g.type==="MultiLineString" ? g.coordinates.flat()
+        : g.type==="Polygon" ? g.coordinates.flat() : g.type==="MultiPolygon" ? g.coordinates.flat(2) : [];
+      for(const c of pts){ if(selIn(at(L.latLng(c[1], c[0])), poly)){ hit=true; break; } }
+      if(!hit && /Polygon/.test(g.type||"")){ const mid=poly.reduce((a,p)=>[a[0]+p[0]/poly.length, a[1]+p[1]/poly.length],[0,0]);   // a big area the ring sits inside
+        try{ if(r.lyr.getBounds && r.lyr.getBounds().contains(gisMap.containerPointToLatLng(L.point(mid[0], mid[1])))) hit=true; }catch{} }
+      if(!hit) return; seen.add(key);
+      let id=null; try{ id=astIdOf(l, r.f.properties||{}); }catch{}
+      got.push({ l, f:r.f, lyr:r.lyr, key:L.stamp(r.lyr), layer:l.name, label:layerLabel(l), id, oid:featOid(l, r.f) });
+    }); });
+  u.items=got;
+  gisHaloSet("sel", got.length ? { type:"FeatureCollection", features:got.slice(0,400).map(x=>x.f) } : null);
+  gisStatusSay(got.length ? `${got.length.toLocaleString()} selected` : "Nothing in that shape", 2500);
+  selPanel();
+}
+function selClear(){ UI.sel.items=[]; gisHaloSet("sel", null); selPanel(); }
+/* what was caught, and what can be done with it */
+function selPanel(){
+  const u=UI.sel, host=$("#content .gis-map"); document.getElementById("selPanel")?.remove();
+  if(!host || (!u.on && !u.items.length)) return;
+  const by={}; u.items.forEach(x=>{ (by[x.label]=by[x.label]||[]).push(x); });
+  const names=Object.keys(by).sort();
+  const el=document.createElement("div"); el.id="selPanel"; el.className="sel-panel"; el.setAttribute("aria-label","Selected on the map");
+  el.innerHTML=`<div class="sel-h"><b>${u.items.length ? `${u.items.length.toLocaleString()} selected` : "Select on the map"}</b>
+      <div class="sel-seg" role="group" aria-label="How to select">${[["box","Box"],["lasso","Lasso"]].map(([k,t])=>`<button type="button" data-sel="mode" data-k="${k}" class="${u.mode===k?"on":""}" aria-pressed="${u.mode===k}">${t}</button>`).join("")}</div>
+      <button type="button" class="sel-x" data-sel="off" title="Close the select tool" aria-label="Close the select tool">✕</button></div>
+    ${u.items.length ? `<div class="sel-list">${names.map(n=>`<div class="sel-r"><span>${esc(n)}</span><em>${by[n].length.toLocaleString()}</em></div>`).join("")}</div>
+      <div class="sel-a">${canEdit("tasks")?`<button type="button" class="btn-update" data-sel="task">+ New task</button>`:""}
+        ${canEdit("tasks")?`<button type="button" class="tbtn" data-sel="status">Task status</button>`:""}
+        <button type="button" class="tbtn" data-sel="export">Export</button>
+        <button type="button" class="tbtn" data-sel="clear">Clear</button></div>`
+    : `<div class="sel-hint">${u.mode==="box" ? "Drag a box over the map." : "Draw a ring around what you want."} Only the layers you have on are caught.</div>`}`;
+  host.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch{}
+  el.addEventListener("click", e=>{ const b=e.target.closest("[data-sel]"); if(!b) return; const k=b.dataset.sel;
+    if(k==="mode"){ UI.sel.mode=b.dataset.k; return selPanel(); }
+    if(k==="off"){ selClear(); return selToggle(false); }
+    if(k==="clear") return selClear();
+    if(k==="task") return selNewTask();
+    if(k==="status") return selStatus();
+    if(k==="export") return selExport(b); });
+}
+async function selNewTask(){
+  const u=UI.sel; if(!u.items.length) return;
+  const take=u.items.slice(0, GTB_PICK); if(u.items.length>GTB_PICK) editToast(`Using the first ${GTB_PICK} of ${u.items.length.toLocaleString()}`);
+  const refs=take.map(x=>{ let c=null; try{ const ll = x.lyr.getLatLng ? x.lyr.getLatLng() : x.lyr.getBounds().getCenter(); c=[ll.lat, ll.lng]; }catch{}
+    return alkRefFrom(x.l, x.f.properties||{}, x.oid, c); }).filter(Boolean);
+  if(!refs.length) return; const r0=refs[0], names=refs.map(alkRefName);
+  startNew("tasks","tasks", refs.length===1
+    ? { asset_refs:refs, title:`${r0.type} ${names[0]}`.slice(0,70), asset:names[0], asset_type:r0.type, street:r0.label||null }
+    : { asset_refs:refs, title:`${r0.type}: ${refs.length} assets`.slice(0,70), asset:names.join(", ").slice(0,240), asset_type:r0.type });
+}
+function selStatus(){
+  const u=UI.sel, seen=new Map();
+  u.items.forEach(x=>{ try{ alkWorkFor(x.layer, x.oid, x.id).filter(w=>w.open && w.kind==="task").forEach(w=>{ if(!seen.has(w.rec.id)) seen.set(w.rec.id, { t:w.rec, on:x.id||`#${x.oid}` }); }); }catch{} });
+  const list=[...seen.values()]; if(!list.length) return editToast("No open tasks on what you selected. Use + New task to start one.");
+  UI.gtb.sel=new Set(); gtbStatusFor(list);
+}
+function selExport(btn){
+  const u=UI.sel; if(!u.items.length) return;
+  const byLayer={}; u.items.forEach(x=>{ (byLayer[x.layer]=byLayer[x.layer]||[]).push(x); });
+  const fmts=[["Excel (.xlsx)","xlsx"],["CSV (.csv)","csv"],["GeoJSON","geojson"],["KML","kml"],["Shapefile (.zip)","shp"]];
+  openExportMenu(btn, `Export ${u.items.length.toLocaleString()} selected`, fmts.map(([label,fmt])=>({ label, note:Object.keys(byLayer).length>1?`${Object.keys(byLayer).length} layers`:"", busy:"Making the file…",
+    run: async()=>{ const feats=u.items.map(x=>({ type:"Feature", geometry:x.f.geometry, properties:{ ...(x.full||x.f.properties||{}), _layer:x.label } })).filter(f=>f.geometry);
+      if(!feats.length) throw new Error("Nothing with a location to export");
+      await saveGeo(feats, Object.keys(byLayer).length===1 ? u.items[0].label : "Selected on the map", fmt, null); } })));
 }
 /* ═════════ v640 (T-27-03707): Augmented reality — the GIS through the camera ═════════
    Hold the phone up and the assets on the layers you have switched on are drawn over the live picture, each with its ID and
@@ -12905,7 +13048,11 @@ function gtbStatus(){
   const u=UI.gtb, l=gtbLayer(), of=gtbOidF(l), seen=new Map();
   [...u.sel].forEach(id=>{ const r=u.rows.find(x=>String(x[of])===id); if(!r) return; let aid=null; try{ aid=astIdOf(l, r); }catch{}
     alkWorkFor(l.name, r[of], aid).filter(x=>x.open && x.kind==="task").forEach(x=>{ if(!seen.has(x.rec.id)) seen.set(x.rec.id, { t:x.rec, on:aid||`#${r[of]}` }); }); });
-  const list=[...seen.values()], opts=(edFields("tasks").status||{}).options||[];
+  return gtbStatusFor([...seen.values()]);
+}
+/* v643: the same sheet for the records table and for what the select tool caught */
+function gtbStatusFor(list){
+  const seen=new Map(list.map(x=>[x.t.id, x])), opts=(edFields("tasks").status||{}).options||[];
   if(!list.length) return editToast("No open tasks on the ticked records. Use + New task to start one.");
   const sel=(cur,attr)=>`<select ${attr}>${opts.map(o=>`<option value="${esc(o)}"${o===cur?" selected":""}>${esc(STATUS[o]||o)}</option>`).join("")}</select>`;
   pvSheet(`Task status · ${list.length} open task${list.length===1?"":"s"}`, `<div class="gtb-st">
