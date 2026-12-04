@@ -7028,6 +7028,11 @@ body.ar-on{overflow:hidden}
 .sel-a{display:flex;flex-wrap:wrap;gap:7px} .sel-a .btn-update,.sel-a .tbtn{height:30px;padding:0 12px;font-size:var(--fs-sm)}
 .sel-hint{color:var(--ink-3);font-size:var(--fs-sm);line-height:var(--lh-snug)}
 @media (max-width:700px){ .sel-panel{width:calc(100% - 20px);bottom:10px} }
+/* v644 · documents on the map */
+.dly-ic{background:none;border:0}
+.dly-p{position:relative;display:block;width:100%;height:100%;filter:drop-shadow(0 1px 3px rgba(0,0,0,.45))}
+.dly-p i{position:absolute;right:-4px;top:-4px;min-width:15px;height:15px;padding:0 3px;box-sizing:border-box;border-radius:8px;background:var(--c,#5e35b1);color:#fff;font-style:normal;font-size:9.5px;font-weight:700;line-height:15px;text-align:center;border:1.5px solid var(--panel)}
+.gis-panel .fc.fc-doc{border-bottom:1px solid var(--line-2);padding-bottom:4px;margin-bottom:2px}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -7100,7 +7105,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v643 · 2026-12-04";
+const BUILD = "v644 · 2026-12-04";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12300,6 +12305,7 @@ function renderMap(){
     ${classes.length>1?`<div class="fc-tools"><span class="muted">${layers.length} layers · ${classes.length} classes</span><span><a href="#" id="gisCollapseAll">Collapse all</a> · <a href="#" id="gisExpandAll">Expand all</a></span></div>`:""}
     ${UI.gai.solo?`<div class="gai-solo-bar"><span>Showing only your Ask AI result</span><button type="button" data-gai-clr="1">Show my layers</button></div>`:""}
     ${gisLivePanel()}
+    ${dlyPanel()}
     ${classes.map(fc=>{ const ls=layers.filter(l=>l.feature_class===fc); const on=ls.filter(l=>ui.on.has(l.name)).length;
       const closed=ui.collapsed.has(fc);
       return `<div class="fc ${closed?"closed":""}"><label><input type="checkbox" data-fc="${esc(fc)}" ${on===ls.length?"checked":""} ${on>0&&on<ls.length?'data-mixed="1"':""}> ${esc(fc)}<span class="n">${on}/${ls.length}</span><button class="tog" data-tog="${esc(fc)}" title="${closed?"Expand":"Collapse"}">${closed?"▸":"▾"}</button></label>
@@ -12344,6 +12350,13 @@ function renderMap(){
   $("#gisBmBtn")?.addEventListener("click", e=>{ e.stopPropagation(); const g=$("#bmGal"); if(!g) return; g.hidden=!g.hidden; $("#gisBmBtn")?.classList.toggle("on", !g.hidden); if(!g.hidden) paintBmGallery(); });
   $("#gisArBtn")?.addEventListener("click", arOpen);
   $("#gisSelBtn")?.addEventListener("click", ()=>selToggle());
+  $("#content").querySelectorAll("input[data-dly]").forEach(cb=>cb.addEventListener("change", ()=>dlyToggle(cb.dataset.dly, cb.checked)));
+  { const a=$("#dlyAll"); if(a){ if(a.dataset.mixed) a.indeterminate=true;
+      a.addEventListener("change", ()=>{ const want=a.dataset.mixed ? false : a.checked;
+        (D.docTypes||[]).filter(t=>t.on_map!==false && +t.documents>0).forEach(t=>{ want ? UI.map.docTypes.add(t.key) : UI.map.docTypes.delete(t.key); });
+        if(!want){ Object.keys(dlyLayers).forEach(k=>{ gisMap.removeLayer(dlyLayers[k]); delete dlyLayers[k]; }); }
+        dlySave(); drawDocLayers(); renderMap(); }); } }
+  if(D.docTypes===undefined) dlyLoadTypes().then(()=>{ if(route.page==="map") renderMap(); });
   selWire($("#content .gis-map")); if(UI.sel.on || UI.sel.items.length) selPanel();
   $("#gisNear")?.addEventListener("click", gisNearMe);
   $("#gisWo")?.addEventListener("click", gisWoToggle);
@@ -12423,8 +12436,84 @@ function renderMap(){
   drawRadar();
   drawMarine();
   drawTraffic();
+  drawDocLayers();
   drawAssetWork();
   mapStateSave();
+}
+/* ═════════ v644 (T-27-03709): documents as a layer group on the map ═════════
+   The document types registered in the database (document_types, built Dec 3) become a group in the layer panel, one layer per
+   type — Plans & drawings, Water Tie Cards, Photos and the rest — each with the type's own symbol and its count. Switching one
+   on reads the documents of that type that have a place and draws them; clicking one opens the same map pop-up as everything
+   else, with Open document. Only documents that have been given a place appear; the count beside each type says how many of
+   its documents have one. */
+UI.map.docTypes = (()=>{ try{ const j=JSON.parse(localStorage.getItem("eos_map_doctypes")||"[]"); return new Set(Array.isArray(j)?j:[]); }catch{ return new Set(); } })();
+const dlyLayers = {};     // type key → the layer group on the map
+const dlyRows = {};       // type key → the documents read for it
+let dlyBusy = new Set();
+const DLY_MAX = 4000;
+function dlySave(){ try{ localStorage.setItem("eos_map_doctypes", JSON.stringify([...UI.map.docTypes])); }catch{} }
+async function dlyLoadTypes(){
+  if(D.docTypes!==undefined) return D.docTypes;
+  D.docTypes = null;
+  try{ D.docTypes = await rest("v_document_types?select=*"); }catch{ D.docTypes = []; }
+  return D.docTypes;
+}
+function dlyShape(t){ const sy=(t && t.symbol) || {}; return { shape:sy.shape||"square", color:sy.color||"#5e35b1" }; }
+function dlyIcon(t, n){
+  const s=dlyShape(t), d=n>1 ? 30 : 24;
+  return L.divIcon({ className:"dly-ic", iconSize:[d,d], iconAnchor:[d/2,d/2],
+    html:`<span class="dly-p" style="--c:${esc(s.color)}">${shapeSVG(s.shape, s.color, "#fff", 1.6)}${n>1?`<i>${n>99?"99+":n}</i>`:""}</span>` });
+}
+/* the group in the layer panel */
+function dlyPanel(){
+  const types=(D.docTypes||[]).filter(t=>t.on_map!==false && +t.documents>0);
+  if(!types.length) return "";
+  const ui=UI.map, on=types.filter(t=>ui.docTypes.has(t.key)).length, closed=ui.collapsed.has("Documents");
+  return `<div class="fc fc-doc${closed?" closed":""}"><label><input type="checkbox" id="dlyAll" ${on===types.length?"checked":""} ${on>0&&on<types.length?'data-mixed="1"':""}> Documents<span class="n">${on}/${types.length}</span><button class="tog" data-tog="Documents" title="${closed?"Expand":"Collapse"}">${closed?"▸":"▾"}</button></label>
+    ${closed?"":types.map(t=>{ const s=dlyShape(t), live=ui.docTypes.has(t.key);
+      return `<div class="ly"><label><input type="checkbox" data-dly="${esc(t.key)}" ${live?"checked":""}><span class="sw ico">${shapeSVG(s.shape, s.color, "#fff", 1.5)}</span><span class="nm" title="${esc(t.plural||t.name)}">${esc(t.plural||t.name)}</span></label>
+        <span class="cnt" title="${(+t.documents).toLocaleString()} in all, ${(+t.placed).toLocaleString()} with a place on the map">${(+t.placed).toLocaleString()}</span></div>`; }).join("")}</div>`;
+}
+/* read the documents of a type that have a place */
+async function dlyLoad(key){
+  if(dlyRows[key] || dlyBusy.has(key)) return; dlyBusy.add(key);
+  try{ const rows=await restAll(`v_documents_typed?select=id,title,filename,document_type,document_type_plural,latitude,longitude,location_text,doc_date,department,drive_url,work_order_id,task_id,asset_layer,asset_id&document_type_key=eq.${encodeURIComponent(key)}&latitude=not.is.null&limit=${DLY_MAX}`);
+    dlyRows[key]=rows||[]; }
+  catch(e){ dlyRows[key]=[]; gisStatusSay(`Those documents could not be read: ${(e&&e.message)||e}`, 5000); }
+  dlyBusy.delete(key); drawDocLayers();
+}
+function drawDocLayers(){
+  if(!gisMap) return;
+  const ui=UI.map, types=D.docTypes||[];
+  Object.keys(dlyLayers).forEach(k=>{ if(!ui.docTypes.has(k)){ gisMap.removeLayer(dlyLayers[k]); delete dlyLayers[k]; } });
+  ui.docTypes.forEach(k=>{
+    const t=types.find(x=>x.key===k); if(!t) return;
+    if(!dlyRows[k]){ dlyLoad(k); return; }
+    if(dlyLayers[k]) return;                                    // already drawn; the rows do not change under us
+    const by=new Map();                                          // documents at the same spot share one pin
+    dlyRows[k].forEach(d=>{ const key=(+d.latitude).toFixed(5)+","+(+d.longitude).toFixed(5); if(!by.has(key)) by.set(key, []); by.get(key).push(d); });
+    const ms=[];
+    by.forEach(list=>{ const d0=list[0];
+      const m=L.marker([+d0.latitude, +d0.longitude], { icon:dlyIcon(t, list.length), keyboard:false });
+      m.bindPopup(()=>{ let i=0;
+        const box=document.createElement("div"); box.className="gpp";
+        const paint=()=>{ const d=list[i];
+          mapPopFill(box, { icon:`<span class="sw ico">${shapeSVG(dlyShape(t).shape, dlyShape(t).color, "#fff", 1.6)}</span>`,
+            title:d.title || d.filename || "Document", sub:`${t.plural||t.name}${list.length>1?"":""}`,
+            pager:{ i, n:list.length, go:s=>{ i=(i+s+list.length)%list.length; paint(); } },
+            facts:[ d.doc_date?["Date", esc(fd(d.doc_date))]:null, d.location_text?["Where", esc(d.location_text)]:null,
+                    d.department?["Department", esc(d.department)]:null, d.asset_id?["On asset", esc(d.asset_id)]:null,
+                    d.filename && d.filename!==d.title ? ["File", esc(d.filename)] : null ],
+            action:{ label:"Open document", href:`#/documents/${d.id}`, ref:"", ttl:d.title||d.filename||"", title:"Opens beside the map" } }); };
+        paint(); return box; }, MAP_POP_OPT);
+      ms.push(m); });
+    dlyLayers[k]=L.layerGroup(ms).addTo(gisMap);
+  });
+}
+function dlyToggle(key, on){
+  const ui=UI.map; on ? ui.docTypes.add(key) : ui.docTypes.delete(key); dlySave();
+  if(!on && dlyLayers[key]){ gisMap.removeLayer(dlyLayers[key]); delete dlyLayers[key]; }
+  drawDocLayers(); renderMap();
 }
 /* ═════════ v643 (T-27-03710): the select tool — a box or a lasso on the map ═════════
    Press Select, drag a box (or draw a lasso) over the map, and everything under it from the layers you have on is ticked.
