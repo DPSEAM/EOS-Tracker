@@ -7081,6 +7081,14 @@ body.gfl-drag-h *,body.gfl-drag-v *{transition:none!important}
 .gfl-grip::after{opacity:.38;width:44px;height:4px;margin-left:-22px;border-radius:3px;transition:opacity .15s,background .15s}
 .gtb:hover .gfl-grip::after,.gfl-grip:hover::after{opacity:1}
 .gfl-grip:hover::after,body.gfl-drag-v .gfl-grip::after{background:var(--accent)}
+
+/* v648: the condition window is a small one, not a full sheet */
+.pv-dlg.pv-sheet.pv-sheet-sm{width:min(720px,100%)}
+.gtf-sm .gtf-c{grid-template-columns:52px minmax(0,1.1fr) minmax(0,.9fr) minmax(0,1.1fr) 24px;gap:6px}
+.gtf-sm .gtf-read{padding:8px 10px}
+@media (max-width:760px){ .gtf-sm .gtf-c{grid-template-columns:1fr 1fr 26px} .gtf-sm .gtf-c > :nth-child(3){grid-column:1/3;grid-row:2} }
+.alk-cond{appearance:none;background:var(--panel-2);border:1px solid var(--line);color:var(--ink);border-radius:var(--radius-md);padding:5px 9px;font:inherit;font-size:var(--fs-xs);cursor:pointer;text-align:left}
+.alk-cond:hover{border-color:var(--accent)} .alk-cond.on{border-color:var(--accent);color:var(--accent);font-weight:var(--fw-semibold)}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -7153,7 +7161,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v647 · 2026-12-04";
+const BUILD = "v648 · 2026-12-05";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -13246,20 +13254,64 @@ function gtbFilterText(F, cols, l){
   const gs=(F.groups||[]).map(g=>g.conds.map(one).filter(Boolean).join(` <i>${g.join==="or"?"or":"and"}</i> `)).filter(Boolean);
   return `<b>${esc(layerLabel(l))}</b> where ` + (gs.length ? gs.map(x=>gs.length>1?`(${x})`:x).join(` <i>${F.join==="or"?"or":"and"}</i> `) : "…");
 }
+/* ═════════ v648 (T-27-03711): one filter builder, used by the records table and by the Work card ═════════
+   The window that builds conditions — this field is that value, and / or another — belongs to neither screen. condWin()
+   draws it for whatever fields it is handed: the layer's fields when the table opens it, the work fields when the Work
+   card does. The table turns its conditions into an ArcGIS where clause; the Work card checks them in the browser against
+   each task and work order, because that work is already in hand and never goes back to the server for a filter. */
+function condSubjectText(F, cols, subject){
+  const one=c=>{ const col=cols.find(x=>x.f===c.f); if(!col) return ""; const op=(GTB_OPS[gtbKind(col)].find(o=>o[0]===c.op)||[])[1]||c.op, v=col.dom&&col.dom[String(c.v)]!=null?col.dom[String(c.v)]:c.v;
+    return `<b>${esc(col.label)}</b> ${esc(op)}${/blank|filled/.test(c.op)?"":` <b>${esc(v==null||v===""?"…":v)}</b>`}`; };
+  const gs=(F.groups||[]).map(g=>g.conds.map(one).filter(Boolean).join(` <i>${g.join==="or"?"or":"and"}</i> `)).filter(Boolean);
+  return `<b>${esc(subject)}</b> where ` + (gs.length ? gs.map(x=>gs.length>1?`(${x})`:x).join(` <i>${F.join==="or"?"or":"and"}</i> `) : "…");
+}
+/* does one record meet the conditions? the browser-side twin of gtbFilterSql, for work the app already holds */
+function condOne(c, cols, rec){
+  const col=cols.find(x=>x.f===c.f); if(!col) return true;
+  const k=gtbKind(col), raw=col.get ? col.get(rec) : rec[col.f];
+  const blank = raw==null || String(raw).trim()==="";
+  if(c.op==="blank") return blank; if(c.op==="filled") return !blank;
+  const v=String(c.v==null?"":c.v).trim(); if(v==="") return true;
+  if(blank) return c.op==="not";
+  if(k==="num"){ const a=Number(raw), b=Number(v); if(!isFinite(a)||!isFinite(b)) return false;
+    return ({is:a===b, not:a!==b, gt:a>b, ge:a>=b, lt:a<b, le:a<=b})[c.op] ?? true; }
+  if(k==="date"){ const a=String(raw).slice(0,10); if(!/^\d{4}-\d\d-\d\d$/.test(v)) return true;
+    return c.op==="after" ? a>=v : c.op==="before" ? a<v : a===v; }
+  const A=String(raw).toUpperCase(), B=v.toUpperCase();
+  return c.op==="has" ? A.includes(B) : c.op==="starts" ? A.startsWith(B) : c.op==="not" ? A!==B : A===B;
+}
+function condMatch(F, cols, rec){
+  if(!F || !F.groups || !F.groups.length) return true;
+  const gs=F.groups.map(g=>{ const xs=g.conds.filter(c=>{ const col=cols.find(x=>x.f===c.f); if(!col) return false;
+      return /blank|filled/.test(c.op) || String(c.v==null?"":c.v).trim()!==""; });
+    if(!xs.length) return null;
+    return g.join==="or" ? xs.some(c=>condOne(c, cols, rec)) : xs.every(c=>condOne(c, cols, rec)); }).filter(x=>x!==null);
+  if(!gs.length) return true;
+  return F.join==="or" ? gs.some(Boolean) : gs.every(Boolean);
+}
 function gtbFilter(){
   const u=UI.gtb, l=gtbLayer(); if(!l) return; const cols=gtbFields(l);
-  const F = u.filter ? JSON.parse(JSON.stringify(u.filter)) : { join:"and", groups:[{ join:"and", conds:[{ f:cols[0].f, op:GTB_OPS[gtbKind(cols[0])][0][0], v:"" }] }] };
-  pvSheet(`Filter · ${layerLabel(l)}`, `<div class="gtf" id="gtf"></div>`, "", (wrap, close)=>{
+  condWin({ title:`Filter · ${layerLabel(l)}`, subject:layerLabel(l), cols, filter:u.filter, rows:u.rows,
+    mapLabel:"Show only these records on the map too", mapOn:u.filterMap!==false,
+    onClear:()=>{ u.filter=null; u.where=""; u.sel=new Set(); gtbMapFilter(l.name, ""); gtbLoad(); },
+    onApply:(F, onMap)=>{ const sql=gtbFilterSql(F, cols); if(!sql){ editToast("Fill in at least one condition"); return false; }
+      u.filter=F; u.where=sql; u.sel=new Set(); u.filterMap=onMap; gtbMapFilter(l.name, onMap?sql:""); gtbLoad(); return true; } });
+}
+function condWin(o){
+  const cols=o.cols, u=UI.gtb;
+  const F = o.filter ? JSON.parse(JSON.stringify(o.filter)) : { join:"and", groups:[{ join:"and", conds:[{ f:cols[0].f, op:GTB_OPS[gtbKind(cols[0])][0][0], v:"" }] }] };
+  pvSheet(o.title, `<div class="gtf gtf-sm" id="gtf"></div>`, "", (wrap, close)=>{
+    wrap.querySelector(".pv-dlg.pv-sheet")?.classList.add("pv-sheet-sm");
     const box=wrap.querySelector("#gtf"); let syntax=false;
     const valHTML=(c,gi,ci)=>{ const col=cols.find(x=>x.f===c.f)||cols[0], k=gtbKind(col), a=`data-gf="v:${gi}:${ci}"`;
       if(/blank|filled/.test(c.op)) return `<span class="gtf-nov"></span>`;
       if(k==="dom") return `<select ${a}><option value="">Choose…</option>${Object.entries(col.dom).map(([code,name])=>`<option value="${esc(code)}"${String(c.v)===String(code)?" selected":""}>${esc(name)}</option>`).join("")}</select>`;
-      if(k==="str"){ const seen=[...new Set(u.rows.map(r=>r[col.f]).filter(x=>x!=null && x!=="").map(String))].sort().slice(0,200);
+      if(k==="str"){ const src=o.rows||[], seen=[...new Set(src.map(r=>col.get?col.get(r):r[col.f]).filter(x=>x!=null && x!=="").map(String))].sort().slice(0,200);
         return `<input ${a} value="${esc(c.v||"")}" list="gtfl_${gi}_${ci}" placeholder="Value" autocomplete="off"><datalist id="gtfl_${gi}_${ci}">${seen.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`; }
       return `<input type="${k==="date"?"date":"number"}" ${k==="num"?'step="any"':""} ${a} value="${esc(c.v||"")}" placeholder="Value">`; };
-    const paint=()=>{ const sql=gtbFilterSql(F, cols);
+    const paint=()=>{ const sql=o.noSql ? "" : gtbFilterSql(F, cols);
       const nCond=F.groups.reduce((a,g)=>a+g.conds.length,0);
-      box.innerHTML=`<div class="gtf-read"><div class="gtf-read-l">Showing</div><div class="gtf-read-t">${syntax ? `<code>${esc(sql||"no conditions yet")}</code>` : gtbFilterText(F, cols, l)}</div><button type="button" class="lnk gtf-syn" data-ga="syntax">${syntax?"Plain words":"Syntax"}</button></div>
+      box.innerHTML=`<div class="gtf-read"><div class="gtf-read-l">Showing</div><div class="gtf-read-t">${syntax ? `<code>${esc(sql||"no conditions yet")}</code>` : condSubjectText(F, cols, o.subject)}</div>${o.noSql?"":`<button type="button" class="lnk gtf-syn" data-ga="syntax">${syntax?"Plain words":"Syntax"}</button>`}</div>
         <div class="gtf-head"><b>Conditions</b><span>${nCond===1?"one condition":`${nCond} conditions`} · this field is that value, and / or another</span></div>
         ${F.groups.map((g,gi)=>`${gi?`<div class="gtf-join"><span></span><select data-gf="join"><option value="and"${F.join!=="or"?" selected":""}>and</option><option value="or"${F.join==="or"?" selected":""}>or</option></select><span></span></div>`:""}
           <div class="gtf-g">${F.groups.length>1?`<div class="gtf-gn">Group ${gi+1}</div>`:""}${g.conds.map((c,ci)=>{ const col=cols.find(x=>x.f===c.f)||cols[0], ops=GTB_OPS[gtbKind(col)];
@@ -13269,7 +13321,7 @@ function gtbFilter(){
                 ${valHTML(c,gi,ci)}<button type="button" class="gtf-rm" data-ga="rm:${gi}:${ci}" title="Remove this condition" aria-label="Remove this condition">×</button></div>`; }).join("")}
             <button type="button" class="lnk gtf-add" data-ga="add:${gi}">+ Add condition</button></div>`).join("")}
         <button type="button" class="lnk gtf-addg" data-ga="group">+ Add a group of conditions</button>
-        <label class="gtf-map"><input type="checkbox" id="gtfMap" ${u.filterMap!==false?"checked":""}> Show only these records on the map too</label>
+        ${o.mapLabel?`<label class="gtf-map"><input type="checkbox" id="gtfMap" ${o.mapOn?"checked":""}> ${esc(o.mapLabel)}</label>`:""}
         <div class="ed-foot gtf-ft"><button type="button" class="lnk gtf-clear" data-ga="clear">Clear filter</button><span class="grow"></span><button type="button" class="tbtn" data-ga="cancel">Cancel</button><button type="button" class="btn-update" data-ga="apply">Apply filter</button></div>`; };
     const fresh=()=>({ f:cols[0].f, op:GTB_OPS[gtbKind(cols[0])][0][0], v:"" });
     box.addEventListener("change", e=>{ const d=e.target.dataset.gf; if(!d) return; const [k,gi,ci]=d.split(":");
@@ -13277,18 +13329,16 @@ function gtbFilter(){
       const c=F.groups[+gi].conds[+ci]; if(k==="f"){ c.f=e.target.value; const col=cols.find(x=>x.f===c.f); c.op=GTB_OPS[gtbKind(col)][0][0]; c.v=""; return paint(); }
       if(k==="op"){ c.op=e.target.value; return paint(); } if(k==="v"){ c.v=e.target.value; if(e.target.tagName==="SELECT"||e.target.type==="date") paint(); } });
     box.addEventListener("input", e=>{ const d=e.target.dataset.gf; if(!d || !d.startsWith("v:") || e.target.tagName==="SELECT") return; const [,gi,ci]=d.split(":"); F.groups[+gi].conds[+ci].v=e.target.value;
-      const s=box.querySelector(".gtf-read-t"); if(s && !syntax) s.innerHTML=gtbFilterText(F, cols, l); });
+      const s=box.querySelector(".gtf-read-t"); if(s && !syntax) s.innerHTML=condSubjectText(F, cols, o.subject); });
     box.addEventListener("click", e=>{ const a=e.target.closest("[data-ga]"); if(!a) return; const [k,gi,ci]=a.dataset.ga.split(":");
       if(k==="syntax"){ syntax=!syntax; return paint(); }
       if(k==="add"){ F.groups[+gi].conds.push(fresh()); return paint(); }
       if(k==="group"){ F.groups.push({ join:"and", conds:[fresh()] }); return paint(); }
       if(k==="rm"){ const g=F.groups[+gi]; g.conds.splice(+ci,1); if(!g.conds.length) F.groups.splice(+gi,1); if(!F.groups.length) F.groups.push({ join:"and", conds:[fresh()] }); return paint(); }
       if(k==="cancel") return close();
-      const onMap=!!(box.querySelector("#gtfMap")||{}).checked; u.filterMap=onMap;
-      const setMap=w=>gtbMapFilter(l.name, w);
-      if(k==="clear"){ u.filter=null; u.where=""; u.sel=new Set(); close(); setMap(""); return gtbLoad(); }
-      if(k==="apply"){ const sql=gtbFilterSql(F, cols); if(!sql){ editToast("Fill in at least one condition"); return; }
-        u.filter=F; u.where=sql; u.sel=new Set(); close(); if(onMap) setMap(sql); return gtbLoad(); } });
+      const onMap=!!(box.querySelector("#gtfMap")||{}).checked;
+      if(k==="clear"){ close(); return o.onClear(onMap); }
+      if(k==="apply"){ if(o.onApply(F, onMap)!==false) close(); } });
     paint();
   });
 }
@@ -24581,15 +24631,45 @@ function alkMissingSheet(){
 /* v606 (T-27-03669): the Work card. It sits at the bottom right, clear of the Basemap card, and folds down to a small tab.
    Filter: a status row switches that status off and on; Tasks / Work orders; a department; only my work; a word or a number.
    Timeline (finished work): a bar for each stretch of time, one track with two handles, and the two dates under it. */
-UI.map.workF = { off:new Set(), kind:"", dept:"", mine:false, q:"" };
+UI.map.workF = { off:new Set(), kind:"", dept:"", mine:false, q:"", cond:null };
+/* v648: the fields the Work card's conditions can be built on. `get` reads the value off a task or a work order, so one
+   set of fields covers both; `type` tells the shared builder which comparisons to offer. */
+function alkFields(){
+  const F=f=>r=>r[f]==null?"":r[f];
+  return [
+    { f:"ref",      label:"Number",      type:"String", get:r=>r._kind==="task" ? (r.task_id||taskRef(r)||"") : woNum(r) },
+    { f:"title",    label:"Title",       type:"String", get:r=>r._kind==="task" ? ttl(r) : (r.project_name||r.title||"") },
+    { f:"kind",     label:"Kind",        type:"String", dom:{ task:"Task", wo:"Work order" }, get:r=>r._kind },
+    { f:"status",   label:"Status",      type:"String", get:F("status") },
+    { f:"activity", label:"Activity",    type:"String", get:F("activity") },
+    { f:"department",label:"Department", type:"String", get:F("department") },
+    { f:"who",      label:"Assigned to", type:"String", get:r=>r._kind==="task" ? (r.labor_names||"") : (r.lead_worker_name||"") },
+    { f:"priority", label:"Priority",    type:"String", get:F("priority") },
+    { f:"work_type",label:"Work type",   type:"String", get:F("work_type") },
+    { f:"trade",    label:"Trade",       type:"String", get:F("trade") },
+    { f:"street",   label:"Street",      type:"String", get:F("street") },
+    { f:"asset",    label:"Asset ID",    type:"String", get:r=>alkRefs(r).map(x=>alkRefName(x)).join(" ") },
+    { f:"layer",    label:"Asset layer", type:"String", get:r=>alkRefs(r).map(x=>x.layer||"").join(" ") },
+    { f:"due_date", label:"Due date",    type:"Date",   get:F("due_date") },
+    { f:"stop_date_actual", label:"Completed", type:"Date", get:F("stop_date_actual") } ];
+}
+function alkCondOn(){ const c=UI.map.workF.cond; return !!(c && c.groups && c.groups.some(g=>g.conds.some(x=>/blank|filled/.test(x.op) || String(x.v==null?"":x.v).trim()!==""))); }
+function alkFilterWin(){
+  const cols=alkFields();
+  const rows=[...(D.tasks||[]).map(r=>({...r,_kind:"task"})), ...(D.workorders||[]).map(r=>({...r,_kind:"wo"}))];
+  condWin({ title:"Filter · Work on the map", subject:"Work", cols, filter:UI.map.workF.cond, rows, noSql:true,
+    onClear:()=>{ UI.map.workF.cond=null; drawAssetWork(); },
+    onApply:(F)=>{ UI.map.workF.cond=F; drawAssetWork(); return true; } });
+}
 UI.map.workMin = (()=>{ try{ return localStorage.getItem("eos_map_work_min")==="1"; }catch{ return false; } })();
-const alkFOn = () => { const F=UI.map.workF; return F.off.size + (F.kind?1:0) + (F.dept?1:0) + (F.mine?1:0) + (F.q.trim()?1:0); };
+const alkFOn = () => { const F=UI.map.workF; return F.off.size + (F.kind?1:0) + (F.dept?1:0) + (F.mine?1:0) + (F.q.trim()?1:0) + (alkCondOn()?1:0); };
 function alkFPass(kind, rec){
   const F=UI.map.workF; if(F.kind && F.kind!==kind) return false;
   if(F.dept && String(rec.department||"")!==F.dept) return false;
   if(F.mine){ const me=ME&&ME.id, ids = kind==="task" ? (rec.labor_ids||[]) : [rec.lead_worker_id, rec.owner_id]; if(!me || !ids.includes(me)) return false; }
   const q=F.q.trim().toLowerCase(); if(q){ const hay = kind==="task" ? `${rec.task_id||""} ${ttl(rec)} ${rec.activity||""} ${rec.street||""} ${rec.labor_names||""}` : `${woNum(rec)} ${rec.project_name||""} ${rec.lead_worker_name||""}`;
     if(!hay.toLowerCase().includes(q) && !alkRefs(rec).some(r=>String(alkRefName(r)).toLowerCase().includes(q))) return false; }
+  if(alkCondOn() && !condMatch(F.cond, alkFields(), {...rec, _kind:kind})) return false;
   return true;
 }
 /* the symbol for a piece of work: the asset layer's own symbol; when that layer is not loaded, the standard one for its name
@@ -24625,7 +24705,7 @@ function alkTlPaint(lg, span, days, nDone){
    their tiles. */
 function alkSig(){
   const F=UI.map.workF;
-  return [D.tasks&&D.tasks.length, D.workorders&&D.workorders.length, ALK.idx?1:0, UI.map.workSince||"", F.kind, F.dept, F.mine?1:0, F.q.trim(), [...F.off].sort().join(","),
+  return [D.tasks&&D.tasks.length, D.workorders&&D.workorders.length, ALK.idx?1:0, UI.map.workSince||"", F.kind, F.dept, F.mine?1:0, F.q.trim(), [...F.off].sort().join(","), F.cond?JSON.stringify(F.cond):"",
     Object.keys(alkIdPos).length, Object.keys(alkGeo).length, (D.gisLayers||[]).length].join("\u0001");
 }
 function drawAssetWork(opt){
@@ -24692,6 +24772,7 @@ function drawAssetWork(opt){
         <div class="alk-seg" role="group" aria-label="Kind of work">${[["","All"],["task","Tasks"],["wo","Work orders"]].map(([k,t])=>`<button type="button" data-alkkind="${k}" class="${F.kind===k?"on":""}" aria-pressed="${F.kind===k}">${t}</button>`).join("")}</div>
         ${dl.length>1?`<select id="alkDept" aria-label="Department"><option value="">Every department</option>${dl.map(d=>`<option value="${esc(d)}"${F.dept===d?" selected":""}>${esc(d)}</option>`).join("")}</select>`:""}
         <label class="alk-ck"><input type="checkbox" id="alkMine"${F.mine?" checked":""}> Only my work</label>
+        <button type="button" class="alk-cond${alkCondOn()?" on":""}" data-alk="cond">${alkCondOn()?"Conditions ✓":"+ Conditions…"}</button>
         <button type="button" class="alk-clear" data-alk="clear"${alkFOn()?"":" hidden"}>Clear the filter</button></div>
       <div class="alk-counts">${countsHTML}</div>
       ${(()=>{ if(!UI.map.workSince) return ""; const m=alkMissing(); return m.rows.length||m.bad ? `<button type="button" class="alk-miss" id="alkMiss">${m.rows.length?`${m.rows.length.toLocaleString()} completed not at a feature — ID not in GIS`:""}${m.bad?`${m.rows.length?" · ":""}${m.bad.toLocaleString()} not looked up`:""}</button>` : ""; })()}
@@ -24706,7 +24787,8 @@ function drawAssetWork(opt){
     lg.addEventListener("click", e=>{ const t=e.target.closest("button"); if(!t) return;
       if(t.dataset.alk==="min"){ UI.map.workMin=!UI.map.workMin; try{ localStorage.setItem("eos_map_work_min", UI.map.workMin?"1":"0"); }catch{} lg.classList.toggle("min", UI.map.workMin); t.setAttribute("aria-expanded", String(!UI.map.workMin)); return; }
       if(t.dataset.alk==="filter"){ UI.map.workFOpen=!UI.map.workFOpen; if(UI.map.workMin){ UI.map.workMin=false; UI.map.workFOpen=true; } return drawAssetWork(); }
-      if(t.dataset.alk==="clear"){ UI.map.workF={ off:new Set(), kind:"", dept:"", mine:false, q:"" }; return drawAssetWork(); }
+      if(t.dataset.alk==="cond") return alkFilterWin();
+      if(t.dataset.alk==="clear"){ UI.map.workF={ off:new Set(), kind:"", dept:"", mine:false, q:"", cond:null }; return drawAssetWork(); }
       if(t.dataset.alkst){ const k=t.dataset.alkst; F.off.has(k) ? F.off.delete(k) : F.off.add(k); return redraw(); }
       if(t.dataset.alkkind!=null){ F.kind=t.dataset.alkkind; return drawAssetWork(); } });
     lg.querySelector("#alkDept")?.addEventListener("change", e=>{ F.dept=e.target.value; drawAssetWork(); });
