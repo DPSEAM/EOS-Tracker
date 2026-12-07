@@ -85,6 +85,17 @@ All EOS development work is tracked as tasks on **WO #385 "EOS Software Developm
 - If a push to `main` is refused, say so plainly, name the branch that holds the work, and write that branch name in the
   task's `next_steps`.
 
+## System documentation kept in step with the system
+
+- The Knowledge Base entry **"Why documents are found where they are"** (`docs.key = document-location-guide`, System docs, level 6)
+  explains how a document gets its place on the map and lists the ingest rules.
+- Its counts and its ingest-rules section rebuild themselves every night (`eos_kb_location_guide_refresh()`, cron job
+  `eos-kb-location-guide`). Never edit those two sections by hand; the next run replaces them.
+- The rest is written by hand. The same nightly run fingerprints the placement functions, the triggers on `documents`,
+  `document_locations` and `document_drawings`, and the two document cron jobs. When any of them changes it opens a task on
+  WO #385 for Eric, naming what changed. If your work changes how a document is placed, update the entry in the same session
+  and finish that task. To watch another function, add its name to the list inside `eos_kb_location_guide_refresh()`.
+
 ## Tools in the repo
 
 - **Opening the app to check a change.** `.claude/harness/eos.js` opens the real `index.html` signed in as a made-up person
