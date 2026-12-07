@@ -11726,6 +11726,7 @@ async function agolRefresh(){
 function agolSignOut(){ agolSave(null); D.gisLayers=null; UI.map.on=new Set(); UI.map.seeded=false; MAPST.applied=false; try{ sessionStorage.removeItem(AGOL_KEY+"_layers_v7"); }catch{} renderMap(); }
 /* fetch JSON from ArcGIS with the session token; refresh once on an expired-token error */
 async function agolFetch(url, retry=true){
+  if(dbIsUrl(url)) return dbQuery(url);     // a layer read from the EOS database (see DBL)
   let tok=agolToken(); if(!tok){ tok=await agolRefresh(); if(!tok) throw Object.assign(new Error("signed out"),{code:"signed_out"}); }
   const r = await fetch(url + (url.includes("?")?"&":"?") + "token=" + encodeURIComponent(tok)).then(r=>r.json());
   if(r && r.error){
@@ -11751,6 +11752,198 @@ const GEOM = {esriGeometryPoint:"point", esriGeometryMultipoint:"point", esriGeo
 const DEFAULT_MINZOOM = { point:14, line:13, polygon:13 };   // v606: points and lines draw from one zoom level further out, the whole city on a desktop screen (points as small dots until GIS_DOT_BELOW)
 const GIS_DOT_BELOW = 15;
 const SYS_FIELD = /^(OBJECTID|FID|FID_|Shape|SHAPE|GlobalID|Creat(or|ionDate)|Edit(or|Date)|last_edited|created_|SymRot|SYMBOLROTATION|Sym_Rotation|Symbol_Rotation)/i;
+/* ═════════ Map layers read from the EOS database (T-27-03579 · T-27-03604) ═════════
+   A layer in the GIS catalog (Administration › GIS Data) is read from the EOS database, not from ArcGIS. It gets the
+   address eosdb://<layer>, and agolFetch / agolPost answer the ArcGIS-style questions sent to that address (where text,
+   map box, distance from a point, object IDs, paging, distinct values, counts, min and max) from the gis_* database
+   functions. So every screen that reads a layer keeps working, and a layer moves over as soon as it is in the catalog.
+   The where text is turned into the structured filter the database checks (it never runs as typed); text that cannot be
+   expressed that way is refused with a plain message. Who may see a layer is decided in the database (gis_can_see). */
+const DBL = { pre:"eosdb://", layers:{} };
+const dbIsUrl = u => typeof u==="string" && u.startsWith(DBL.pre);
+const dbErr = (msg, code) => Object.assign(new Error(msg), { code: code||400 });
+const dbNorm = n => String(n||"").toLowerCase().replace(/[^a-z0-9]+/g,"");
+const DB_ESRI_TYPE = { text:"esriFieldTypeString", integer:"esriFieldTypeInteger", double:"esriFieldTypeDouble", date:"esriFieldTypeDate", timestamp:"esriFieldTypeDate", boolean:"esriFieldTypeSmallInteger" };
+const DB_CLASS_NAME = { boundaries:"Boundaries", reference:"Reference", other:"Other" };
+/* The catalog the person may see → the layer objects the map already expects (what loadGroupLayers builds from ArcGIS). */
+async function dbLoadLayers(){
+  let cat; try{ cat = await rpc("gis_catalog", {}); }catch{ return []; }
+  if(!Array.isArray(cat)) return [];
+  const hier = (D.assetHierarchy && D.assetHierarchy.classes) || null;
+  const className = k => !k ? "Other" : DB_CLASS_NAME[k] || ((hier||[]).find(c=>c.key===k)||{}).name || String(k).replace(/[-_]+/g," ").replace(/\b\w/g, c=>c.toUpperCase());
+  DBL.layers = {};
+  const out = cat.map((c, i) => {
+    const fs = c.fields || [], geometry = c.geometry==="line" || c.geometry==="polygon" ? c.geometry : "point";
+    const keyF = (fs.find(f=>f.name===c.key_field)||{}).name || (fs.find(f=>f.name.toLowerCase()===String(c.key_field||"").toLowerCase())||{}).name || null;
+    const oidF = (fs.find(f=>/^OBJECTID$/i.test(f.name))||{}).name || keyF || c.id_field || "OBJECTID";
+    const idF = (fs.find(f=>f.name===c.id_field)||{}).name || (fs.find(f=>f.name.toLowerCase()===String(c.id_field||"").toLowerCase())||{}).name || null;
+    const shown = fs.filter(f=>f.visible!==false && !SYS_FIELD.test(f.name)).map(f=>f.name);
+    const meta = {}; fs.forEach(f=>{ meta[f.name] = { type:DB_ESRI_TYPE[f.type]||"esriFieldTypeString", alias:f.alias||f.name, domain:null, editable:false, length:null, nullable:true }; });
+    const l = { name:c.layer, item_title:c.title||c.layer, item_id:"eosdb", layer_index:0, service_url:DBL.pre+encodeURIComponent(c.layer), geometry,
+      feature_class:className(c.class_key), display_field:idF && !SYS_FIELD.test(idF) ? idF : null,
+      popup_fields:shown.slice(0,12), all_fields:shown, num_fields:fs.filter(f=>(f.type==="integer"||f.type==="double") && !SYS_FIELD.test(f.name)).map(f=>f.name),
+      field_meta:meta, oid_field:oidF, has_attachments:false, rot_hint:null, rot_fields:[], can_update:false,
+      min_zoom:DEFAULT_MINZOOM[geometry], default_on:false, street:false, db:true, id_field:idF, key_field:keyF, is_asset:!!c.is_asset, asset_type:c.asset_type||null, bbox:c.bbox||null, feature_count:c.features||0 };
+    DBL.layers[c.layer] = { layer:c.layer, fields:fs, oid:oidF, key:keyF, id:idF, geometry, ts:fs.filter(f=>f.type==="timestamp"||f.type==="date").map(f=>f.name) };
+    return l;
+  });
+  out.sort((a,b)=>a.feature_class.localeCompare(b.feature_class) || layerLabel(a).localeCompare(layerLabel(b)));
+  const perClass = {}; out.forEach(l=>{ const i = perClass[l.feature_class] = (perClass[l.feature_class]??-1)+1; l.style = defaultSym(l, i); });
+  return out;
+}
+/* ── where text → structured filter ───────────────────────────────────────────────────────── */
+function dbTok(s){
+  const t = []; let i = 0;
+  while(i < s.length){
+    const c = s[i];
+    if(/\s/.test(c)){ i++; continue; }
+    if(c === "'"){ let j = i+1, v = ""; for(;;){ if(j >= s.length) throw dbErr("The filter has an unclosed quote"); if(s[j]==="'"){ if(s[j+1]==="'"){ v += "'"; j += 2; continue; } break; } v += s[j++]; } t.push({k:"str", v}); i = j+1; continue; }
+    const prev = t[t.length-1];
+    if(/[0-9]/.test(c) || (c==="-" && /[0-9]/.test(s[i+1]||"") && (!prev || prev.k==="op" || prev.k==="(" || prev.k===",")) ){ const m = /^-?\d+(\.\d+)?/.exec(s.slice(i)); t.push({k:"num", v:m[0]}); i += m[0].length; continue; }
+    if(c==="(" || c===")" || c===","){ t.push({k:c}); i++; continue; }
+    const op = /^(<>|!=|<=|>=|=|<|>)/.exec(s.slice(i)); if(op){ t.push({k:"op", v:op[0]}); i += op[0].length; continue; }
+    const id = /^[A-Za-z_][A-Za-z0-9_.]*/.exec(s.slice(i));
+    if(id){ const w = id[0], u = w.toUpperCase(); t.push(["AND","OR","NOT","IN","LIKE","IS","NULL"].includes(u) ? {k:"kw", v:u} : {k:"id", v:w}); i += w.length; continue; }
+    throw dbErr(`The filter uses something this layer cannot read: “${s.slice(i, i+12)}”`);
+  }
+  return t;
+}
+const DB_OPS = { "=":"eq", "<>":"ne", "!=":"ne", "<":"lt", "<=":"le", ">":"gt", ">=":"ge" };
+/* returns { never:true } for a filter nothing can match, else { filter:[...] } */
+function dbWhere(meta, text){
+  const s = String(text||"").trim();
+  if(!s || s==="1=1") return { filter:[] };
+  const toks = dbTok(s); let p = 0;
+  const peek = () => toks[p], next = () => toks[p++];
+  const isKw = v => peek() && peek().k==="kw" && peek().v===v;
+  const field = name => { const n = String(name).split(".").pop().toLowerCase(); const f = meta.fields.find(x=>x.name.toLowerCase()===n); if(!f) throw dbErr(`This layer has no field called ${name}`); return f; };
+  const operand = () => {
+    const t = next(); if(!t) throw dbErr("The filter ends too soon");
+    if(t.k==="id"){
+      if(peek() && peek().k==="("){ const fn = t.v.toUpperCase(); if(!["UPPER","LOWER","TRIM","LTRIM","RTRIM"].includes(fn)) throw dbErr(`The filter uses ${t.v}(), which this layer cannot read`); next(); const inner = operand(); if(!peek()||peek().k!==")") throw dbErr("The filter is missing a )"); next(); return inner; }
+      if((t.v.toLowerCase()==="date"||t.v.toLowerCase()==="timestamp") && peek() && peek().k==="str") return { lit:next().v, str:true };
+      return { f:field(t.v) };
+    }
+    if(t.k==="str") return { lit:t.v, str:true };
+    if(t.k==="num") return { lit:t.v };
+    throw dbErr("The filter could not be read");
+  };
+  const lits = (a, op, b) => { const x = a.str ? a.lit : +a.lit, y = b.str ? b.lit : +b.lit; return op==="eq" ? x==y : op==="ne" ? x!=y : op==="lt" ? x<y : op==="le" ? x<=y : op==="gt" ? x>y : x>=y; };
+  const primary = () => {
+    const t = peek(); if(!t) throw dbErr("The filter ends too soon");
+    if(t.k==="kw" && t.v==="NOT") throw dbErr("A filter with NOT (…) cannot be read by this layer yet");
+    if(t.k==="("){ next(); const n = orExpr(); if(!peek()||peek().k!==")") throw dbErr("The filter is missing a )"); next(); return n; }
+    const a = operand();
+    if(peek() && peek().k==="op"){
+      const op = DB_OPS[next().v], b = operand();
+      if(a.f && b.f) throw dbErr("A filter that compares two fields cannot be read by this layer yet");
+      if(!a.f && !b.f) return { t: lits(a, op, b) ? "true" : "false" };
+      const swap = { eq:"eq", ne:"ne", lt:"gt", le:"ge", gt:"lt", ge:"le" };
+      const fld = a.f || b.f, lit = a.f ? b : a, o = a.f ? op : swap[op];
+      return { t:"cond", c:{ f:fld.name, op:o, v:lit.lit } };
+    }
+    if(!a.f) throw dbErr("The filter could not be read");
+    let neg = false; if(isKw("NOT")){ next(); neg = true; }
+    if(isKw("LIKE")){
+      next(); const pat = next(); if(!pat || pat.k!=="str") throw dbErr("LIKE needs a quoted pattern");
+      const v = pat.v;
+      if(!/[%]/.test(v)) return { t:"cond", c:{ f:a.f.name, op:neg?"ne":"eq", v } };
+      if(neg) throw dbErr("NOT LIKE cannot be read by this layer yet");
+      if(/^[^%]+%$/.test(v)) return { t:"cond", c:{ f:a.f.name, op:"sw", v:v.slice(0,-1) } };
+      if(/^%[^%]+%$/.test(v)) return { t:"cond", c:{ f:a.f.name, op:"has", v:v.slice(1,-1) } };
+      throw dbErr("That search pattern cannot be read by this layer yet");
+    }
+    if(isKw("IN")){
+      next(); if(!peek()||peek().k!=="(") throw dbErr("IN needs a list in ( )"); next();
+      const vals = []; for(;;){ const x = next(); if(!x || (x.k!=="str" && x.k!=="num")) throw dbErr("The IN list could not be read"); vals.push(x.v); const y = next(); if(y && y.k===",") continue; if(y && y.k===")") break; throw dbErr("The IN list is missing a )"); }
+      if(neg) return { t:"and", items: vals.map(v=>({ t:"cond", c:{ f:a.f.name, op:"ne", v } })) };
+      return { t:"cond", c:{ f:a.f.name, op:"in", v:vals } };
+    }
+    if(isKw("IS")){ next(); let n2 = false; if(isKw("NOT")){ next(); n2 = true; } if(!isKw("NULL")) throw dbErr("IS needs NULL"); next(); return { t:"cond", c:{ f:a.f.name, op: n2 ? "full" : "empty" } }; }
+    throw dbErr("The filter could not be read");
+  };
+  const andExpr = () => { const items = [primary()]; while(isKw("AND")){ next(); items.push(primary()); } return items.length>1 ? { t:"and", items } : items[0]; };
+  const orExpr = () => { const items = [andExpr()]; while(isKw("OR")){ next(); items.push(andExpr()); } return items.length>1 ? { t:"or", items } : items[0]; };
+  const tree = orExpr(); if(p < toks.length) throw dbErr("The filter has something after its end that could not be read");
+  // simplify the true / false literals, then write the database filter
+  const simp = n => { if(n.t==="and"){ const it = n.items.map(simp); if(it.some(x=>x.t==="false")) return {t:"false"}; const k = it.filter(x=>x.t!=="true"); return !k.length ? {t:"true"} : k.length===1 ? k[0] : {t:"and", items:k}; }
+    if(n.t==="or"){ const it = n.items.map(simp); if(it.some(x=>x.t==="true")) return {t:"true"}; const k = it.filter(x=>x.t!=="false"); return !k.length ? {t:"false"} : k.length===1 ? k[0] : {t:"or", items:k}; } return n; };
+  const out = n => n.t==="cond" ? [n.c] : n.t==="and" ? n.items.flatMap(out) : n.t==="or" ? [{ or: n.items.map(out) }] : [];
+  const r = simp(tree);
+  return r.t==="false" ? { never:true } : { filter: out(r) };
+}
+/* ── GeoJSON → ArcGIS JSON geometry ─────────────────────────────────────────────────────────── */
+function dbEsriGeom(g){
+  if(!g) return null;
+  const sr = { wkid:4326 };
+  if(g.type==="Point") return { x:g.coordinates[0], y:g.coordinates[1], spatialReference:sr };
+  if(g.type==="MultiPoint") return { points:g.coordinates, spatialReference:sr };
+  if(g.type==="LineString") return { paths:[g.coordinates], spatialReference:sr };
+  if(g.type==="MultiLineString") return { paths:g.coordinates, spatialReference:sr };
+  if(g.type==="Polygon") return { rings:g.coordinates, spatialReference:sr };
+  if(g.type==="MultiPolygon") return { rings:g.coordinates.flat(), spatialReference:sr };
+  return null;
+}
+/* ── answer one ArcGIS-style request from the database ──────────────────────────────────────── */
+async function dbQuery(url, extra){
+  const u = url.slice(DBL.pre.length), q = u.indexOf("?"), path = (q<0 ? u : u.slice(0,q)).split("/").filter(Boolean), qs = q<0 ? "" : u.slice(q+1);
+  const prm = new URLSearchParams(qs); Object.entries(extra||{}).forEach(([k,v])=>prm.set(k, String(v)));
+  const name = decodeURIComponent(path[0]||""), meta = DBL.layers[name];
+  if(!meta) throw dbErr("That layer is not in the map layers you can see", 404);
+  const op = path[path.length-1];
+  if(op==="applyEdits") throw dbErr("Editing is not available for layers read from the EOS database yet", 403);
+  if(op==="attachments" || /^attachments$/.test(path[path.length-1]||"")) return { attachmentInfos:[] };
+  if(op!=="query") return { name:meta.layer, type:"Feature Layer", fields:meta.fields.map(f=>({ name:f.name, alias:f.alias||f.name, type:DB_ESRI_TYPE[f.type]||"esriFieldTypeString" })), objectIdField:meta.oid };
+  const p = k => prm.get(k), asGeo = p("f")==="geojson" || p("f")==="pgeojson";
+  const w = dbWhere(meta, p("where")||"1=1");
+  const empty = () => asGeo ? { type:"FeatureCollection", features:[], exceededTransferLimit:false } : { features:[], exceededTransferLimit:false };
+  if(w.never) return p("returnCountOnly")==="true" ? { count:0 } : empty();
+  const byName = n => { const x = String(n).trim().toLowerCase(); return meta.fields.find(f=>f.name.toLowerCase()===x); };
+  let bbox = null, near = null;
+  const g = p("geometry");
+  if(g){
+    if(g.trim().startsWith("{")){ const j = JSON.parse(g); const m = +(p("distance")||1) * (/Kilometer/i.test(p("units")||"") ? 1000 : /Foot|Feet/i.test(p("units")||"") ? .3048 : /Mile/i.test(p("units")||"") ? 1609.344 : 1);
+      if(j.xmin!=null) bbox = [j.xmin, j.ymin, j.xmax, j.ymax]; else near = { lng:+j.x, lat:+j.y, meters:m }; }
+    else { const a = g.split(",").map(Number); if(a.length===4 && a.every(isFinite)) bbox = a; else if(a.length===2 && a.every(isFinite)) near = { lng:a[0], lat:a[1], meters:+(p("distance")||1) }; else throw dbErr("The map area could not be read"); }
+  }
+  let filter = w.filter.slice(), keys = null;
+  const ids = (p("objectIds")||"").split(",").map(s=>s.trim()).filter(Boolean);
+  if(ids.length){ if(meta.oid && meta.oid===meta.key) keys = ids; else filter.push({ f:meta.oid, op:"in", v:ids }); }
+  // counts, distinct values and ranges
+  if(p("returnCountOnly")==="true" && !bbox && !near && !keys){ const n = await rpc("gis_count", { p_layer:name, p_filter:filter.length?filter:null }); return { count:+n||0 }; }
+  if(p("returnDistinctValues")==="true"){ const f = byName((p("outFields")||"").split(",")[0]); if(!f) throw dbErr("That field is not in this layer");
+    const vals = await rpc("gis_distinct", { p_layer:name, p_field:f.name, p_filter:filter.length?filter:null, p_limit:+(p("resultRecordCount")||200) });
+    return { features:(vals||[]).map(v=>({ attributes:{ [f.name]:v } })) }; }
+  if(p("outStatistics")){
+    let st; try{ st = JSON.parse(p("outStatistics")); }catch{ throw dbErr("The statistics could not be read"); }
+    const attrs = {}; const done = {};
+    for(const s of st){ const f = byName(s.onStatisticField); if(!f) throw dbErr("That field is not in this layer"); const t = String(s.statisticType||"").toLowerCase();
+      if(!["min","max","count"].includes(t)) throw dbErr(`${t} cannot be worked out for this layer yet`);
+      const r = done[f.name] || (done[f.name] = await rpc("gis_range", { p_layer:name, p_field:f.name, p_filter:filter.length?filter:null }));
+      attrs[s.outStatisticFieldName||`${t}_${f.name}`] = r[t]; }
+    return { features:[{ attributes:attrs }] };
+  }
+  // the features
+  let fields = null; const of = (p("outFields")||"*").trim();
+  if(of!=="*" && of!==""){ fields = [...new Set(of.split(",").map(byName).filter(Boolean).map(f=>f.name))]; if(!fields.length) fields = [meta.oid]; }
+  const geom = p("returnGeometry")!=="false" && p("returnIdsOnly")!=="true";
+  const off = p("maxAllowableOffset") ? +p("maxAllowableOffset") : 0;
+  const zoom = off>0 ? Math.max(0, Math.min(22, Math.round(Math.log2(156543.034*0.735*0.75/111320/off)))) : null;
+  let order = null, desc = false; const ob = (p("orderByFields")||"").split(",")[0].trim();
+  if(ob){ const m = /^(\S+)(?:\s+(ASC|DESC))?$/i.exec(ob); const f = m && byName(m[1]); if(f){ order = f.name; desc = /DESC/i.test(m[2]||""); } }
+  const lim = Math.min(+(p("resultRecordCount")||2000) || 2000, 20000);
+  const gj = await rpc("gis_query", { p_layer:name, p_filter:filter.length?filter:null, p_bbox:bbox, p_near:near, p_keys:keys, p_fields:fields, p_geom:geom, p_zoom:zoom, p_offset:+(p("resultOffset")||0)||0, p_limit:lim, p_order:order, p_desc:desc });
+  const idf = typeof astIdField==="function" ? astIdField() : "ASSET_ID";
+  const feats = (gj.features||[]).map(f=>{
+    const pr = f.properties || {};
+    meta.ts.forEach(n=>{ if(typeof pr[n]==="string"){ const d = Date.parse(pr[n]); if(!isNaN(d)) pr[n] = d; } });     // ArcGIS sends dates as milliseconds
+    if(idf && !(idf in pr)){ const k = Object.keys(pr).find(x=>x.toLowerCase()===idf.toLowerCase()); if(k) pr[idf] = pr[k]; }   // the field the app looks for, whatever case the layer spells it
+    return { geometry:f.geometry, properties:pr, id:f.id };
+  });
+  if(p("returnIdsOnly")==="true") return { objectIdFieldName:meta.oid, objectIds:feats.map(f=>f.properties[meta.oid]) };
+  if(asGeo) return { type:"FeatureCollection", features:feats.map(f=>({ type:"Feature", id:f.id, geometry:f.geometry, properties:f.properties })), exceededTransferLimit:!!gj.exceededTransferLimit };
+  return { objectIdFieldName:meta.oid, features:feats.map(f=>({ attributes:f.properties, geometry:geom ? dbEsriGeom(f.geometry) : undefined })), exceededTransferLimit:!!gj.exceededTransferLimit };
+}
 const CAT_PALETTE = ["#1f77b4","#ff7f0e","#2ca02c","#d62728","#9467bd","#8c564b","#e377c2","#7f7f7f","#bcbd22","#17becf","#393b79","#ad494a","#637939","#8c6d31","#7b4173","#3182bd","#e6550d","#31a354","#756bb1","#636363"];
 const RAMPS = {
   blues:   ["#deebf7","#c6dbef","#9ecae1","#6baed6","#4292c6","#2171b5","#08519c"],
@@ -12145,6 +12338,9 @@ async function loadGis(){
          D.gisLayers = all.filter(l => (D.gisAccess[l.name] ?? D.gisAccessDefault) <= LEVEL()); D.gisHidden = all.length - D.gisLayers.length; ui.state="ready"; }
     catch(e){ D.gisLayers=[]; ui.state = e.code==="signed_out" ? "signed_out" : (e.code===403||e.code===400 ? "not_member" : "error"); ui.lastError=e.message; }
   }
+  // layers in the EOS GIS catalog are read from the database; an ArcGIS layer of the same name steps aside
+  { const dbl = await dbLoadLayers(); ui.agolState = ui.state;
+    if(dbl.length){ const have = new Set(dbl.map(l=>dbNorm(l.name))); D.gisLayers = [...dbl, ...(D.gisLayers||[]).filter(l=>!have.has(dbNorm(l.name)))]; ui.state = "ready"; } }
   if(!ui.seeded && ui.state==="ready"){ ui.seeded=true; if(!mapStateApply()) mapStartApply(); }
   $("#cnt-map").textContent = ui.state==="ready" ? (D.gisLayers.length||"–") : (ui.state==="signed_out"?"🔒":"–");
 }
@@ -12425,6 +12621,7 @@ function renderMap(){
           ${(ui.aiWhere||{})[l.name]?(()=>{ const tb=(ui.aiSrc||{})[l.name]==="table", n = tb ? (UI.gtb.layer===l.name && UI.gtb.countFor===ui.aiWhere[l.name] ? UI.gtb.count : null) : UI.gai.shownCount;
             return `<div class="gai-flt" title="${esc(ui.aiWhere[l.name])}">${tb?"Filtered":"Filtered by Ask AI"}${n!=null?` · ${n.toLocaleString()} shown`:""}<button type="button" data-gai-clr="${tb?"table":"1"}" data-ly-clr="${esc(l.name)}" title="Show the whole layer again" aria-label="Remove the filter">✕</button></div>`; })():""}
           ${ui.openStyle===l.name?styleEditor(l):""}${ui.on.has(l.name)?legendHTML(l):""}`).join("")}${!closed && fc===sClass ? streetRows() : ""}</div>`; }).join("")}
+    ${ui.agolState && ui.agolState!=="ready" && ui.agolState!=="unconfigured" ? `<div class="muted" style="padding:8px 12px;font-size:var(--fs-xs)">${ui.agolState==="signed_out" ? `More City layers are still in ArcGIS. <a href="#" id="gisSignIn2">Sign in to ArcGIS</a> to add them.` : "The ArcGIS layers could not be read right now."}</div>` : ""}
     ${D.gisHidden ? `<div class="muted" style="padding:4px 12px;font-size:var(--fs-xs)">${D.gisHidden} layer${D.gisHidden===1?"":"s"} in the group not shown at level ${LEVEL()}</div>` : ""}
     ${ui.state==="ready" && !layers.length ? `<div class="empty"><h3>${D.gisHidden?"No layers at your tier":"The map group is empty"}</h3><p>No feature layers are shared to ${ui.groupTitle?`<b>${esc(ui.groupTitle)}</b>`:"the ArcGIS Online group"} yet.</p></div>` : ""}`;
   const gate = gisGate();
@@ -12487,6 +12684,7 @@ function renderMap(){
 
   // wire the gate, if shown
   $("#gisSignIn")?.addEventListener("click", agolSignIn);
+  $("#gisSignIn2")?.addEventListener("click", e=>{ e.preventDefault(); agolSignIn(); });
   $("#content").querySelectorAll("#gisSignOut").forEach(a=>a.addEventListener("click",e=>{ e.preventDefault(); agolSignOut(); }));
   $("#gisRetry")?.addEventListener("click", e=>{ e.preventDefault(); D.gisLayers=null; UI.map.authError=null; renderMap(); });
   // wire the panel
@@ -20244,6 +20442,7 @@ function docStCtl(d, ctx){
    an asset ID written on the drawing. Suggested for review: owner name = a parcel's owner, a map-lot that only matches a
    parcel's base number, and points/lines inside each attached parcel. Confirmed and removed links are never changed by a run. */
 async function agolPost(url, params, retry=true){
+  if(dbIsUrl(url)) return dbQuery(url, params);
   let tok=agolToken(); if(!tok){ tok=await agolRefresh(); if(!tok) throw Object.assign(new Error("signed out"),{code:"signed_out"}); }
   const body=new URLSearchParams({...params, f:"json", token:tok});
   const r=await fetch(url,{method:"POST", body, headers:{"Content-Type":"application/x-www-form-urlencoded"}}).then(r=>r.json());
