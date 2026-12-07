@@ -2923,6 +2923,13 @@ html .kg .kg-cfind input[type="text"],html .kg .kg-cfind input{-webkit-appearanc
 .dcm-row:hover{background:var(--panel-2)}
 .dcm-row label{display:flex;gap:6px;align-items:center;cursor:pointer;font-size:var(--fs-sm)}
 .dcm-fixed{font-size:var(--fs-sm);font-weight:var(--fw-semibold)}
+/* v652: a shown column is dragged to reorder it */
+.dcm-row[draggable="true"]{cursor:grab}
+.dcm-drag{font-style:normal;color:var(--ink-3);opacity:0;padding:0 2px;line-height:1}
+.dcm-row:hover .dcm-drag,.dcm-drg .dcm-drag{opacity:1}
+.dcm-drg{opacity:.5}
+.dcm-over{box-shadow:inset 0 2px 0 0 var(--accent)}
+
 .dcm-s,.dcm-m{background:none;border:1px solid transparent;border-radius:var(--radius-sm);padding:0 5px;font:inherit;font-size:var(--fs-2xs);color:var(--ink-3);cursor:pointer}
 .dcm-s:hover,.dcm-m:hover:not(:disabled){border-color:var(--line);color:var(--ink)}
 .dcm-s.on{background:var(--accent);color:var(--accent-ink,#fff)}
@@ -7154,7 +7161,7 @@ const SUPABASE_URL = "https://llwqcwrkbyniffjnwxym.supabase.co";
 const SUPABASE_KEY = "sb_publishable__C_oTzvucxF358-DZxmdWQ_crk-17yr";
 const MAILBOX = "dpseam@beverlyma.gov";   // the EOS inbox: Gmail links open this account; correction emails go here
 /* v235 (#01537): a snapped record runs as a "pane", a copy of EOS in a frame of the main page that shows one record.
-   The pane borrows the main page's sign-in, and leaves timers, polling and the idle sign-out to the main page. */
+const BUILD = "v652 · 2026-12-07";
 const PANE = (()=>{ try{ return window.parent!==window && !!new URLSearchParams(location.search).get("pane") && window.parent.location.origin===location.origin; }catch{ return false; } })();
 if(PANE) document.documentElement.classList.add("pane");
 if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.documentElement.classList.add("pane-nav");   // v315: a work-space window that holds the main navigation
@@ -7375,6 +7382,7 @@ const UM_KEYS = { theme:"eos_theme", accent:"eos_accent", accent_custom:"eos_acc
 const umOn = () => !!(ME && ME.view_as_by);
 function eosPrefGet(k){ try{ const o=JSON.parse(sessionStorage.getItem("eos_um_ui")||"null"); if(o && o[k]!=null) return o[k]; }catch{} try{ return localStorage.getItem(k); }catch{ return null; } }
 function eosPrefsCur(){ const p={ theme:eosPrefGet("eos_theme")||"light", accent:eosPrefGet("eos_accent")||"blue" }, c=eosPrefGet("eos_accent_custom"); if(p.accent==="custom" && c) p.accent_custom=c;
+  try{ p.cols=tblColsAllStored(); }catch{}
   p.tips=eosPrefGet("eos_tips")!=="0"; p.tipsadd=eosPrefGet("eos_tips_add")==="1"; p.glow=eosPrefGet("eos_glow")==="1"; p.gcursor=eosPrefGet("eos_gcursor")==="1"; const cc=eosPrefGet("eos_gcursor_color"); if(cc) p.gcursor_color=cc; return p; }   // v483: Glow look and glowing cursor travel with the person
 function eosPrefsSave(){ if(!ME) return; try{ if(!umOn()) localStorage.setItem("eos_prefs_owner", ME.id); }catch{} rpc("eos_set_my_profile",{p_patch:{ui_prefs:eosPrefsCur()}, p_for:ME.id}).catch(()=>{}); }
 /* v483: Glow look (html[data-glow=on]) and the glowing cursor (html[data-gcursor=on], colour --gcursor), per person */
@@ -7404,7 +7412,7 @@ function eosPrefsSync(){
   if(umOn()){ const o={ eos_theme:(u&&u.theme)||"light", eos_accent:(u&&u.accent)||"blue", eos_glow:u&&u.glow?"1":"0", eos_gcursor:u&&u.gcursor?"1":"0", eos_tips:u&&u.tips===false?"0":"1", eos_tips_add:u&&u.tipsadd?"1":"0" }; if(u&&u.accent_custom) o.eos_accent_custom=u.accent_custom; if(u&&u.gcursor_color) o.eos_gcursor_color=u.gcursor_color; try{ sessionStorage.setItem("eos_um_ui", JSON.stringify(o)); }catch{} }
   else { try{ sessionStorage.removeItem("eos_um_ui"); }catch{}
     if(u){ try{ localStorage.setItem("eos_theme", u.theme||"light"); localStorage.setItem("eos_accent", u.accent||"blue"); if(u.accent_custom) localStorage.setItem("eos_accent_custom", u.accent_custom);
-      localStorage.setItem("eos_glow", u.glow?"1":"0"); localStorage.setItem("eos_gcursor", u.gcursor?"1":"0"); localStorage.setItem("eos_tips", u.tips===false?"0":"1"); localStorage.setItem("eos_tips_add", u.tipsadd?"1":"0"); if(u.gcursor_color) localStorage.setItem("eos_gcursor_color", u.gcursor_color); }catch{} }
+      localStorage.setItem("eos_glow", u.glow?"1":"0"); localStorage.setItem("eos_gcursor", u.gcursor?"1":"0"); localStorage.setItem("eos_tips", u.tips===false?"0":"1"); localStorage.setItem("eos_tips_add", u.tipsadd?"1":"0"); if(u.gcursor_color) localStorage.setItem("eos_gcursor_color", u.gcursor_color); }catch{} try{ tblColsRestore(u.cols); }catch{} }
     else { let own=null; try{ own=localStorage.getItem("eos_prefs_owner"); }catch{}
       if(!own || own===ME.id) eosPrefsSave();   // first time: keep this browser's choice with the person
       else { try{ localStorage.setItem("eos_theme","light"); localStorage.setItem("eos_accent","blue"); localStorage.removeItem("eos_accent_custom"); }catch{} eosPrefsSave(); } } }   // someone else's colours on a shared computer: start from the defaults
@@ -19030,7 +19038,14 @@ const TBL_COLS = {};
 function tblColsReg(key, spec){ TBL_COLS[key] = Object.assign({store:`eos_cols_${key}`, fixed:null, repaint:null, btnSel:""}, spec); }
 const tblColsSpec = key => TBL_COLS[key] || {cat:[], def:[], store:`eos_cols_${key}`};
 function tblColsGet(key){ const s=tblColsSpec(key); try{ const a=JSON.parse(localStorage.getItem(s.store)||"null"); if(Array.isArray(a)) return a; }catch{} return (s.def||[]).slice(); }
-function tblColsSet(key, a){ const s=tblColsSpec(key); try{ localStorage.setItem(s.store, JSON.stringify(a)); }catch{} }
+function tblColsSet(key, a){ const s=tblColsSpec(key); try{ localStorage.setItem(s.store, JSON.stringify(a)); }catch{} tblColsSaveSoon(); }
+/* v652: the columns a person picked follow them to their phone and back, by riding along in
+   ui_prefs on their person record. localStorage stays the fast local copy. */
+let _tblColsT = null;
+function tblColsSaveSoon(){ clearTimeout(_tblColsT); _tblColsT = setTimeout(()=>{ try{ eosPrefsSave(); }catch{} }, 900); }
+function tblColsAllStored(){ const out={}; Object.keys(TBL_COLS).forEach(k=>{ try{ const raw=localStorage.getItem(TBL_COLS[k].store); if(raw) out[k]=JSON.parse(raw); }catch{} }); return out; }
+function tblColsRestore(cols){ if(!cols || typeof cols!=="object") return;
+  Object.keys(cols).forEach(k=>{ const s=TBL_COLS[k]; if(s && Array.isArray(cols[k])){ try{ localStorage.setItem(s.store, JSON.stringify(cols[k])); }catch{} } }); }
 function tblColsOn(key){ const cat=tblColsSpec(key).cat||[]; return tblColsGet(key).map(k=>cat.find(c=>c.k===k)).filter(Boolean); }
 const tblColVal = (c,d) => c.v ? c.v(d) : d[c.k];
 const tblColW = c => c.w || (c.num||c.mono ? 90 : c.date ? 105 : c.t==="bool" ? 80 : 0);
@@ -19047,13 +19062,12 @@ function tblColMenu(key, btn){
   if(document.getElementById("lkPop")){ lkClosePop(); return; }
   const s=tblColsSpec(key), cat=s.cat||[], m=document.createElement("div");
   m.id="lkPop"; m.className="exp-menu lk-pop doc-colpop";
-  const paint=()=>{ const ui=s.ui?s.ui():{}, on=tblColsGet(key),
+  const paint=()=>{ const on=tblColsGet(key),
       list=[...on.map(k=>cat.find(c=>c.k===k)).filter(Boolean), ...cat.filter(c=>!on.includes(c.k))];
-    const srt=(k,dir)=>`<button type="button" class="dcm-s${ui.sort===k&&ui.dir===dir?" on":""}" data-srt="${esc(k)}" data-dir="${dir}" title="Sort ${dir>0?"A → Z":"Z → A"}">${dir>0?"A→Z":"Z→A"}</button>`;
-    m.innerHTML=`<div class="exp-s">Columns <small class="muted">· tick to show, ↑ ↓ to move</small></div>
-      ${s.fixed?`<div class="dcm-row dcm-fixed"><span>${esc(s.fixed.label)}</span><span class="grow"></span>${srt(s.fixed.k,1)}${srt(s.fixed.k,-1)}</div>`:""}
-      ${list.map(c=>{ const i=on.indexOf(c.k); return `<div class="dcm-row"><label><input type="checkbox" data-col="${esc(c.k)}"${i>=0?" checked":""}> ${esc(c.label)}</label><span class="grow"></span>
-        ${i>=0?`<button type="button" class="dcm-m" data-up="${esc(c.k)}" ${i===0?"disabled":""} title="Move left">↑</button><button type="button" class="dcm-m" data-dn="${esc(c.k)}" ${i===on.length-1?"disabled":""} title="Move right">↓</button>`:""}${srt(c.k,1)}${srt(c.k,-1)}</div>`; }).join("")}
+    /* v652: the title and nothing else, then the fields, then Reset and Done. A shown column
+       is dragged to reorder it — sorting is the column header's job, not this card's. */
+    m.innerHTML=`<div class="exp-s">Manage columns</div>
+      ${list.map(c=>{ const i=on.indexOf(c.k); return `<div class="dcm-row${i>=0?" dcm-on":""}"${i>=0?` draggable="true" data-row="${esc(c.k)}" title="Drag to reorder"`:""}><label><input type="checkbox" data-col="${esc(c.k)}"${i>=0?" checked":""}> ${esc(c.label)}</label><span class="grow"></span>${i>=0?`<i class="dcm-drag" aria-hidden="true">⠿</i>`:""}</div>`; }).join("")}
       <div class="wf-foot"><button type="button" class="lnk" data-reset>Reset to default</button><button type="button" class="tbtn" data-done>Done</button></div>`; };
   paint(); document.body.appendChild(m);
   const place=()=>{ const r=btn.getBoundingClientRect(); m.style.top=(r.bottom+window.scrollY+4)+"px"; m.style.left=(Math.max(8, Math.min(r.right-m.offsetWidth, window.innerWidth-m.offsetWidth-8))+window.scrollX)+"px"; }; place();
@@ -19061,9 +19075,17 @@ function tblColMenu(key, btn){
   m.addEventListener("click", e=>{ const t=e.target.closest("button"); if(!t) return; e.stopPropagation(); let on=tblColsGet(key);
     if(t.dataset.done!==undefined){ lkClosePop(); return; }
     if(t.dataset.reset!==undefined){ tblColsSet(key, (s.def||[]).slice()); }
-    else if(t.dataset.srt){ const u=s.ui?s.ui():null; if(u){ u.sort=t.dataset.srt; u.dir=+t.dataset.dir; } }
-    else if(t.dataset.up || t.dataset.dn){ const k=t.dataset.up||t.dataset.dn, i=on.indexOf(k), j=i+(t.dataset.up?-1:1); if(i<0||j<0||j>=on.length) return; [on[i],on[j]]=[on[j],on[i]]; tblColsSet(key,on); }
     paint(); redraw(); });
+  /* drag a shown column up or down the list to change the order of the columns */
+  let drag=null;
+  m.addEventListener("dragstart", e=>{ const r=e.target.closest(".dcm-row[data-row]"); if(!r) return; drag=r.dataset.row; r.classList.add("dcm-drg"); try{ e.dataTransfer.effectAllowed="move"; e.dataTransfer.setData("text/plain", drag); }catch{} });
+  m.addEventListener("dragend", ()=>{ drag=null; m.querySelectorAll(".dcm-drg,.dcm-over").forEach(x=>x.classList.remove("dcm-drg","dcm-over")); });
+  m.addEventListener("dragover", e=>{ const r=e.target.closest(".dcm-row[data-row]"); if(!drag || !r || r.dataset.row===drag) return; e.preventDefault();
+    m.querySelectorAll(".dcm-over").forEach(x=>x.classList.remove("dcm-over")); r.classList.add("dcm-over"); });
+  m.addEventListener("drop", e=>{ const r=e.target.closest(".dcm-row[data-row]"); if(!drag || !r) return; e.preventDefault();
+    const on=tblColsGet(key), from=on.indexOf(drag), to=on.indexOf(r.dataset.row);
+    if(from<0 || to<0 || from===to){ drag=null; return; }
+    on.splice(to, 0, on.splice(from,1)[0]); tblColsSet(key,on); drag=null; paint(); redraw(); });
   m.addEventListener("change", e=>{ const cb=e.target.closest("[data-col]"); if(!cb) return;
     const on=tblColsGet(key).filter(k=>k!==cb.dataset.col); if(cb.checked) on.push(cb.dataset.col);
     tblColsSet(key,on); paint(); redraw(); });
@@ -22021,8 +22043,8 @@ const joinL = a => (a || []).filter(Boolean).join("; ");
 /* Column sets: [header, field-or-function]. A column that is empty on every exported row is dropped,
    so fields hidden at the viewer's level never appear as blank columns. */
 const EXPORT_COLS = {
-  users: [["Person","full_name"],["Email","auth_email"],["Job","role_title"],["Department","department"],["Title","title"],
-    ["Access profile","profile_name"],["Profile from",l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The job":""],
+  users: [["Person","full_name"],["Email","auth_email"],["Role","role_title"],["Department","department"],["Title","title"],
+    ["Security profile","profile_name"],["Profile from",l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The role":""],
     ["Data tier",l=>l.tier?tierLabel(l.tier):""],["Can sign in",l=>l.login_enabled?"Yes":"No"],["Blocked",l=>l.banned?"Yes":""],
     ["Confirmed",l=>l.confirmed?"Yes":"No"],["Last sign-in",l=>day10(l.last_sign_in_at)],["Last seen",l=>day10(l.last_seen_at)],
     ["Edits (30d)","edits_30d"],["Extra permissions",l=>(l.extra_grants||[]).length||""]],
@@ -30837,7 +30859,7 @@ function permSetsHTML(){
   const head=sets.map(s=>`<th class="ps-h" data-ps="${esc(s.id)}"><b>${esc(s.name)}</b><small>${s.people_count||0} ${s.people_count===1?"person":"people"} · ${s.role_count||0} job${s.role_count===1?"":"s"}</small><span class="ps-a"><button type="button" class="lnk" data-psren="${esc(s.id)}" title="Rename">Rename</button><button type="button" class="lnk" data-psdup="${esc(s.id)}" title="Copy this profile as a new one">Copy</button>${!s.is_builtin && !(s.people_count||s.role_count)?`<button type="button" class="lnk" data-psdel="${esc(s.id)}" title="Delete this profile">Delete</button>`:""}</span></th>`).join("");
   const tierRow=`<tr class="ps-tier"><td class="ps-k"><b>Data tier</b><small>Which fields and records the profile sees.</small>${TIERS().map(t=>`<small><b>${esc(t.label)}</b> ${esc(t.summary||"")}</small>`).join("")}</td>${sets.map(s=>`<td class="ps-c"><select data-tier="${esc(s.id)}" aria-label="Data tier for ${esc(s.name)}" ${s.is_builtin?'disabled title="The Administrator profile stays at the Executive tier"':""}>${TIERS().map(t=>`<option value="${esc(t.key)}"${(s.tier||"staff")===t.key?" selected":""}>${esc(t.label)}</option>`).join("")}</select></td>`).join("")}</tr>`;
   const rows=areas.map(a=>`<tr class="ps-area"><td colspan="${sets.length+1}">${esc(a)}</td></tr>`+cat.filter(c=>c.area===a).map(c=>`<tr><td class="ps-k"><b>${esc(c.label)}</b>${c.note?`<small>${esc(c.note)}</small>`:""}</td>${sets.map(s=>`<td class="ps-c"><input class="k-ck" type="checkbox" data-ps="${esc(s.id)}" data-pk="${esc(c.key)}" ${(s.grants||[]).includes(c.key)?"checked":""} aria-label="${esc(c.label)} for ${esc(s.name)}"></td>`).join("")}</tr>`).join("")).join("");
-  return `<div class="card"><div class="ch"><h3>Access profiles</h3><span class="muted">what each profile may do and see · a change saves straight away</span><span class="grow"></span><button type="button" class="k-btn k-primary" id="psNew">+ New profile</button></div>
+  return `<div class="card"><div class="ch"><h3>Security profiles</h3><span class="muted">what each profile may do and see · a change saves straight away</span><span class="grow"></span><button type="button" class="k-btn k-primary" id="psNew">+ New profile</button></div>
     <div class="cb"><div class="muted" style="font-size:var(--fs-sm);margin:0 0 10px">Every job gives its people one profile; a different profile can be set on a person under Users. The Administrator profile cannot be deleted, and you cannot take away the last Executive-tier person who can manage access.</div>
     <div id="psMsg" style="font-size:var(--fs-sm);margin-bottom:6px"></div>
     <div class="scroll" style="overflow:auto"><table class="ps-tbl"><thead><tr><th style="min-width:220px"></th>${head}</tr></thead><tbody>${tierRow}${rows}</tbody></table></div></div></div>`;
@@ -30872,7 +30894,7 @@ function rolesPanel(){
   const form = (r, isNew) => `<tr class="ro-form"><td colspan="4">${editFormHTML("roles", r, isNew).replace('id="editForm"','id="roleForm"')}</td></tr>`;
   const row = r => `<tr data-id="${esc(r.id)}"><td><div class="t">${esc(r.title)}</div><div class="d">${esc([r.reports_to?`Reports to ${r.reports_to}`:"", r.grade?`Grade ${r.grade}`:""].filter(Boolean).join(" · "))}</div></td>
       <td>${psSel(r)}</td><td>${people(r)}</td><td style="text-align:right"><button class="k-btn k-secondary ro-edit" data-id="${esc(r.id)}">${UI.roles.open===r.id?"Close":"Edit"}</button></td></tr>${UI.roles.open===r.id?form(r,false):""}`;
-  return `<div class="card"><div class="ch"><h3>Jobs</h3><span class="muted">${all.length} jobs from the City job descriptions · each gives its people an access profile</span></div><div class="cb">
+  return `<div class="card"><div class="ch"><h3>Roles</h3><span class="muted">${all.length} roles from the City job descriptions · each gives its people a security profile</span></div><div class="cb">
     <div style="display:flex;gap:8px;align-items:center;margin-bottom:10px"><input type="search" id="roQ" placeholder="Search jobs, departments, people…" value="${esc(UI.roles.q)}" style="flex:1;max-width:360px"><span class="grow"></span><button class="k-btn k-primary" id="roNew">+ New job</button></div>
     <div id="roMsg" style="font-size:var(--fs-sm);margin-bottom:6px"></div>
     <table class="ro-tbl"><colgroup><col style="width:30%"><col style="width:220px"><col><col style="width:80px"></colgroup>
@@ -30943,10 +30965,10 @@ const accStatusHTML = l => `${l.login_enabled?`<span class="pill acc-on">On</spa
 const accWhen = (d,never="never") => d ? `<span title="${esc(fdt(d))}">${esc(ago(d))}</span>` : `<span class="muted">${never}</span>`;
 const accTime = d => d ? new Date(d).getTime() : null;
 const USER_XCOLS = [
-  { k:"role_title", label:"Job", w:160, v:l=>l.role_title||"",
-    cell:l=>`<div class="t">${l.role_title?hl(l.role_title):`<span class="muted">no job</span>`}</div><div class="d">${esc(l.department||"")}</div>` },
-  { k:"profile_name", label:"Access profile", w:170, v:l=>l.profile_name||"",
-    cell:l=>`<div class="t" style="font-weight:var(--fw-semibold)">${l.profile_name?hl(l.profile_name):`<span class="acc-warn-t">none</span>`}</div><div class="d">${l.profile_source==="person"?"set on this person":l.profile_source==="role"?"from the job":""}${(l.extra_grants||[]).length?` · +${l.extra_grants.length} extra`:""}</div>` },
+  { k:"role_title", label:"Role", w:160, v:l=>l.role_title||"",
+    cell:l=>`<div class="t">${l.role_title?hl(l.role_title):`<span class="muted">no role</span>`}</div><div class="d">${esc(l.department||"")}</div>` },
+  { k:"profile_name", label:"Security profile", w:170, v:l=>l.profile_name||"",
+    cell:l=>`<div class="t" style="font-weight:var(--fw-semibold)">${l.profile_name?hl(l.profile_name):`<span class="acc-warn-t">none</span>`}</div><div class="d">${l.profile_source==="person"?"set on this person":l.profile_source==="role"?"from the role":""}${(l.extra_grants||[]).length?` · +${l.extra_grants.length} extra`:""}</div>` },
   { k:"tier", label:"Data tier", w:110, v:l=>({executive:0,management:1,staff:2})[l.tier]??3,
     cell:l=>l.tier?`<span class="pill tier-${esc(l.tier)}">${esc(tierLabel(l.tier))}</span>`:`<span class="muted">—</span>` },
   { k:"login_enabled", label:"Sign-in", w:104, v:l=>l.login_enabled?0:1, cell:l=>accStatusHTML(l) },
@@ -30956,7 +30978,7 @@ const USER_XCOLS = [
   { k:"department", label:"Department", w:150 },
   { k:"title", label:"Title", w:150 },
   { k:"auth_email", label:"Email", w:210, mono:true, v:l=>l.auth_email||"" },
-  { k:"profile_source", label:"Profile from", w:120, v:l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The job":"" },
+  { k:"profile_source", label:"Profile from", w:120, v:l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The role":"" },
   { k:"extra_count", label:"Extra permissions", w:120, num:true, v:l=>(l.extra_grants||[]).length },
   { k:"confirmed", label:"Confirmed", w:100, v:l=>l.confirmed?"Yes":"No" },
   { k:"banned", label:"Blocked", w:92, v:l=>l.banned?"Yes":"" },
@@ -30964,7 +30986,7 @@ const USER_XCOLS = [
 ];
 const USER_COLS_DEF = ["role_title","profile_name","tier","login_enabled","last_sign_in_at","last_seen_at","edits_30d"];
 tblColsReg("users", { cat:USER_XCOLS, def:USER_COLS_DEF, ui:()=>UI.access,
-  repaint:()=>renderSystem(), btnSel:"#accColBtn", fixed:{k:"full_name", label:"Person"} });
+  repaint:()=>renderSystem(), btnSel:"#accColBtn", fixed:{k:"full_name", label:"User"} });
 function usersPanel(){
   const ui=UI.access, L=(D.logins||[]).filter(l=>l.person_id), now=Date.now(), q=qLow(ui.q);
   const recent = l => l.last_sign_in_at && (now-new Date(l.last_sign_in_at))<ACC_DAYS*864e5;
@@ -30986,11 +31008,11 @@ function usersPanel(){
       ${K.iconBtn("columns","Columns — show, hide and reorder",{attrs:{id:"accColBtn"}})}${K.iconBtn("download","Export what the list shows",{attrs:{id:"accExp"}})}
       ${can("directory.manage")?K.btn("Give someone access",{icon:"plus",attrs:{id:"accGive","aria-haspopup":"dialog",disabled:!candidates.length,title:candidates.length?null:"Everyone in the Directory with an email address can already sign in"}}):""}</div>
     <div class="cb">
-    <div class="acc-bar"><input type="search" id="accQ" placeholder="Search people, jobs, profiles…" value="${esc(ui.q)}">${K.filterBtn(ui.f!=="all",{id:"accF"})}${ui.f!=="all"?K.fchip((tiles.find(t=>t[0]===ui.f)||[,ui.f])[1],{id:"accFx"}):""}</div>
-    <div class="accts-note">What a person can do comes from their <b>access profile</b>; the profile's <b>data tier</b> decides which fields and records they see. The profile comes from the job, unless one is set on the person here. <span id="accMsg"></span></div>
+    <div class="acc-bar"><input type="search" id="accQ" placeholder="Search users, roles, security profiles…" value="${esc(ui.q)}">${K.filterBtn(ui.f!=="all",{id:"accF"})}${ui.f!=="all"?K.fchip((tiles.find(t=>t[0]===ui.f)||[,ui.f])[1],{id:"accFx"}):""}</div>
+    <div class="accts-note">What a user can do comes from their <b>security profile</b>; the profile's <b>data tier</b> decides which fields and records they see. The profile comes from the role, unless one is set on the user here. <span id="accMsg"></span></div>
     ${!L.length?`<div class="empty"><h3>Nobody can sign in yet</h3><p>Choose a person under “Give someone access”.</p></div>`:!rows.length?`<div class="empty"><h3>Nothing matches</h3></div>`:
     `<div class="tbl accts"><div class="scroll"><table><colgroup><col>${cols.map(c=>`<col style="width:${tblColW(c)?tblColW(c)+"px":"auto"}">`).join("")}</colgroup>
-    <thead><tr>${TH("Person","full_name")}${cols.map(c=>TH(c.label,c.k,c.title)).join("")}</tr></thead>
+    <thead><tr>${TH("User","full_name")}${cols.map(c=>TH(c.label,c.k,c.title)).join("")}</tr></thead>
     <tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${L.length}</span></div></div>`}</div></div>`;
 }
 function userDetailHTML(l){
@@ -31000,7 +31022,7 @@ function userDetailHTML(l){
   const pw = UI.tempPw && UI.tempPw.id===l.person_id ? `<div class="acc-pw"><b>Temporary password for ${esc(UI.tempPw.email)}:</b> <code>${esc(UI.tempPw.pw)}</code><div class="muted">Shown once. Give it to ${esc(l.full_name||"them")} with the link to EOS; they can change it with “Forgot password?” on the sign-in screen.</div></div>` : "";
   return `<div class="acc-detail">${pw}
     <div class="acc-grid">
-      <label>Access profile<select id="accProf"><option value="">From the job: ${esc(roleSet?`${roleSet.name} (${role.title})`:role?`${role.title} gives none`:"no job")}</option>${(PERM.sets||[]).map(s=>`<option value="${esc(s.id)}"${l.permission_set_id===s.id?" selected":""}>${esc(s.name)} · ${esc(tierLabel(s.tier))}</option>`).join("")}</select><span style="display:block;margin-top:4px;font-size:var(--fs-xs)"><button type="button" class="lnk" data-acc-go="profiles">Manage access profiles</button> · <button type="button" class="lnk" data-acc-go="jobs">Manage jobs</button></span></label>
+      <label>Security profile<select id="accProf"><option value="">From the role: ${esc(roleSet?`${roleSet.name} (${role.title})`:role?`${role.title} gives none`:"no job")}</option>${(PERM.sets||[]).map(s=>`<option value="${esc(s.id)}"${l.permission_set_id===s.id?" selected":""}>${esc(s.name)} · ${esc(tierLabel(s.tier))}</option>`).join("")}</select><span style="display:block;margin-top:4px;font-size:var(--fs-xs)"><button type="button" class="lnk" data-acc-go="profiles">Manage security profiles</button> · <button type="button" class="lnk" data-acc-go="jobs">Manage roles</button></span></label>
       <label>Sign-in<span class="acc-row"><label style="font-weight:var(--fw-regular);display:inline-flex;flex-direction:row;align-items:flex-start;gap:8px"><input role="switch" class="k-tg" type="checkbox" id="accOn" ${l.login_enabled?"checked":""}><span>can sign in as<br><span class="mono">${esc(l.auth_email)}</span></span></label></span></label>
       <div class="acc-row" style="align-self:end"><button class="k-btn k-secondary" id="accSave">Save</button>${ME&&ME.can_preview&&!umOn()&&l.person_id!==ME.id?`<button type="button" class="k-btn k-secondary um-enter" id="accUM" data-pid="${esc(l.person_id)}" data-name="${esc(l.full_name||"")}" title="See EOS exactly as ${esc(l.full_name||"this person")} sees it, and set up their home, windows, map and colours. Their work stays look-only.">Enter user mode</button>`:""}<button class="k-btn k-secondary" id="accMail" title="Email ${esc(l.auth_email)} a link to choose a new password">Send reset email${l.recovery_sent_at?` <small class="muted">(sent ${esc(ago(l.recovery_sent_at))})</small>`:""}</button><button class="k-btn k-secondary" id="accReset" title="Set a temporary password and show it here once">New temporary password</button><a class="k-btn k-secondary" href="#/people/${esc(l.person_id)}">Open in Directory</a></div>
     </div>
@@ -32499,7 +32521,7 @@ const SYS_GROUPS = [
   { key:"health",  title:"Health & Ingest", color:"#1f9a63", icon:"health",   hint:"Is everything running, is the data clean, and what the email ingest did." },
 ];
 const SYS_SECTIONS = [
-  { key:"access",   title:"Users",                      perm:"roles.manage",    group:"admin",   desc:"Everyone who can sign in, their job, and the access profile that decides what they see and do." },
+  { key:"access",   title:"Users",                      perm:"roles.manage",    group:"admin",   desc:"Everyone who can sign in, their role, and the security profile that decides what they see and do." },
   { key:"gis",      title:"Asset Administration",       perm:"settings.manage", group:"admin",   desc:"Which ArcGIS layers are assets, the asset types kept in EOS, and the ID field that links work to each asset." },
   { key:"gisdata",  title:"GIS Data",                   perm:"settings.manage", group:"admin",   desc:"Every GIS layer kept in EOS: its fields, its features, how complete it is, who can see it, and where a new file is uploaded." },
   { key:"_filters", title:"Record Filter Administration", group:"admin", task:"01726", desc:"Shared filters for everyone, a job or an access profile." },
