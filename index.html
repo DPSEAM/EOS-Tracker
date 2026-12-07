@@ -1334,7 +1334,7 @@ html.bar-merged .rail > #scopeBtn{order:8}
 .ed-people select{border:0!important;padding:3px 2px!important;color:var(--ink-3)!important}
 .ps-tier td{background:var(--panel-2)}.ps-tier select{font:inherit;font-size:var(--fs-sm);padding:2px 4px;border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--panel);color:var(--ink)}.ps-tier .ps-k small{display:block}
 .pill.tier-executive{background:var(--accent-soft);color:var(--accent)}.pill.tier-management{background:var(--chip);color:var(--fg2)}.pill.tier-staff{background:var(--panel-2);color:var(--ink-3)}
-.acc-warn-t{color:var(--warning-strong);font-weight:var(--fw-semibold)}.acc-open>td{background:var(--panel-2);padding:10px 12px 12px}.acc-detail .acc-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) auto;gap:12px;align-items:end}.acc-detail label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);font-weight:var(--fw-semibold)}.acc-detail label select{font:inherit;font-weight:var(--fw-regular)}.acc-detail .ed-btn{text-decoration:none}
+.acc-warn-t{color:var(--warning-strong);font-weight:var(--fw-semibold)}.acc-open>td{background:var(--panel-2);padding:10px 12px 12px}.acc-detail .acc-grid{display:grid;grid-template-columns:minmax(220px,1fr) minmax(220px,1fr) auto;gap:12px;align-items:end}.acc-detail label{display:flex;flex-direction:column;gap:4px;font-size:var(--fs-sm);font-weight:var(--fw-semibold)}.acc-detail label select{font:inherit;font-weight:var(--fw-regular)}.acc-detail .ed-btn{text-decoration:none}.acc-side .acc-grid{grid-template-columns:1fr}.acc-who{display:flex;align-items:center;gap:10px;padding:0 0 12px;border-bottom:1px solid var(--line);margin-bottom:12px}.acc-who .acc-who-t{font-weight:var(--fw-semibold)}.acc-who .acc-who-s{font-size:var(--fs-sm);color:var(--muted)}.acc-asg{display:flex;flex-direction:column;gap:8px}.acc-asg label{display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,210px);gap:10px;align-items:center;font-size:var(--fs-sm)}.acc-asg label>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.acc-asg select{font:inherit;width:100%}.acc-new-steps{font-size:var(--fs-sm);color:var(--muted);margin:0 0 12px}.k-popf .kpf-new{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}.k-popf .kpf-new .k-btn{width:100%;justify-content:center}.k-popf .kpf-or{font-size:var(--fs-xs);color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:0 0 6px}
 .pp-area{font-size:var(--fs-label);font-weight:var(--fw-bold);text-transform:uppercase;letter-spacing:var(--ls-label);color:var(--ink-3);margin:8px 0 2px}.access-tabs{display:inline-flex}
 .ed-foot{display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:14px;position:sticky;bottom:0;background:var(--panel);padding:10px 0 2px;border-top:1px solid var(--line-2)}
 .ed-err{margin-right:auto;color:var(--s-blocked);font-size:var(--fs-sm)}
@@ -7167,7 +7167,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v653 · 2026-12-07";
+const BUILD = "v654 · 2026-12-07";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -30933,7 +30933,7 @@ function wireRoles(){
      Access profiles  what each profile may do (a grid of grants) and which data tier it sees
    A person's profile comes from their job, or is set on the person. Data tier: Staff, Management, Executive.
    The database works everything out (v_logins, v_roles, v_permission_sets, v_me); this page only shows and saves. */
-UI.access = { tab:"users", open:null, q:"", f:"all", sort:"full_name", dir:1 };
+UI.access = { tab:"users", open:null, q:"", f:"all", sort:"full_name", dir:1, newUser:null, secPanel:false };
 const profById = id => (PERM.sets||[]).find(s=>s.id===id) || null;
 const profileFor = p => { const own=p && p.permission_set_id ? profById(p.permission_set_id) : null; if(own) return {set:own, from:"person"};
   const role=(D.roles||[]).find(r=>r.id===(p&&p.role_id))||null; const rs=role && profById(role.permission_set_id); return rs ? {set:rs, from:"role", role} : {set:null, from:role?"role":"none", role}; };
@@ -31001,11 +31001,12 @@ function usersPanel(){
   const TH = (label,key,title) => `<th data-k="${esc(key)}"${title?` title="${esc(title)}"`:""}>${esc(label)}${ui.sort===key?`<span class="arr">${ui.dir>0?"▲":"▼"}</span>`:""}</th>`;
   const row = l => `<tr class="r${ui.open===l.person_id?" sel":""}" data-id="${esc(l.person_id)}">
     <td><div class="t">${avHTML(l.person_id,"",l.full_name||l.auth_email)}${l.full_name?hl(l.full_name):`<span class="muted">—</span>`}</div><div class="d mono">${hl(l.auth_email)}</div></td>
-    ${cols.map(c=>`<td class="doc-xc">${c.cell?c.cell(l):tblColTxt(c,l)}</td>`).join("")}</tr>${ui.open===l.person_id?`<tr class="acc-open"><td colspan="${cols.length+1}">${userDetailHTML(l)}</td></tr>`:""}`;
+    ${cols.map(c=>`<td class="doc-xc">${c.cell?c.cell(l):tblColTxt(c,l)}</td>`).join("")}</tr>`;
   const candidates = (D.people||[]).filter(p=>p.email_address && !p.inactive && !eosLogin(p.id)).sort((a,b)=>(a.full_name||"").localeCompare(b.full_name||""));
   return `<div class="card"><div class="ch"><h3>Users</h3><span class="muted">everyone who can sign in to EOS · open a row to change their access</span><span class="grow"></span>
       ${K.iconBtn("columns","Columns — show, hide and reorder",{attrs:{id:"accColBtn"}})}${K.iconBtn("download","Export what the list shows",{attrs:{id:"accExp"}})}
-      ${can("directory.manage")?K.btn("Give someone access",{icon:"plus",attrs:{id:"accGive","aria-haspopup":"dialog",disabled:!candidates.length,title:candidates.length?null:"Everyone in the Directory with an email address can already sign in"}}):""}</div>
+      ${can("roles.manage")?K.btn("Security assignments",{icon:"lock",attrs:{id:"accSec",title:"Every role and every user whose profile is set on them, in one place"}}):""}
+      ${can("directory.manage")?K.btn("Create new user",{kind:"primary",icon:"plus",attrs:{id:"accGive","aria-haspopup":"dialog"}}):""}</div>
     <div class="cb">
     <div class="acc-bar"><input type="search" id="accQ" placeholder="Search users, roles, security profiles…" value="${esc(ui.q)}">${K.filterBtn(ui.f!=="all",{id:"accF"})}${ui.f!=="all"?K.fchip((tiles.find(t=>t[0]===ui.f)||[,ui.f])[1],{id:"accFx"}):""}</div>
     <div class="accts-note">What a user can do comes from their <b>security profile</b>; the profile's <b>data tier</b> decides which fields and records they see. The profile comes from the role, unless one is set on the user here. <span id="accMsg"></span></div>
@@ -31014,25 +31015,110 @@ function usersPanel(){
     <thead><tr>${TH("User","full_name")}${cols.map(c=>TH(c.label,c.k,c.title)).join("")}</tr></thead>
     <tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${L.length}</span></div></div>`}</div></div>`;
 }
+/* ═══ The user side panel · v654 (Sam, Dec 7 2026) ═══
+   Clicking a user used to push an extra row into the table. It now opens the app's own
+   side panel (#detail + #body.open, .dh / .db), the way a record opens everywhere else.
+   Layout, in the order someone reads it:
+     who they are            name, email, role, data tier — the facts, at the top
+     Access                  the one thing most visits are for: security profile and sign-in, then Save
+     Extra permissions       folded away; it is the exception, not the rule
+     Password and sign-in    the actions that send something or change a password
+     User mode / Activity    the record of what happened, last
+   Every id the handlers in wireUsers already bind to is kept, so the wiring is unchanged. */
+const accProfOpts = cur => `<option value="">\u2014 none \u2014</option>${(PERM.sets||[]).map(x=>`<option value="${esc(x.id)}"${cur===x.id?" selected":""}>${esc(x.name)} \u00b7 ${esc(tierLabel(x.tier))}</option>`).join("")}`;
+/* v654 (Sam, Dec 7): Security assignments — every place a security profile is set, on one panel.
+   A profile normally comes from the role; setting one on a person overrides the role for them alone. */
+function accSecPanelPaint(){
+  const d=$("#detail"); if(!d) return; $("#body").classList.add("open");
+  const roles=(D.roles||[]).slice().sort((a,b)=>String(a.department||"").localeCompare(String(b.department||""))||String(a.title||"").localeCompare(String(b.title||"")));
+  const ovr=(D.logins||[]).filter(l=>l.person_id && l.profile_source==="person");
+  d.innerHTML=`<div class="dh"><h2>Security assignments</h2><div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">×</button></div></div>
+    <div class="db">
+      <p class="acc-new-steps">A user's security profile comes from their role. Setting one on the user overrides the role for that person only.</p>
+      <div class="sec"><h4>By role <span class="muted">${roles.length}</span></h4>
+        <div class="acc-asg">${roles.map(r=>`<label><span>${esc(r.title||"Untitled")}${r.department?`<small class="muted"> \u00b7 ${esc(r.department)}</small>`:""}</span><select data-asgrole="${esc(r.id)}">${accProfOpts(r.permission_set_id)}</select></label>`).join("")||`<p class="muted" style="font-size:var(--fs-sm)">No roles yet.</p>`}</div></div>
+      <div class="sec" style="margin-top:16px"><h4>Set on the user <span class="muted">${ovr.length}</span></h4>
+        ${ovr.length?`<div class="acc-asg">${ovr.map(l=>`<label><span>${esc(l.full_name||l.auth_email||"")}<small class="muted"> \u00b7 ${esc(l.role_title||"no role")}</small></span><select data-asgperson="${esc(l.person_id)}">${accProfOpts(l.permission_set_id)}</select></label>`).join("")}</div>`:`<p class="muted" style="font-size:var(--fs-sm)">Nobody has a profile set on them \u2014 everyone takes it from their role.</p>`}</div>
+      <div id="accAsgMsg" class="muted" style="font-size:var(--fs-sm);margin-top:10px"></div>
+    </div>`;
+}
+/* v654: Create new user. Someone from the Directory goes straight to the sign-in step; someone
+   who isn't in it gets the standard person form first, then lands on the same step. */
+function accNewPanelPaint(){
+  const d=$("#detail"), nu=UI.access.newUser; if(!d||!nu) return; $("#body").classList.add("open");
+  const p = nu.person && (D.people||[]).find(x=>x.id===nu.person);
+  if(!p){
+    if(!EDIT.cfg || !EDIT.cfg.tables || !EDIT.cfg.tables.people){
+      d.innerHTML=`<div class="dh"><h2>Create new user</h2><div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">\u00d7</button></div></div>
+        <div class="db"><p class="acc-new-steps">The person form isn't set up here yet. Add them in the <a href="#/people">Directory</a> first, then come back and pick them from the list.</p></div>`;
+      return;
+    }
+    d.innerHTML=`<div class="dh"><h2>Create new user</h2><div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">×</button></div></div>
+      <div class="db"><p class="acc-new-steps">Step 1 of 2 \u2014 add the person to the Directory. You'll pick their security profile and create the sign-in next.</p>
+        ${editFormHTML("people", {}, true).replace('id="editForm"','id="accNewForm"')}</div>`;
+    return;
+  }
+  const pf=profileFor(p);
+  d.innerHTML=`<div class="dh"><h2>Create new user</h2><div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">×</button></div></div>
+    <div class="db">
+      <p class="acc-new-steps">Step 2 of 2 \u2014 a temporary password is shown once, right after the sign-in is made.</p>
+      <div class="acc-who"><div><div class="acc-who-t">${esc(p.full_name||p.email_address||"")}</div>
+        <div class="acc-who-s">${esc([p.title, p.email_address].filter(Boolean).join(" \u00b7 "))||"\u2014"}</div></div></div>
+      <div class="acc-detail acc-side"><div class="acc-grid">
+        <label>Security profile<select id="accNewProf">${accProfOpts(pf.set?pf.set.id:"")}</select>
+          <small class="muted" style="font-weight:var(--fw-regular)">${pf.set&&pf.from==="role"?`From their role, ${esc(pf.role.title)}. Changing it here sets it on this user.`:pf.set?"Set on this user.":"They have no profile yet \u2014 without one they can sign in but see nothing."}</small></label>
+      </div></div>
+      <div style="margin-top:14px;display:flex;gap:8px;align-items:center">
+        ${K.btn("Create the sign-in",{kind:"primary",attrs:{id:"accNewGo"}})}
+        <button type="button" class="tbtn" id="accNewBack">Cancel</button>
+        <span id="accNewMsg" class="muted" style="font-size:var(--fs-sm)"></span></div>
+    </div>`;
+}
+function accDetailClose(){ UI.access.open=null; UI.access.newUser=null; UI.access.secPanel=false; $("#body")?.classList.remove("open"); const d=$("#detail"); if(d) d.innerHTML=""; renderSystem(); }
+function accDetailPaint(){
+  const ui=UI.access, d=$("#detail"); if(!d) return;
+  if(ui.newUser){ accNewPanelPaint(); return; }
+  if(ui.secPanel){ accSecPanelPaint(); return; }
+  const l = ui.open && (D.logins||[]).find(x=>x.person_id===ui.open);
+  if(!l){ $("#body")?.classList.remove("open"); d.innerHTML=""; return; }
+  $("#body").classList.add("open");
+  const role=(D.roles||[]).find(r=>r.id===l.role_id)||null;
+  d.innerHTML = `<div class="dh"><h2>${esc(l.full_name||l.auth_email||"User")}</h2>
+      <div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">×</button></div></div>
+    <div class="db">
+      <div class="acc-who"><div class="mono">${esc(l.auth_email||"")}</div>
+        <div class="muted" style="font-size:var(--fs-sm)">${role?esc(role.title):"<span>no role</span>"}${l.department?` · ${esc(l.department)}`:""} · ${l.tier?`${esc(tierLabel(l.tier))} data`:"no data tier"}</div></div>
+      ${userDetailHTML(l)}</div>`;
+}
 function userDetailHTML(l){
   const p=(D.people||[]).find(x=>x.id===l.person_id)||{id:l.person_id, full_name:l.full_name, role_id:l.role_id, permission_set_id:l.permission_set_id, extra_grants:l.extra_grants};
   const role=(D.roles||[]).find(r=>r.id===l.role_id)||null, roleSet=role?profById(role.permission_set_id):null;
   const cat=PERM.catalog||[], extra=new Set(l.extra_grants||[]), areas=[...new Set(cat.map(c=>c.area))];
   const pw = UI.tempPw && UI.tempPw.id===l.person_id ? `<div class="acc-pw"><b>Temporary password for ${esc(UI.tempPw.email)}:</b> <code>${esc(UI.tempPw.pw)}</code><div class="muted">Shown once. Give it to ${esc(l.full_name||"them")} with the link to EOS; they can change it with “Forgot password?” on the sign-in screen.</div></div>` : "";
-  return `<div class="acc-detail">${pw}
+  return `<div class="acc-detail acc-side">${pw}
+    <div class="sec"><h4>Access</h4></div>
     <div class="acc-grid">
       <label>Security profile<select id="accProf"><option value="">From the role: ${esc(roleSet?`${roleSet.name} (${role.title})`:role?`${role.title} gives none`:"no job")}</option>${(PERM.sets||[]).map(s=>`<option value="${esc(s.id)}"${l.permission_set_id===s.id?" selected":""}>${esc(s.name)} · ${esc(tierLabel(s.tier))}</option>`).join("")}</select><span style="display:block;margin-top:4px;font-size:var(--fs-xs)"><button type="button" class="lnk" data-acc-go="profiles">Manage security profiles</button> · <button type="button" class="lnk" data-acc-go="jobs">Manage roles</button></span></label>
       <label>Sign-in<span class="acc-row"><label style="font-weight:var(--fw-regular);display:inline-flex;flex-direction:row;align-items:flex-start;gap:8px"><input role="switch" class="k-tg" type="checkbox" id="accOn" ${l.login_enabled?"checked":""}><span>can sign in as<br><span class="mono">${esc(l.auth_email)}</span></span></label></span></label>
-      <div class="acc-row" style="align-self:end"><button class="k-btn k-secondary" id="accSave">Save</button>${ME&&ME.can_preview&&!umOn()&&l.person_id!==ME.id?`<button type="button" class="k-btn k-secondary um-enter" id="accUM" data-pid="${esc(l.person_id)}" data-name="${esc(l.full_name||"")}" title="See EOS exactly as ${esc(l.full_name||"this person")} sees it, and set up their home, windows, map and colours. Their work stays look-only.">Enter user mode</button>`:""}<button class="k-btn k-secondary" id="accMail" title="Email ${esc(l.auth_email)} a link to choose a new password">Send reset email${l.recovery_sent_at?` <small class="muted">(sent ${esc(ago(l.recovery_sent_at))})</small>`:""}</button><button class="k-btn k-secondary" id="accReset" title="Set a temporary password and show it here once">New temporary password</button><a class="k-btn k-secondary" href="#/people/${esc(l.person_id)}">Open in Directory</a></div>
+      <div class="acc-row" style="align-self:end">${K.btn("Save",{kind:"primary",attrs:{id:"accSave"}})}</div>
     </div>
     <details${extra.size?" open":""}><summary class="muted" style="cursor:pointer;font-size:var(--fs-sm)">Extra permissions for this person only (${extra.size})</summary>
       <div class="muted" style="font-size:var(--fs-sm);margin:6px 0 2px">On top of the profile. Use sparingly: if several people need the same extra, make a profile.</div>
       ${areas.map(a=>`<div class="pp-area">${esc(a)}</div><div class="pp-list">${cat.filter(c=>c.area===a).map(c=>`<label><input class="k-ck" type="checkbox" data-ppx="${esc(c.key)}" ${extra.has(c.key)?"checked":""}> ${esc(c.label)}</label>`).join("")}</div>`).join("")}</details>
+    <div class="sec" style="margin-top:12px"><h4>Password and sign-in</h4>
+      <div class="acc-row" style="flex-wrap:wrap;gap:6px">
+        <button class="k-btn k-secondary" id="accMail" title="Email ${esc(l.auth_email)} a link to choose a new password">Send reset email${l.recovery_sent_at?` <small class="muted">(sent ${esc(ago(l.recovery_sent_at))})</small>`:""}</button>
+        <button class="k-btn k-secondary" id="accReset" title="Set a temporary password and show it here once">New temporary password</button>
+        ${ME&&ME.can_preview&&!umOn()&&l.person_id!==ME.id?`<button type="button" class="k-btn k-secondary um-enter" id="accUM" data-pid="${esc(l.person_id)}" data-name="${esc(l.full_name||"")}" title="See EOS exactly as ${esc(l.full_name||"this person")} sees it, and set up their home, windows, map and colours. Their work stays look-only.">Enter user mode</button>`:""}
+        <a class="k-btn k-secondary" href="#/people/${esc(l.person_id)}">Open in Directory</a></div></div>
     ${ME&&ME.can_preview?`<div class="sec" style="margin-top:10px"><h4>User mode</h4><div id="umLog" class="muted" data-pid="${esc(l.person_id)}">${K.loading()}</div></div>`:""}
     <div class="sec" id="actSec" style="margin-top:10px"><h4>Activity <span id="actCount"></span></h4><div id="actBody" class="act-list muted">${K.loading()}</div></div></div>`;
 }
 function wireUsers(){
   const ui=UI.access;
+  accDetailPaint();
+  $("#accClose")?.addEventListener("click", accDetailClose);
+  $("#accSec")?.addEventListener("click", ()=>{ ui.secPanel=true; ui.newUser=null; ui.open=null; renderSystem(); });
   $("#accColBtn")?.addEventListener("click", e=>{ e.stopPropagation(); tblColMenu("users", e.currentTarget); });
   $("#accExp")?.addEventListener("click", e=>{ const rows=ui.lastRows||[];
     if(!rows.length) return exportToast("Nothing in the list to export — change the filter or search.", true);
@@ -31046,19 +31132,78 @@ function wireUsers(){
   $("#accFx")?.addEventListener("click",()=>{ ui.f="all"; renderSystem(); });
   $("#accQ")?.addEventListener("input", e=>{ ui.q=e.target.value; const pos=e.target.selectionStart; renderSystem().then(()=>{ const i=$("#accQ"); if(i){ i.focus(); i.setSelectionRange(pos,pos); } }); });
   $("#content").querySelectorAll(".accts thead th[data-k]").forEach(h=>h.addEventListener("click",()=>{ const k=h.dataset.k; if(ui.sort===k) ui.dir*=-1; else { ui.sort=k; ui.dir=(k==="full_name"||k==="login_enabled"||k==="profile_name"||k==="role_title"||k==="tier")?1:-1; } renderSystem(); }));
-  $("#content").querySelectorAll("tr.r[data-id]").forEach(tr=>tr.addEventListener("click",e=>{ if(e.target.closest("a,button,select,input")) return; ui.open = ui.open===tr.dataset.id ? null : tr.dataset.id; UI.actFor=null; renderSystem(); }));
-  const giveTo = async (id, el) => { const p=(D.people||[]).find(x=>x.id===id); if(!p) return;
-    const pf=profileFor(p);
-    if(!pf.set && !(await kAsk({title:`Create a sign-in for ${p.full_name}?`, body:`<p>${esc(p.full_name)} has no access profile yet (${pf.role?`their job, <b>${esc(pf.role.title)}</b>, gives none`:"they have no job"}).</p><p>You will pick a profile on the next screen; until then they cannot see anything.</p>`, ok:"Create the sign-in"}))) return;
-    if(pf.set && !(await kAsk({title:`Give ${p.full_name} access to EOS?`, body:`<p>Sign-in: <b>${esc(p.email_address)}</b><br>Access profile: <b>${esc(pf.set.name)}</b> (${pf.from==="role"?`from the job ${esc(pf.role.title)}`:"set on this person"}) · ${esc(tierLabel(pf.set.tier))} data</p><p>A temporary password is shown once.</p>`, ok:"Give access"}))) return;
-    el.disabled=true; msg("Creating the sign-in…");
-    try{ const j=await usersFn({action:"create", email:p.email_address}); UI.tempPw={id:p.id, email:j.email, pw:j.temp_password}; ui.open=p.id; ui.f="all"; await reload(`${p.full_name} can now sign in`); }
-    catch(err){ msg(err.message,"err"); el.disabled=false; } };
+  $("#content").querySelectorAll("tr.r[data-id]").forEach(tr=>tr.addEventListener("click",e=>{ if(e.target.closest("a,button,select,input")) return; ui.open = ui.open===tr.dataset.id ? null : tr.dataset.id; ui.newUser=null; ui.secPanel=false; UI.actFor=null; renderSystem(); }));
+  /* v654: Create new user. The card lists the Directory; under it, "Create new" for someone who
+     isn't in it. It sits in the card, not in the type-ahead list, so it is still there when a name
+     you type matches nobody — which is exactly when you need it. */
+  const accNewOpen = id => { ui.newUser={person:id||null}; ui.secPanel=false; ui.open=null; UI.actFor=null; renderSystem(); };
   $("#accGive")?.addEventListener("click", e=>{ const b=e.currentTarget;
     const cands=(D.people||[]).filter(p=>p.email_address && !p.inactive && !eosLogin(p.id)).sort((a,b)=>(a.full_name||"").localeCompare(b.full_name||""));
-    kPopFind(b, {title:"Give someone access", placeholder:"Type a name", label:"People in the Directory", icon:"person",
-      items:cands.map(p=>({v:p.full_name||p.email_address, s:[p.title, p.email_address].filter(Boolean).join(" · "), id:p.id})),
-      foot:"People with an email address who can't sign in yet", onPick:(v,x)=>giveTo(x.id,b)}); });
+    kPopFind(b, {title:"Create new user", placeholder:"Type a name", label:"People in the Directory", icon:"person",
+      items:cands.map(p=>({v:p.full_name||p.email_address, s:[p.title, p.email_address].filter(Boolean).join(" \u00b7 "), id:p.id})),
+      foot:"People with an email address who can't sign in yet",
+      onPick:(v,x)=>accNewOpen(x.id)});
+    const pop=document.querySelector(".k-popf"); if(!pop) return;
+    const f=document.createElement("div"); f.className="kpf-new";
+    f.innerHTML=`<div class="kpf-or">or</div>${K.btn("Create new \u2014 someone not in the Directory",{kind:"secondary",attrs:{"data-kpfnew":"1"}})}`;
+    pop.appendChild(f);
+    f.querySelector("[data-kpfnew]").addEventListener("click", ()=>{ pop.remove(); document.querySelectorAll(".k-ta-pop").forEach(x=>x.remove()); accNewOpen(null); }); });
+  /* v654 (Sam, Dec 7): Security assignments panel — a role's profile, or one set on a person. */
+  const asgMsg=(t,cls)=>{ const m=$("#accAsgMsg"); if(m){ m.textContent=t; m.className=cls||"muted"; } };
+  document.querySelectorAll("[data-asgrole]").forEach(sel=>sel.addEventListener("change", async ()=>{
+    sel.disabled=true; asgMsg("Saving\u2026");
+    const r=(D.roles||[]).find(x=>x.id===sel.dataset.asgrole), st=(PERM.sets||[]).find(x=>x.id===sel.value);
+    try{ await rpc("perm_role_set",{p_role:sel.dataset.asgrole, p_set:sel.value||null}); await reload(`${r?r.title:"Role"}: ${st?st.name:"no profile"}`); }
+    catch(err){ sel.disabled=false; asgMsg(edError(err.message),"err"); } }));
+  document.querySelectorAll("[data-asgperson]").forEach(sel=>sel.addEventListener("change", async ()=>{
+    const pid=sel.dataset.asgperson, lg=(D.logins||[]).find(x=>x.person_id===pid)||{}, st=(PERM.sets||[]).find(x=>x.id===sel.value);
+    sel.disabled=true; asgMsg("Saving\u2026");
+    try{ await rpc("perm_person_set",{p_person:pid, p_set:sel.value||null, p_extra:(lg.extra_grants||[])}); await reload(`${lg.full_name||"User"}: ${st?st.name:"back to their role's profile"}`); }
+    catch(err){ sel.disabled=false; asgMsg(edError(err.message),"err"); } }));
+
+  /* v654: Create new user — step 1 is the standard person form, step 2 makes the sign-in. */
+  if(ui.newUser){
+    const nu=ui.newUser, nmsg=(t,cls)=>{ const m=$("#accNewMsg"); if(m){ m.textContent=t; m.className=cls||"muted"; } };
+    $("#accNewBack")?.addEventListener("click", accDetailClose);
+    $("#accNewGo")?.addEventListener("click", async e=>{
+      const b=e.currentTarget, p=(D.people||[]).find(x=>x.id===nu.person); if(!p) return;
+      if(!p.email_address) return nmsg("They need an email address before they can sign in \u2014 add one in the Directory.","err");
+      b.disabled=true; nmsg("Creating the sign-in\u2026");
+      try{
+        const pf=profileFor(p), cur=pf.set?pf.set.id:"", set=$("#accNewProf")?.value||"";
+        const j=await usersFn({action:"create", email:p.email_address});
+        if(set!==cur) await rpc("perm_person_set",{p_person:p.id, p_set:set||null, p_extra:(p.extra_grants||[])});
+        UI.tempPw={id:p.id, email:j.email, pw:j.temp_password};
+        ui.newUser=null; ui.open=p.id; ui.f="all";
+        await reload(`${p.full_name||p.email_address} can now sign in`);
+      }catch(err){ nmsg(edError(err.message),"err"); b.disabled=false; } });
+
+    const nf=$("#accNewForm");
+    if(nf){
+      nf.querySelectorAll(".ed-f.ro").forEach(c=>c.querySelectorAll("input,select,textarea,button").forEach(x=>x.disabled=true));
+      const sifVal = k => { const el=nf.querySelector(`[data-k="${CSS.escape(k)}"]`); if(!el) return ""; return el.type==="checkbox" ? String(el.checked) : String(el.value??""); };
+      const sifRun = () => nf.querySelectorAll("[data-sif]").forEach(c=>{ let r; try{ r=JSON.parse(c.dataset.sif); }catch{ return; } const v=sifVal(r.k); const eq=(r.eq||[]).map(String);
+        c.hidden = eq.length ? !eq.includes(v) : (v===""||v==="false"); });
+      if(nf.querySelector("[data-sif]")){ nf.addEventListener("change", sifRun); nf.addEventListener("input", sifRun); sifRun(); }
+      nf.querySelector("#edCancel")?.addEventListener("click", accDetailClose);
+      nf.querySelector("#edSave").textContent="Add the person";
+      nf.addEventListener("submit", async ev=>{ ev.preventDefault();
+        const errEl=nf.querySelector("#edErr"); errEl.textContent=""; const out={};
+        for(const [k,f] of edList("people")){ if(f.hidden) continue; const v=edRead(nf,k,f); if(v===undefined) continue;
+          if(!edBlank(v) && !(f.type==="bool" && v===false)) out[k]=v; }
+        const shown = k => { const el=nf.querySelector(`[data-k="${CSS.escape(k)}"]`); return el && !el.closest("[hidden]"); };
+        const fitems = edFormItems("people").filter(x=>x.k);
+        const missingI = fitems.filter(({k,f})=>f.required && shown(k) && edBlank(edRead(nf,k,f)));
+        if(missingI.length){ errEl.textContent = `${missingI.map(x=>x.f.label).join(", ")} ${missingI.length===1?"is":"are"} required.`; nf.querySelector(`[data-k="${CSS.escape(missingI[0].k)}"]`)?.focus(); return; }
+        if(edBlank(out.email_address)){ errEl.textContent="An email address is required \u2014 it is how they sign in."; nf.querySelector('[data-k="email_address"]')?.focus(); return; }
+        const btn=nf.querySelector("#edSave"); btn.disabled=true; btn.textContent="Saving\u2026";
+        try{ const r=await rpc("eos_create",{p_table:"people", p_values:out});
+             const nid=(r && (r.id || r.person_id)) || r;
+             ui.newUser={person:nid}; await reload("Person added \u2014 now create their sign-in"); }
+        catch(err){ btn.disabled=false; btn.textContent="Add the person"; errEl.textContent=edError(err.message); } });
+      setTimeout(()=>nf.querySelector("input,textarea,select")?.focus(), 30);
+    }
+  }
   const open = ui.open && (D.logins||[]).find(l=>l.person_id===ui.open); if(!open) return;
   const l=open;
   $("#accSave")?.addEventListener("click", async e=>{ const b=e.currentTarget; b.disabled=true; msg("Saving…");
