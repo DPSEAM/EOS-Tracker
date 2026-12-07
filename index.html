@@ -7161,7 +7161,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v650 · 2026-12-07";
+const BUILD = "v651 · 2026-12-07";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -30913,20 +30913,23 @@ function wireRoles(){
    A person's profile comes from their job, or is set on the person. Data tier: Staff, Management, Executive.
    The database works everything out (v_logins, v_roles, v_permission_sets, v_me); this page only shows and saves. */
 UI.access = { tab:"users", open:null, q:"", f:"all", sort:"full_name", dir:1 };
-const ACCESS_TABS = [["users","Users"],["jobs","Jobs"],["profiles","Access profiles"]];
 const profById = id => (PERM.sets||[]).find(s=>s.id===id) || null;
 const profileFor = p => { const own=p && p.permission_set_id ? profById(p.permission_set_id) : null; if(own) return {set:own, from:"person"};
   const role=(D.roles||[]).find(r=>r.id===(p&&p.role_id))||null; const rs=role && profById(role.permission_set_id); return rs ? {set:rs, from:"role", role} : {set:null, from:role?"role":"none", role}; };
 function accessPanel(){
   if(!can("roles.manage")) return "";
   if(FEAT.access_tiers===false || (ME && ME.tier_level===undefined)) return `<div class="card"><div class="ch"><h3>Access</h3></div><div class="cb">${notSetUp("db/023_access.sql")}</div></div>`;
-  const ui=UI.access, tab=ACCESS_TABS.some(([k])=>k===ui.tab)?ui.tab:"users";
-  /* Administration rollout · kit tabs (Design Kit › Tabs and choices) */
-  const bar=`<div class="access-tabs adm-tabs">${K.tabs(ACCESS_TABS.map(([k,l])=>[k,l]), tab).replace(/data-ktab=/g,"data-at=")}</div>`;
-  return bar + (tab==="jobs" ? rolesPanel() : tab==="profiles" ? permSetsHTML() : usersPanel());
+  /* v651 (Sam, Dec 7): Administration has ONE page here, Users. Job and access profile are
+     lookups on a user, so the screens that manage them are not tabs sitting beside Users —
+     they are what those lookups open, and you come back to the person you were looking at. */
+  const ui=UI.access, view=(ui.tab==="jobs"||ui.tab==="profiles") ? ui.tab : "users";
+  if(view==="users") return usersPanel();
+  const back=`<div style="margin:0 0 12px"><button type="button" class="lnk" id="accBack">‹ Back to Users</button></div>`;
+  return back + (view==="jobs" ? rolesPanel() : permSetsHTML());
 }
 function wireAccess(){
-  document.querySelectorAll(".access-tabs [data-at]").forEach(b=>b.addEventListener("click",()=>{ UI.access.tab=b.dataset.at; renderSystem(); }));
+  $("#accBack")?.addEventListener("click",()=>{ UI.access.tab="users"; renderSystem(); });
+  document.querySelectorAll("[data-acc-go]").forEach(b=>b.addEventListener("click",()=>{ UI.access.tab=b.dataset.accGo; renderSystem(); }));
   const tab=UI.access.tab;
   if(tab==="jobs") wireRoles(); else if(tab==="profiles") wireProfiles(); else wireUsers();
 }
@@ -30997,7 +31000,7 @@ function userDetailHTML(l){
   const pw = UI.tempPw && UI.tempPw.id===l.person_id ? `<div class="acc-pw"><b>Temporary password for ${esc(UI.tempPw.email)}:</b> <code>${esc(UI.tempPw.pw)}</code><div class="muted">Shown once. Give it to ${esc(l.full_name||"them")} with the link to EOS; they can change it with “Forgot password?” on the sign-in screen.</div></div>` : "";
   return `<div class="acc-detail">${pw}
     <div class="acc-grid">
-      <label>Access profile<select id="accProf"><option value="">From the job: ${esc(roleSet?`${roleSet.name} (${role.title})`:role?`${role.title} gives none`:"no job")}</option>${(PERM.sets||[]).map(s=>`<option value="${esc(s.id)}"${l.permission_set_id===s.id?" selected":""}>${esc(s.name)} · ${esc(tierLabel(s.tier))}</option>`).join("")}</select></label>
+      <label>Access profile<select id="accProf"><option value="">From the job: ${esc(roleSet?`${roleSet.name} (${role.title})`:role?`${role.title} gives none`:"no job")}</option>${(PERM.sets||[]).map(s=>`<option value="${esc(s.id)}"${l.permission_set_id===s.id?" selected":""}>${esc(s.name)} · ${esc(tierLabel(s.tier))}</option>`).join("")}</select><span style="display:block;margin-top:4px;font-size:var(--fs-xs)"><button type="button" class="lnk" data-acc-go="profiles">Manage access profiles</button> · <button type="button" class="lnk" data-acc-go="jobs">Manage jobs</button></span></label>
       <label>Sign-in<span class="acc-row"><label style="font-weight:var(--fw-regular);display:inline-flex;flex-direction:row;align-items:flex-start;gap:8px"><input role="switch" class="k-tg" type="checkbox" id="accOn" ${l.login_enabled?"checked":""}><span>can sign in as<br><span class="mono">${esc(l.auth_email)}</span></span></label></span></label>
       <div class="acc-row" style="align-self:end"><button class="k-btn k-secondary" id="accSave">Save</button>${ME&&ME.can_preview&&!umOn()&&l.person_id!==ME.id?`<button type="button" class="k-btn k-secondary um-enter" id="accUM" data-pid="${esc(l.person_id)}" data-name="${esc(l.full_name||"")}" title="See EOS exactly as ${esc(l.full_name||"this person")} sees it, and set up their home, windows, map and colours. Their work stays look-only.">Enter user mode</button>`:""}<button class="k-btn k-secondary" id="accMail" title="Email ${esc(l.auth_email)} a link to choose a new password">Send reset email${l.recovery_sent_at?` <small class="muted">(sent ${esc(ago(l.recovery_sent_at))})</small>`:""}</button><button class="k-btn k-secondary" id="accReset" title="Set a temporary password and show it here once">New temporary password</button><a class="k-btn k-secondary" href="#/people/${esc(l.person_id)}">Open in Directory</a></div>
     </div>
@@ -32496,7 +32499,7 @@ const SYS_GROUPS = [
   { key:"health",  title:"Health & Ingest", color:"#1f9a63", icon:"health",   hint:"Is everything running, is the data clean, and what the email ingest did." },
 ];
 const SYS_SECTIONS = [
-  { key:"access",   title:"User & Role Administration", perm:"roles.manage",    group:"admin",   desc:"Who can sign in, their job, and the access profile that decides what they see and do." },
+  { key:"access",   title:"Users",                      perm:"roles.manage",    group:"admin",   desc:"Everyone who can sign in, their job, and the access profile that decides what they see and do." },
   { key:"gis",      title:"Asset Administration",       perm:"settings.manage", group:"admin",   desc:"Which ArcGIS layers are assets, the asset types kept in EOS, and the ID field that links work to each asset." },
   { key:"gisdata",  title:"GIS Data",                   perm:"settings.manage", group:"admin",   desc:"Every GIS layer kept in EOS: its fields, its features, how complete it is, who can see it, and where a new file is uploaded." },
   { key:"_filters", title:"Record Filter Administration", group:"admin", task:"01726", desc:"Shared filters for everyone, a job or an access profile." },
