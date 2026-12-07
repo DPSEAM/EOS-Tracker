@@ -725,6 +725,7 @@ html[data-theme="dark"] .cp{--cp-1:#3987e5;--cp-2:#d95926;--cp-3:#9085e9;--cp-4:
 .ac-gmap{margin:8px 0}.ac-guide{margin-top:10px;font-size:var(--fs-sm)}.ac-guide summary{cursor:pointer;font-weight:var(--fw-semibold)}.ac-guide ol{padding-left:20px;line-height:var(--lh-normal)}
 @media print{.cp-acts,#cpTip{display:none!important}.cp-card,.cp-tile{break-inside:avoid}}
 .ast-head #astShowMap{font-weight:var(--fw-semibold)}
+.ast-eq .ast-eq-sub{margin:-4px 0 8px;font-size:var(--fs-sm)}.ast-eq-sys{border-top:1px dashed var(--line-2);padding:6px 0}.ast-eq-sys>summary{cursor:pointer;font-size:var(--fs-sm)}.ast-eq-body{padding:4px 0 2px 14px}.ast-eq .link-row.now .t{font-weight:var(--fw-bold)}.ast-eq-act{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}.ast-eq-msg{margin-top:6px;min-height:1em;font-size:var(--fs-sm)}
 .ast-wkb{display:inline-block;margin-left:6px;font-size:var(--fs-2xs);font-weight:var(--fw-bold);padding:1px 6px;border-radius:var(--radius-pill);background:#fef3c7;color:#92400e;vertical-align:1px}
 .ast-attrs summary{cursor:pointer;list-style:none}.ast-attrs summary::-webkit-details-marker{display:none}
 .gi-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 10px 10px}
@@ -7212,7 +7213,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v660 · 2026-12-07";
+const BUILD = "v661 · 2026-12-07";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -22712,10 +22713,11 @@ async function astLoadPage(){
       if(AST.key!==key) return;
       AST.total=+cnt.count||0; AST.rows=(res.features||[]).map(f=>({ _l:l, oid:f.attributes[l.oid_field], p:f.attributes }));
     } else {
-      const tc=astTypeCol(); const p=[`select=id,${tc},asset_id,name,address,status,department,condition,install_date,retired_at`, `${tc}=eq.${encodeURIComponent(c.key)}`];
+      const tc=astTypeCol(); const p=[`select=id,${tc},asset_id,name,address,status,department,condition,install_date,retired_at,type_code,parent_asset_id,facility_asset_id,tags`, `${tc}=eq.${encodeURIComponent(c.key)}`];
       if(u.status==="active") p.push("retired_at=is.null"); else if(u.status==="retired") p.push("retired_at=not.is.null");
-      const q=(u.q||"").replace(/[,()*%\\:"']/g," ").trim();
-      if(q) p.push(`or=(${["name","asset_id","address"].map(f=>`${f}.ilike.*${encodeURIComponent(q)}*`).join(",")})`);
+      let q=(u.q||"").replace(/[,()*%\\:"']/g," ").trim();
+      if(/^[A-Za-z]{6}\d{6}$/.test(q)) q=q.slice(0,6)+"-"+q.slice(6);   // v661: SWRPMP380001 finds SWRPMP-380001
+      if(q) p.push(`or=(${["name","asset_id","address","facility_asset_id","parent_asset_id"].map(f=>`${f}.ilike.*${encodeURIComponent(q)}*`).join(",")})`);
       p.push(`order=name.asc.nullslast,id`, `limit=${AST_PAGE}`, `offset=${u.page*AST_PAGE}`);
       const r = await fetch(`${SUPABASE_URL}/rest/v1/v_assets?${p.join("&")}`, { headers:{ apikey:SUPABASE_KEY, Authorization:`Bearer ${(await authToken())||SUPABASE_KEY}`, Prefer:"count=exact" } });
       if(!r.ok) throw new Error(`${r.status} ${r.statusText}`);
@@ -23476,9 +23478,9 @@ function renderAssets(){
     else html=`<div class="tbl"><div class="scroll"><table><thead><tr><th>${esc(idf||astIdFieldFor(l.name))}</th>${df?`<th>${lab(df)}</th>`:""}${af?`<th>${lab(af)}</th>`:""}${extra.map(f=>`<th>${lab(f)}</th>`).join("")}<th>Condition</th><th>Criticality</th><th class="num">OID</th></tr></thead>
       <tbody>${rows.map(r=>`<tr class="r${route.id===`g:${c.key}:${r.oid}`?" sel":""}" data-gid="${esc(c.key)}:${esc(r.oid)}"><td>${idCell(r)}</td>${df?`<td class="ellip">${hl(r.p[df]==null?"—":String(r.p[df]))}</td>`:""}${af?`<td class="ellip">${hl(r.p[af]==null?"—":String(r.p[af]))}</td>`:""}${extra.map(f=>`<td class="ellip">${astShowVal(l,f,r.p[f])}</td>`).join("")}${careCells(r)}<td class="num muted">${esc(r.oid)}</td></tr>`).join("")}</tbody></table></div>${pager}</div>`;
   } else {
-    if(u.view==="grid" || matchMedia("(max-width:700px)").matches) html=`<div class="ast-grid">${rows.map(a=>`<button type="button" class="ast-card${route.id===a.id?" sel":""}" data-nid="${esc(a.id)}"><span class="ast-ck">${esc(c.name)}</span><b>${hl(astTitleNS(a))}</b>${a.asset_id?`<span class="mono">${hl(a.asset_id)}</span>`:""}<span class="muted">${hl(a.address||"—")}</span></button>`).join("")}</div>${pager}`;
+    if(u.view==="grid" || matchMedia("(max-width:700px)").matches) html=`<div class="ast-grid">${rows.map(a=>`<button type="button" class="ast-card${route.id===a.id?" sel":""}" data-nid="${esc(a.id)}"><span class="ast-ck">${esc(c.name)}</span><b>${hl(astTitleNS(a))}</b>${a.asset_id?`<span class="mono">${hl(a.asset_id)}</span>`:""}${astIsPlaceholder(a)?astPhPill(a):""}<span class="muted">${hl(a.address||a.parent_asset_id||"—")}</span></button>`).join("")}</div>${pager}`;
     else html=`<div class="tbl"><div class="scroll"><table><thead><tr><th>Name</th><th>Asset ID</th><th>Location</th><th>Status</th><th>Condition</th><th>Installed</th></tr></thead>
-      <tbody>${rows.map(a=>`<tr class="r${route.id===a.id?" sel":""}" data-nid="${esc(a.id)}"><td><div class="t">${hl(astTitleNS(a))}</div>${a.department?`<div class="d">${esc(a.department)}</div>`:""}</td><td class="mono">${hl(a.asset_id||"—")}</td><td class="ellip">${hl(a.address||"—")}</td><td>${a.retired_at?pill("Retired"):`<span class="type">${esc(a.status||"Active")}</span>`}</td><td>${esc(a.condition||"—")}</td><td class="num muted">${a.install_date?esc(fd(a.install_date)):"—"}</td></tr>`).join("")}</tbody></table></div>${pager}</div>`;
+      <tbody>${rows.map(a=>`<tr class="r${route.id===a.id?" sel":""}" data-nid="${esc(a.id)}"><td><div class="t">${hl(astTitleNS(a))}</div>${a.department?`<div class="d">${esc(a.department)}</div>`:""}</td><td class="mono" style="white-space:nowrap">${hl(a.asset_id||"—")}${a.parent_asset_id?`<div class="d">in ${hl(a.parent_asset_id)}</div>`:""}</td><td class="ellip">${hl(a.address||"—")}</td><td>${a.retired_at?pill("Retired"):astIsPlaceholder(a)?astPhPill(a):`<span class="type">${esc(a.status||"Active")}</span>`}</td><td>${esc(a.condition||"—")}</td><td class="num muted">${a.install_date?esc(fd(a.install_date)):"—"}</td></tr>`).join("")}</tbody></table></div>${pager}</div>`;
   }
   content.innerHTML=head+html;
   $("#astAll")?.addEventListener("click",e=>{ e.preventDefault(); u.cls=""; u.q=""; astReset(); if(route.id) go("assets"); else renderAssets(); });
@@ -23488,6 +23490,54 @@ function renderAssets(){
   content.querySelectorAll("[data-nid]").forEach(el=>el.addEventListener("click",()=>go("assets",el.dataset.nid)));
   content.querySelectorAll("[data-apg]").forEach(b=>b.addEventListener("click",()=>{ u.page=Math.max(0,u.page+(+b.dataset.apg)); astReset(); renderAssets(); }));
   renderAssetDetail();
+}
+
+/* ═════════ EQUIPMENT HIERARCHY (v661, T-27-03770) ═════════
+   Every asset sits under one top-level record (a pumping station, a school ...) whose full ID is assets.facility_asset_id,
+   and also records its immediate parent (parent_asset_id / parent_id). IDs read class + type, a dash, the tax map and a number:
+   SWRPST-380001 is the station, SWRPMP-380001 its first pump, SWRMOT-380001 a motor. The database sets the IDs and both links
+   (trigger assets_hierarchy_ids); eos_asset_hierarchy_add adds a pump or the standard equipment list as placeholders (status
+   Proposed, tag unverified) and eos_asset_verify makes them real. The top-level record of a pumping station is a feature of the
+   ArcGIS layer, so the station's page shows this section and the rows in the assets table point to it by ID. */
+const AST_FAC_RE = /^[A-Z]{6}-\d{6}$/;
+const astIsPlaceholder = a => !!a && a.status==="Proposed" && (a.tags||[]).includes("unverified");
+const astPhPill = a => astIsPlaceholder(a) ? `<span class="pill st-on-hold" title="A placeholder from the standard equipment list. It becomes a real asset when someone has seen it and marks it verified.">Placeholder</span>` : "";
+const astLastSeg = r => String(r.name||r.asset_id||"").split(" — ").slice(-1)[0];   // "Beach St PS — Pump 2 — Motor" → "Motor"
+async function astEquipAct(fn, args){
+  const r = await rpc(fn, args); if(!r || r.ok===false) throw new Error((r&&r.error)||"That didn't work");
+  Object.keys(AST.one).forEach(k=>{ if(!k.startsWith("g:")) delete AST.one[k]; }); astReset(); return r;
+}
+async function astEquipPaint(box, facId, label, focusId, refresh){
+  if(!box) return;
+  if(!AST_FAC_RE.test(String(facId||""))){ box.innerHTML=""; return; }
+  box.innerHTML=`<h4>Equipment</h4><span class="muted">Loading…</span>`;
+  const ed=canEdit("assets"); let rows=[], types=[];
+  try{ rows = await rest(`v_assets?select=id,asset_id,name,status,tags,type_code,parent_id,parent_asset_id,facility_asset_id&facility_asset_id=eq.${encodeURIComponent(facId)}&order=asset_id&limit=2000`) || []; }
+  catch(e){ box.innerHTML=`<h4>Equipment</h4><div class="err">${esc(e.message)}</div>`; return; }
+  if(ed){ try{ types = await rest(`v_asset_type_codes?select=code,name&class_code=eq.${encodeURIComponent(facId.slice(0,3))}&level=eq.2&order=sort`) || []; }catch{} }
+  if(!rows.length && !(ed && types.length)){ box.innerHTML=""; return; }
+  const by={}; rows.forEach(r=>{ (by[r.parent_asset_id]=by[r.parent_asset_id]||[]).push(r); });
+  const sys=(by[facId]||[]), ph=rows.filter(astIsPlaceholder).length;
+  const tree=sys.map(s=>{
+    const parts=by[s.asset_id]||[], open=focusId && (s.id===focusId || parts.some(x=>x.id===focusId));
+    return `<details class="ast-eq-sys"${open?" open":""}><summary><span class="t">${esc(astLastSeg(s))}</span> <span class="mono muted">${esc(s.asset_id)}</span> ${astPhPill(s)}<span class="muted"> · ${parts.length} part${parts.length===1?"":"s"}</span></summary>
+      <div class="ast-eq-body"><div class="link-row${s.id===focusId?" now":""}" data-eqid="${esc(s.id)}"><span class="t">Open ${esc(astLastSeg(s))}</span><span class="mono muted">${esc(s.asset_id)}</span></div>
+      ${parts.map(x=>`<div class="link-row${x.id===focusId?" now":""}" data-eqid="${esc(x.id)}"><span class="t">${esc(astLastSeg(x))} ${astPhPill(x)}</span><span class="mono muted">${esc(x.asset_id)}</span></div>`).join("")}
+      ${ed&&astIsPlaceholder(s)?`<div class="ed-row"><button class="ed-btn" data-eqver="${esc(s.id)}" title="Mark ${esc(astLastSeg(s))} and its parts as seen">✓ Mark ${esc(astLastSeg(s))} and its parts verified</button></div>`:""}</div></details>`; }).join("");
+  const act = ed ? `<div class="ed-row ast-eq-act">${types.length?`<select id="eqSys" title="What to add to this site">${types.map(t=>`<option value="${esc(t.code)}"${t.code==="PMP"?" selected":""}>${esc(t.name)}</option>`).join("")}</select><button class="ed-btn" id="eqAdd" title="Adds it with its standard parts, each with its own ID, as placeholders">+ Add</button>`:""}${!rows.length&&types.length?`<button class="ed-btn" id="eqSetup" title="Adds every system and its parts as placeholders">Set up the standard equipment list</button>`:""}${ph?`<button class="ed-btn" id="eqVerAll" title="Marks every placeholder at this site as seen">✓ Mark all verified</button>`:""}</div>` : "";
+  box.innerHTML = `<h4>Equipment <span>${rows.length}</span></h4><div class="muted ast-eq-sub">Everything at <span class="mono">${esc(facId)}</span>${ph?` · ${ph} placeholder${ph===1?"":"s"}, not yet field verified`:""}</div>
+    ${tree || `<p class="muted">Nothing is recorded for this site yet.</p>`}${act}<div class="ast-eq-msg muted" role="status"></div>`;
+  const msg = t => { const m=box.querySelector(".ast-eq-msg"); if(m) m.textContent=t; };
+  if(AST.eqNote){ msg(AST.eqNote); AST.eqNote=""; }   // the note from the action that just redrew this section
+  const done = async t => { AST.eqNote=t; if(typeof refresh==="function") refresh(); else await astEquipPaint(box, facId, label, focusId); if(route.page==="assets" && !route.id && UI.assets.cls) renderAssets(); };
+  const run = async (btn, fn, args, ok) => { box.querySelectorAll("button,select").forEach(b=>b.disabled=true); msg("Working…");
+    try{ const r=await astEquipAct(fn,args); await done(ok(r)); }catch(e){ box.querySelectorAll("button,select").forEach(b=>b.disabled=false); msg(e.message||String(e)); } };
+  box.querySelectorAll("[data-eqid]").forEach(el=>el.addEventListener("click",()=>go("assets", el.dataset.eqid)));
+  box.querySelector("#eqAdd")?.addEventListener("click",e=>run(e.currentTarget,"eos_asset_hierarchy_add",{ p_facility:facId, p_system_code:box.querySelector("#eqSys").value, p_label:label||null, p_department:null },
+    r=>`Added ${r.added} placeholder${r.added===1?"":"s"}: ${(r.ids||[])[0]||""}${r.ids&&r.ids.length>1?" and its parts":""}.`));
+  box.querySelector("#eqSetup")?.addEventListener("click",e=>run(e.currentTarget,"eos_asset_hierarchy_add",{ p_facility:facId, p_system_code:null, p_label:label||null, p_department:null }, r=>`Added ${r.added} placeholders.`));
+  box.querySelector("#eqVerAll")?.addEventListener("click",e=>run(e.currentTarget,"eos_asset_verify",{ p_ids:sys.filter(astIsPlaceholder).map(x=>x.id), p_with_parts:true }, r=>`${r.verified} marked verified.`));
+  box.querySelectorAll("[data-eqver]").forEach(b=>b.addEventListener("click",()=>run(b,"eos_asset_verify",{ p_ids:[b.dataset.eqver], p_with_parts:true }, r=>`${r.verified} marked verified.`)));
 }
 
 let astMiniMap=null;
@@ -23566,6 +23616,7 @@ async function renderAssetDetail(){
         ${df&&a.p[df]!=null&&a.p[df]!==assetId?`<dt>${esc((l.field_meta[df]||{}).alias||df)}</dt><dd>${astShowVal(l,df,a.p[df])}</dd>`:""}${af?`<dt>Location</dt><dd>${astShowVal(l,af,a.p[af])}</dd>`:""}
         <dt>Department</dt><dd>${esc(c.department||"—")}</dd><dt>GIS</dt><dd><span class="mono" style="font-size:var(--fs-sm)">${esc(l.name)} · OID ${esc(oid)}</span> <span class="muted">· live from ArcGIS</span></dd></dl></div>
       ${acAssetHTML(l, c, oid, assetId)}
+      ${AST_FAC_RE.test(String(assetId||""))?`<div class="sec ast-eq" id="astEq"></div>`:""}
       ${ctr?`<div class="sec"><div class="ast-mini" id="astMini"></div></div>`:""}
       <div class="sec"><h4>Work history <span id="astWkN">…</span></h4><div id="astWk"><span class="muted">Loading…</span></div></div>
       <div class="sec" id="astDocs"><h4>Documents</h4><span class="muted">Loading…</span></div>
@@ -23577,6 +23628,7 @@ async function renderAssetDetail(){
     if(ctr) astMini(a.geom, ctr[0], ctr[1]);
     astWorkHistory(id, l.name, assetId, oid);
     { const b=$("#astDocs"); if(b) astDocsPaint(b, l.name, assetId, oid); }   // v370
+    if(AST_FAC_RE.test(String(assetId||""))) astEquipPaint($("#astEq"), assetId, String((df&&a.p[df])||c.name||""), null);   // v661
     acWireAsset(l, c, oid, assetId, alkRefFrom(l, a.p, oid, ctr));
     return;
   }
@@ -23594,13 +23646,15 @@ async function renderAssetDetail(){
   const kv=[["Portfolio",esc(astPortfolio(c))],["Asset class",esc(c.group||"—")],["Asset type",esc(c.name)],["Asset ID",a.asset_id?`<span class="mono">${esc(a.asset_id)}</span>`:"—"],["Status",a.retired_at?pill("Retired"):esc(a.status||"Active")],["Department",esc(a.department||"—")],["Location",esc(a.address||"—")],
     ["Condition",esc(a.condition||"—")],["Criticality",esc(a.criticality||"—")],["Installed",a.install_date?esc(fd(a.install_date)):"—"],
     a.replacement_cost!=null?["Replacement cost","$"+Number(a.replacement_cost).toLocaleString()]:null, a.account_string?["Account",`<span class="mono">${esc(a.account_string)}</span>`]:null,
-    a.parent_id?["Part of",`<a href="#/assets/${esc(a.parent_id)}">${esc(a.parent_name||"Parent asset")}</a>`]:null].filter(Boolean);
+    a.parent_id?["Part of",`<a href="#/assets/${esc(a.parent_id)}">${esc(a.parent_name||"Parent asset")}</a>${a.parent_asset_id?` <span class="mono muted">${esc(a.parent_asset_id)}</span>`:""}`]:(a.parent_asset_id?["Part of",`<span class="mono">${esc(a.parent_asset_id)}</span>`]:null),
+    a.facility_asset_id&&a.facility_asset_id!==a.parent_asset_id?["Top-level record",`<span class="mono">${esc(a.facility_asset_id)}</span>`]:null].filter(Boolean);
   el.dataset.ast=id;
-  el.innerHTML=`<div class="dh"><div style="min-width:0"><div class="id">ASSET · ${esc(c.name.toUpperCase())}</div><h2 style="overflow-wrap:anywhere">${esc(astTitleNS(a))}</h2></div>${X}</div><div class="db">
+  el.innerHTML=`<div class="dh"><div style="min-width:0"><div class="id">ASSET · ${esc(c.name.toUpperCase())}</div><h2 style="overflow-wrap:anywhere">${esc(astTitleNS(a))} ${astPhPill(a)}</h2></div>${X}</div><div class="db">
     ${canEdit("assets")?`<div class="ed-row"><button class="ed-btn" id="edBtn">✎ Edit</button></div>`:""}
     <div class="sec"><dl class="kv">${kv.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>${a.notes?`<div class="desc">${esc(a.notes)}</div>`:""}</div>
-    ${atDetailHTML(c,a)}${historySection("assets", a.id)}</div>`;
+    ${a.facility_asset_id?`<div class="sec ast-eq" id="astEq"></div>`:""}${atDetailHTML(c,a)}${historySection("assets", a.id)}</div>`;
   $("#edBtn")?.addEventListener("click",()=>{ UI.edit={table:"assets", id:a.id}; $("#detail").innerHTML=""; renderAssetDetail(); });
+  if(a.facility_asset_id) astEquipPaint($("#astEq"), a.facility_asset_id, String(a.name||"").split(" — ")[0], a.id, ()=>renderAssetDetail());
   wireHistory();
 }
 

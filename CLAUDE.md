@@ -35,7 +35,9 @@ All EOS development work is tracked as tasks on **WO #385 "EOS Software Developm
   `eos_package_ref()` in SQL, and `recRef()`, `taskRef()`, `woNum()`, `projRef()`, `rqRef()` or `pkRef()` in the app. Never use `lpad`/`padStart` with `W-` or `P-`.
 - To find a record from typed text, use `refFind()`. It also understands old references like `#01565` or `W-0385`.
 - WO #385 "EOS Software Development" is now `work_order_number = 2700385`; look it up by its id, as below.
-  Assets keep their own ID convention, set per layer in GIS.
+  Assets keep their own ID convention, set per layer in GIS. Equipment inside a facility (a pumping station's pumps, motors, wetwell ...) follows the
+  vertical hierarchy scheme in `settings.asset_id_scheme`: `SWRPST-380001` station, `SWRPMP-380001` pump, `SWRMOT-380001` motor. The database sets those IDs and the
+  parent / top-level links; add equipment with `eos_asset_hierarchy_add`, never by typing an ID.
 
 ## Starting a session: "continue where I left off"
 
