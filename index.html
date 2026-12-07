@@ -7161,7 +7161,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v649 · 2026-12-07";
+const BUILD = "v650 · 2026-12-07";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -19012,6 +19012,64 @@ function docChips(){
 /* One line, not five. The old cell stacked work order + every task + organization +
    establishment + Drive folder, which swelled the column; the detail panel carries the rest. */
 /* v375: the Records list's columns — pick any document or Drawing Database field, in this browser; every column sorts A–Z or Z–A */
+/* ═════════ Table columns · v650 (Sam, Dec 7 2026) ═════════
+   One column picker for every table. It was written for Documents and lived only there:
+   every name was doc-prefixed and hardwired to UI.documents. Lifted out here so Users —
+   and any table after it — gets the same control instead of a second copy.
+
+   A table registers a catalogue, the columns it starts with, and the UI object holding
+   its sort, then calls tblColMenu(key, btn) from a Columns button.
+     { k, label, w, num, mono, date, t, v(d), show(d), cell(d) }
+       k        the key, and the sort key
+       v(d)     the value to sort and export by   (default d[k])
+       show(d)  the text to show                   (default the value; dates formatted)
+       cell(d)  the whole cell's HTML              (default a plain text cell)
+   Choices are kept per browser in localStorage. A table may name its own `store` so an
+   existing key keeps working — Documents does, so nobody loses the columns they chose. */
+const TBL_COLS = {};
+function tblColsReg(key, spec){ TBL_COLS[key] = Object.assign({store:`eos_cols_${key}`, fixed:null, repaint:null, btnSel:""}, spec); }
+const tblColsSpec = key => TBL_COLS[key] || {cat:[], def:[], store:`eos_cols_${key}`};
+function tblColsGet(key){ const s=tblColsSpec(key); try{ const a=JSON.parse(localStorage.getItem(s.store)||"null"); if(Array.isArray(a)) return a; }catch{} return (s.def||[]).slice(); }
+function tblColsSet(key, a){ const s=tblColsSpec(key); try{ localStorage.setItem(s.store, JSON.stringify(a)); }catch{} }
+function tblColsOn(key){ const cat=tblColsSpec(key).cat||[]; return tblColsGet(key).map(k=>cat.find(c=>c.k===k)).filter(Boolean); }
+const tblColVal = (c,d) => c.v ? c.v(d) : d[c.k];
+const tblColW = c => c.w || (c.num||c.mono ? 90 : c.date ? 105 : c.t==="bool" ? 80 : 0);
+function tblColTxt(c,d){ const v=tblColVal(c,d); if(v==null || v==="") return `<span class="muted">—</span>`;
+  const t = c.show ? c.show(d) : c.date ? fd(v) : String(v);
+  return `<span class="${c.mono?"mono ":""}doc-xt" title="${esc(String(t))}">${typeof hl==="function"?hl(String(t)):esc(String(t))}</span>`; }
+/* sorting: text A–Z with numbers in order, dates and sizes by value, empty cells always last */
+function tblSortCustom(key){ const s=tblColsSpec(key), ui=s.ui?s.ui():null, out={};
+  (s.cat||[]).forEach(c=>{ out[c.k]=(a,b)=>{ const x=tblColVal(c,a), y=tblColVal(c,b), ex=x==null||x==="", ey=y==null||y==="";
+    if(ex||ey) return ex&&ey?0:(ex?1:-1)*((ui&&ui.dir)||1);
+    return c.num ? (+x)-(+y) : String(x).localeCompare(String(y), undefined, {numeric:true, sensitivity:"base"}); }; });
+  return out; }
+function tblColMenu(key, btn){
+  if(document.getElementById("lkPop")){ lkClosePop(); return; }
+  const s=tblColsSpec(key), cat=s.cat||[], m=document.createElement("div");
+  m.id="lkPop"; m.className="exp-menu lk-pop doc-colpop";
+  const paint=()=>{ const ui=s.ui?s.ui():{}, on=tblColsGet(key),
+      list=[...on.map(k=>cat.find(c=>c.k===k)).filter(Boolean), ...cat.filter(c=>!on.includes(c.k))];
+    const srt=(k,dir)=>`<button type="button" class="dcm-s${ui.sort===k&&ui.dir===dir?" on":""}" data-srt="${esc(k)}" data-dir="${dir}" title="Sort ${dir>0?"A → Z":"Z → A"}">${dir>0?"A→Z":"Z→A"}</button>`;
+    m.innerHTML=`<div class="exp-s">Columns <small class="muted">· tick to show, ↑ ↓ to move</small></div>
+      ${s.fixed?`<div class="dcm-row dcm-fixed"><span>${esc(s.fixed.label)}</span><span class="grow"></span>${srt(s.fixed.k,1)}${srt(s.fixed.k,-1)}</div>`:""}
+      ${list.map(c=>{ const i=on.indexOf(c.k); return `<div class="dcm-row"><label><input type="checkbox" data-col="${esc(c.k)}"${i>=0?" checked":""}> ${esc(c.label)}</label><span class="grow"></span>
+        ${i>=0?`<button type="button" class="dcm-m" data-up="${esc(c.k)}" ${i===0?"disabled":""} title="Move left">↑</button><button type="button" class="dcm-m" data-dn="${esc(c.k)}" ${i===on.length-1?"disabled":""} title="Move right">↓</button>`:""}${srt(c.k,1)}${srt(c.k,-1)}</div>`; }).join("")}
+      <div class="wf-foot"><button type="button" class="lnk" data-reset>Reset to default</button><button type="button" class="tbtn" data-done>Done</button></div>`; };
+  paint(); document.body.appendChild(m);
+  const place=()=>{ const r=btn.getBoundingClientRect(); m.style.top=(r.bottom+window.scrollY+4)+"px"; m.style.left=(Math.max(8, Math.min(r.right-m.offsetWidth, window.innerWidth-m.offsetWidth-8))+window.scrollX)+"px"; }; place();
+  const redraw=()=>{ if(s.repaint) s.repaint(); if(s.btnSel){ const nb=document.querySelector(s.btnSel); if(nb) btn=nb; } };
+  m.addEventListener("click", e=>{ const t=e.target.closest("button"); if(!t) return; e.stopPropagation(); let on=tblColsGet(key);
+    if(t.dataset.done!==undefined){ lkClosePop(); return; }
+    if(t.dataset.reset!==undefined){ tblColsSet(key, (s.def||[]).slice()); }
+    else if(t.dataset.srt){ const u=s.ui?s.ui():null; if(u){ u.sort=t.dataset.srt; u.dir=+t.dataset.dir; } }
+    else if(t.dataset.up || t.dataset.dn){ const k=t.dataset.up||t.dataset.dn, i=on.indexOf(k), j=i+(t.dataset.up?-1:1); if(i<0||j<0||j>=on.length) return; [on[i],on[j]]=[on[j],on[i]]; tblColsSet(key,on); }
+    paint(); redraw(); });
+  m.addEventListener("change", e=>{ const cb=e.target.closest("[data-col]"); if(!cb) return;
+    const on=tblColsGet(key).filter(k=>k!==cb.dataset.col); if(cb.checked) on.push(cb.dataset.col);
+    tblColsSet(key,on); paint(); redraw(); });
+  setTimeout(()=>{ if(!m.isConnected) return; m._off=ev=>{ if(!m.contains(ev.target) && !(ev.target.closest && s.btnSel && ev.target.closest(s.btnSel))) lkClosePop(); }; document.addEventListener("mousedown",m._off); },0);
+}
+
 const DOC_XCOLS = [
   { k:"file_type", label:"Type", w:58, cell:d=>`<span class="ftype">${esc(extOf(d)||"file")}</span>`, v:d=>extOf(d)||"", f:"file_type" },
   { k:"location_text", label:"Location", cell:d=>docLocCell(d), v:d=>d.location_text },
@@ -19108,39 +19166,17 @@ const docColVal = (c,d) => c.v ? c.v(d) : d[c.k];
 const docColW = c => c.w || (c.num||c.mono ? 90 : c.date ? 105 : c.t==="bool" ? 80 : ["doc_status","department","dwg_map_lot","dwg_book_page","dwg_status","dwg_date","source_folder_name","uploaded_by_name"].includes(c.k) ? 120 : 0);
 function docColTxt(c,d){ const v=docColVal(c,d); if(v==null || v==="") return `<span class="muted">—</span>`;
   const t = c.show ? c.show(d) : c.date ? fd(v) : String(v); return `<span class="${c.mono?"mono ":""}doc-xt" title="${esc(String(t))}">${hl?hl(String(t)):esc(String(t))}</span>`; }
-function docColsGet(){ try{ const a=JSON.parse(localStorage.getItem("eos_doc_cols")||"null"); if(Array.isArray(a)) return a; }catch{} return DOC_COLS_DEF.slice(); }
-function docColsSet(a){ try{ localStorage.setItem("eos_doc_cols", JSON.stringify(a)); }catch{} }
-function docColsOn(){ const on=docColsGet(); return on.map(k=>DOC_XCOLS.find(c=>c.k===k)).filter(Boolean); }
-/* sorting: text A–Z with numbers in order, dates and sizes by value, empty cells always last */
-function docSortCustom(){
-  const out={}; DOC_XCOLS.forEach(c=>{ out[c.k]=(a,b)=>{ const x=docColVal(c,a), y=docColVal(c,b), ex=x==null||x==="", ey=y==null||y==="";
-    if(ex||ey) return ex&&ey?0:(ex?1:-1)*(UI.documents.dir||1);
-    return c.num ? (+x)-(+y) : String(x).localeCompare(String(y), undefined, {numeric:true, sensitivity:"base"}); }; });
+/* Documents on the shared picker. The old eos_doc_cols key is kept so nobody loses their columns. */
+tblColsReg("documents", { cat:DOC_XCOLS, def:DOC_COLS_DEF, store:"eos_doc_cols",
+  ui:()=>UI.documents, repaint:()=>paintDocs(), btnSel:"#docColBtn, #docColTop",
+  fixed:{k:"display_title", label:"Document"} });
+const docColsGet = () => tblColsGet("documents");
+const docColsSet = a => tblColsSet("documents", a);
+const docColsOn  = () => tblColsOn("documents");
+function docSortCustom(){ const out=tblSortCustom("documents");
   out.display_title=(a,b)=>String(a.display_title||a.filename||"").localeCompare(String(b.display_title||b.filename||""), undefined, {numeric:true, sensitivity:"base"});
-  return out;
-}
-function docColMenu(btn){
-  if(document.getElementById("lkPop")){ lkClosePop(); return; }
-  const ui=UI.documents, m=document.createElement("div"); m.id="lkPop"; m.className="exp-menu lk-pop doc-colpop";
-  const paint=()=>{ const on=docColsGet(), list=[...on.map(k=>DOC_XCOLS.find(c=>c.k===k)).filter(Boolean), ...DOC_XCOLS.filter(c=>!on.includes(c.k))];
-    const srt=(k,dir)=>`<button type="button" class="dcm-s${ui.sort===k&&ui.dir===dir?" on":""}" data-srt="${esc(k)}" data-dir="${dir}" title="Sort ${dir>0?"A → Z":"Z → A"}">${dir>0?"A→Z":"Z→A"}</button>`;
-    m.innerHTML=`<div class="exp-s">Columns <small class="muted">· tick to show, ↑ ↓ to move</small></div>
-      <div class="dcm-row dcm-fixed"><span>Document</span><span class="grow"></span>${srt("display_title",1)}${srt("display_title",-1)}</div>
-      ${list.map(c=>{ const i=on.indexOf(c.k); return `<div class="dcm-row"><label><input type="checkbox" data-col="${esc(c.k)}"${i>=0?" checked":""}> ${esc(c.label)}</label><span class="grow"></span>
-        ${i>=0?`<button type="button" class="dcm-m" data-up="${esc(c.k)}" ${i===0?"disabled":""} title="Move left">↑</button><button type="button" class="dcm-m" data-dn="${esc(c.k)}" ${i===on.length-1?"disabled":""} title="Move right">↓</button>`:""}${srt(c.k,1)}${srt(c.k,-1)}</div>`; }).join("")}
-      <div class="wf-foot"><button type="button" class="lnk" data-reset>Reset to default</button><button type="button" class="tbtn" data-done>Done</button></div>`; };
-  paint(); document.body.appendChild(m);
-  const place=()=>{ const r=btn.getBoundingClientRect(); m.style.top=(r.bottom+window.scrollY+4)+"px"; m.style.left=(Math.max(8, Math.min(r.right-m.offsetWidth, window.innerWidth-m.offsetWidth-8))+window.scrollX)+"px"; }; place();
-  const fromTop=btn.id==="docColTop", redraw=()=>{ paintDocs(); const nb=$(fromTop?"#docColTop":"#docColBtn"); if(nb) btn=nb; };
-  m.addEventListener("click", e=>{ const t=e.target.closest("button"); if(!t) return; e.stopPropagation(); let on=docColsGet();
-    if(t.dataset.done!==undefined){ lkClosePop(); return; }
-    if(t.dataset.reset!==undefined){ docColsSet(DOC_COLS_DEF.slice()); }
-    else if(t.dataset.srt){ ui.sort=t.dataset.srt; ui.dir=+t.dataset.dir; }
-    else if(t.dataset.up || t.dataset.dn){ const k=t.dataset.up||t.dataset.dn, i=on.indexOf(k), j=i+(t.dataset.up?-1:1); if(i<0||j<0||j>=on.length) return; [on[i],on[j]]=[on[j],on[i]]; docColsSet(on); }
-    paint(); redraw(); });
-  m.addEventListener("change", e=>{ const cb=e.target.closest("[data-col]"); if(!cb) return; let on=docColsGet().filter(k=>k!==cb.dataset.col); if(cb.checked) on.push(cb.dataset.col); docColsSet(on); paint(); redraw(); });
-  setTimeout(()=>{ if(!m.isConnected) return; m._off=ev=>{ if(!m.contains(ev.target) && !(ev.target.closest && ev.target.closest("#docColBtn, #docColTop"))) lkClosePop(); }; document.addEventListener("mousedown",m._off); },0);
-}
+  return out; }
+const docColMenu = btn => tblColMenu("documents", btn);
 function docLocCell(d){ return d.location_state==="mapped"
       ? `<div class="t" style="overflow-wrap:anywhere">${hl(d.location_text)}</div><div class="type">from ${esc((d.location_source||"").replace("_"," "))}</div>`
       : d.location_state==="named"
@@ -21985,6 +22021,11 @@ const joinL = a => (a || []).filter(Boolean).join("; ");
 /* Column sets: [header, field-or-function]. A column that is empty on every exported row is dropped,
    so fields hidden at the viewer's level never appear as blank columns. */
 const EXPORT_COLS = {
+  users: [["Person","full_name"],["Email","auth_email"],["Job","role_title"],["Department","department"],["Title","title"],
+    ["Access profile","profile_name"],["Profile from",l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The job":""],
+    ["Data tier",l=>l.tier?tierLabel(l.tier):""],["Can sign in",l=>l.login_enabled?"Yes":"No"],["Blocked",l=>l.banned?"Yes":""],
+    ["Confirmed",l=>l.confirmed?"Yes":"No"],["Last sign-in",l=>day10(l.last_sign_in_at)],["Last seen",l=>day10(l.last_seen_at)],
+    ["Edits (30d)","edits_30d"],["Extra permissions",l=>(l.extra_grants||[]).length||""]],
   tasks: [["Task ID","task_id"],["Title",t=>ttl(t)],["Instructions","instructions"],["Status","status"],["Priority","priority"],
     ["Work order","work_order_name"],["Labor",t=>joinL(t.labor_names)],["Lead labor","lead_labor_name"],["Department","department"],
     ["Activity","activity"],["Work type","work_type"],["Trade","trade"],["Progress status","progress_status"],
@@ -30890,35 +30931,63 @@ function wireAccess(){
   if(tab==="jobs") wireRoles(); else if(tab==="profiles") wireProfiles(); else wireUsers();
 }
 const ACC_DAYS = 14;
+/* ── The Users table · v650 (Sam, Dec 7 2026) ───────────────────────────────
+   Users is the one Administration page, and its table behaves like every other
+   table in EOS: pick your columns, sort by any of them, export what you see.
+   Job and Access profile are lookups onto roles and permission_sets — the row
+   panel is where they are changed. ── */
+const accStatusHTML = l => `${l.login_enabled?`<span class="pill acc-on">On</span>`:`<span class="pill acc-off">Off</span>`}${l.banned?` <span class="pill acc-warn">blocked</span>`:""}${l.confirmed?"":` <span class="pill acc-warn">unconfirmed</span>`}`;
+const accWhen = (d,never="never") => d ? `<span title="${esc(fdt(d))}">${esc(ago(d))}</span>` : `<span class="muted">${never}</span>`;
+const accTime = d => d ? new Date(d).getTime() : null;
+const USER_XCOLS = [
+  { k:"role_title", label:"Job", w:160, v:l=>l.role_title||"",
+    cell:l=>`<div class="t">${l.role_title?hl(l.role_title):`<span class="muted">no job</span>`}</div><div class="d">${esc(l.department||"")}</div>` },
+  { k:"profile_name", label:"Access profile", w:170, v:l=>l.profile_name||"",
+    cell:l=>`<div class="t" style="font-weight:var(--fw-semibold)">${l.profile_name?hl(l.profile_name):`<span class="acc-warn-t">none</span>`}</div><div class="d">${l.profile_source==="person"?"set on this person":l.profile_source==="role"?"from the job":""}${(l.extra_grants||[]).length?` · +${l.extra_grants.length} extra`:""}</div>` },
+  { k:"tier", label:"Data tier", w:110, v:l=>({executive:0,management:1,staff:2})[l.tier]??3,
+    cell:l=>l.tier?`<span class="pill tier-${esc(l.tier)}">${esc(tierLabel(l.tier))}</span>`:`<span class="muted">—</span>` },
+  { k:"login_enabled", label:"Sign-in", w:104, v:l=>l.login_enabled?0:1, cell:l=>accStatusHTML(l) },
+  { k:"last_sign_in_at", label:"Last sign-in", w:110, v:l=>accTime(l.last_sign_in_at), cell:l=>accWhen(l.last_sign_in_at) },
+  { k:"last_seen_at", label:"Last seen", w:110, v:l=>accTime(l.last_seen_at), cell:l=>accWhen(l.last_seen_at) },
+  { k:"edits_30d", label:"Edits (30d)", w:92, num:true, v:l=>+l.edits_30d||0, cell:l=>l.edits_30d||`<span class="muted">0</span>` },
+  { k:"department", label:"Department", w:150 },
+  { k:"title", label:"Title", w:150 },
+  { k:"auth_email", label:"Email", w:210, mono:true, v:l=>l.auth_email||"" },
+  { k:"profile_source", label:"Profile from", w:120, v:l=>l.profile_source==="person"?"This person":l.profile_source==="role"?"The job":"" },
+  { k:"extra_count", label:"Extra permissions", w:120, num:true, v:l=>(l.extra_grants||[]).length },
+  { k:"confirmed", label:"Confirmed", w:100, v:l=>l.confirmed?"Yes":"No" },
+  { k:"banned", label:"Blocked", w:92, v:l=>l.banned?"Yes":"" },
+  { k:"recovery_sent_at", label:"Reset sent", w:110, v:l=>accTime(l.recovery_sent_at), show:l=>l.recovery_sent_at?fd(l.recovery_sent_at):"" },
+];
+const USER_COLS_DEF = ["role_title","profile_name","tier","login_enabled","last_sign_in_at","last_seen_at","edits_30d"];
+tblColsReg("users", { cat:USER_XCOLS, def:USER_COLS_DEF, ui:()=>UI.access,
+  repaint:()=>renderSystem(), btnSel:"#accColBtn", fixed:{k:"full_name", label:"Person"} });
 function usersPanel(){
   const ui=UI.access, L=(D.logins||[]).filter(l=>l.person_id), now=Date.now(), q=qLow(ui.q);
   const recent = l => l.last_sign_in_at && (now-new Date(l.last_sign_in_at))<ACC_DAYS*864e5;
   const tiles = ACC_TILES = [["all","Can sign in",L.filter(l=>l.login_enabled).length,""],["recent",`Signed in, last ${ACC_DAYS} days`,L.filter(recent).length,""],["never","Never signed in",L.filter(l=>!l.last_sign_in_at).length,"warn"],["off","Switched off",L.filter(l=>!l.login_enabled).length,""],["noprof","No profile",L.filter(l=>l.login_enabled&&!l.profile_id).length,L.some(l=>l.login_enabled&&!l.profile_id)?"warn":""]];
   let rows = L.filter(l=> ui.f==="recent"?recent(l) : ui.f==="never"?!l.last_sign_in_at : ui.f==="off"?!l.login_enabled : ui.f==="noprof"?(l.login_enabled&&!l.profile_id) : true)
               .filter(l=>!q || qHit(hay(l.full_name,l.auth_email,l.email_address,l.role_title,l.department,l.title,l.profile_name),q));
-  const val = l => { const k=ui.sort; if(k==="full_name") return String(l.full_name||l.auth_email||"").toLowerCase(); if(k==="profile_name") return String(l.profile_name||"~").toLowerCase(); if(k==="tier") return ({executive:0,management:1,staff:2})[l.tier]??3; if(k==="login_enabled") return l.login_enabled?0:1; if(k==="edits_30d") return +l.edits_30d||0; const v=l[k]; return v?new Date(v).getTime():null; };
-  rows = [...rows].sort((a,b)=>{ const x=val(a), y=val(b); if(x==null&&y==null) return 0; if(x==null) return 1; if(y==null) return -1; return (typeof x==="number"?x-y:String(x).localeCompare(String(y)))*ui.dir; });
-  const status = l => `${l.login_enabled?`<span class="pill acc-on">On</span>`:`<span class="pill acc-off">Off</span>`}${l.banned?` <span class="pill acc-warn">blocked</span>`:""}${l.confirmed?"":` <span class="pill acc-warn">unconfirmed</span>`}`;
-  const when = (d,never="never") => d ? `<span title="${esc(fdt(d))}">${esc(ago(d))}</span>` : `<span class="muted">${never}</span>`;
+  /* sort: the Person column by name, every other column through the shared catalogue */
+  const cmp = tblSortCustom("users")[ui.sort];
+  const byName = (a,b) => String(a.full_name||a.auth_email||"").localeCompare(String(b.full_name||b.auth_email||""), undefined, {numeric:true, sensitivity:"base"});
+  rows = [...rows].sort((a,b)=> ((ui.sort==="full_name"||!cmp) ? byName(a,b) : cmp(a,b)) * ui.dir);
+  ui.lastRows = rows;   /* what Export writes out: exactly what the list shows */
+  const cols = tblColsOn("users");
+  const TH = (label,key,title) => `<th data-k="${esc(key)}"${title?` title="${esc(title)}"`:""}>${esc(label)}${ui.sort===key?`<span class="arr">${ui.dir>0?"▲":"▼"}</span>`:""}</th>`;
   const row = l => `<tr class="r${ui.open===l.person_id?" sel":""}" data-id="${esc(l.person_id)}">
     <td><div class="t">${avHTML(l.person_id,"",l.full_name||l.auth_email)}${l.full_name?hl(l.full_name):`<span class="muted">—</span>`}</div><div class="d mono">${hl(l.auth_email)}</div></td>
-    <td><div class="t">${l.role_title?hl(l.role_title):`<span class="muted">no job</span>`}</div><div class="d">${esc(l.department||"")}</div></td>
-    <td><div class="t" style="font-weight:var(--fw-semibold)">${l.profile_name?hl(l.profile_name):`<span class="acc-warn-t">none</span>`}</div><div class="d">${l.profile_source==="person"?"set on this person":l.profile_source==="role"?"from the job":""}${(l.extra_grants||[]).length?` · +${l.extra_grants.length} extra`:""}</div></td>
-    <td>${l.tier?`<span class="pill tier-${esc(l.tier)}">${esc(tierLabel(l.tier))}</span>`:`<span class="muted">—</span>`}</td>
-    <td>${status(l)}</td>
-    <td class="num">${when(l.last_sign_in_at)}</td>
-    <td class="num">${when(l.last_seen_at)}</td>
-    <td class="num">${l.edits_30d||`<span class="muted">0</span>`}</td></tr>${ui.open===l.person_id?`<tr class="acc-open"><td colspan="8">${userDetailHTML(l)}</td></tr>`:""}`;
-  const TH = (label,key,title) => `<th data-k="${key}"${title?` title="${esc(title)}"`:""}>${label}${ui.sort===key?`<span class="arr">${ui.dir>0?"▲":"▼"}</span>`:""}</th>`;
+    ${cols.map(c=>`<td class="doc-xc">${c.cell?c.cell(l):tblColTxt(c,l)}</td>`).join("")}</tr>${ui.open===l.person_id?`<tr class="acc-open"><td colspan="${cols.length+1}">${userDetailHTML(l)}</td></tr>`:""}`;
   const candidates = (D.people||[]).filter(p=>p.email_address && !p.inactive && !eosLogin(p.id)).sort((a,b)=>(a.full_name||"").localeCompare(b.full_name||""));
   return `<div class="card"><div class="ch"><h3>Users</h3><span class="muted">everyone who can sign in to EOS · open a row to change their access</span><span class="grow"></span>
+      ${K.iconBtn("columns","Columns — show, hide and reorder",{attrs:{id:"accColBtn"}})}${K.iconBtn("download","Export what the list shows",{attrs:{id:"accExp"}})}
       ${can("directory.manage")?K.btn("Give someone access",{icon:"plus",attrs:{id:"accGive","aria-haspopup":"dialog",disabled:!candidates.length,title:candidates.length?null:"Everyone in the Directory with an email address can already sign in"}}):""}</div>
     <div class="cb">
     <div class="acc-bar"><input type="search" id="accQ" placeholder="Search people, jobs, profiles…" value="${esc(ui.q)}">${K.filterBtn(ui.f!=="all",{id:"accF"})}${ui.f!=="all"?K.fchip((tiles.find(t=>t[0]===ui.f)||[,ui.f])[1],{id:"accFx"}):""}</div>
     <div class="accts-note">What a person can do comes from their <b>access profile</b>; the profile's <b>data tier</b> decides which fields and records they see. The profile comes from the job, unless one is set on the person here. <span id="accMsg"></span></div>
     ${!L.length?`<div class="empty"><h3>Nobody can sign in yet</h3><p>Choose a person under “Give someone access”.</p></div>`:!rows.length?`<div class="empty"><h3>Nothing matches</h3></div>`:
-    `<div class="tbl accts"><div class="scroll"><table><colgroup><col><col style="width:18%"><col style="width:18%"><col style="width:110px"><col style="width:104px"><col style="width:96px"><col style="width:96px"><col style="width:70px"></colgroup>
-    <thead><tr>${TH("Person","full_name")}${TH("Job","role_title")}${TH("Access profile","profile_name")}${TH("Data tier","tier")}${TH("Sign-in","login_enabled")}${TH("Last sign-in","last_sign_in_at","Last password sign-in. A phone or tablet can stay signed in for weeks, so Last seen is the better guide.")}${TH("Last seen","last_seen_at","Last time EOS was open in a browser")}${TH("Edits (30d)","edits_30d","Records created or changed in the last 30 days")}</tr></thead>
+    `<div class="tbl accts"><div class="scroll"><table><colgroup><col>${cols.map(c=>`<col style="width:${tblColW(c)?tblColW(c)+"px":"auto"}">`).join("")}</colgroup>
+    <thead><tr>${TH("Person","full_name")}${cols.map(c=>TH(c.label,c.k,c.title)).join("")}</tr></thead>
     <tbody>${rows.map(row).join("")}</tbody></table></div><div class="foot-row"><span>${rows.length} of ${L.length}</span></div></div>`}</div></div>`;
 }
 function userDetailHTML(l){
@@ -30940,6 +31009,10 @@ function userDetailHTML(l){
 }
 function wireUsers(){
   const ui=UI.access;
+  $("#accColBtn")?.addEventListener("click", e=>{ e.stopPropagation(); tblColMenu("users", e.currentTarget); });
+  $("#accExp")?.addEventListener("click", e=>{ const rows=ui.lastRows||[];
+    if(!rows.length) return exportToast("Nothing in the list to export — change the filter or search.", true);
+    openExportMenu(e.currentTarget, `${n2(rows.length,"user")} · as the list shows them`, tableItems("users", rows, "Users")); });
   $("#accUM")?.addEventListener("click", e=>{ const b=e.currentTarget; umEnter(b.dataset.pid, b.dataset.name); });   // v471
   { const lg=$("#umLog"); if(lg) rpc("eos_view_as_log",{p_person:lg.dataset.pid}).then(xs=>{ if(!lg.isConnected) return; lg.innerHTML = (xs||[]).length ? (xs||[]).map(x=>`<div>${esc(x.by||"An administrator")} · ${esc(fdt(x.started))}${x.ended?` to ${esc(fdt(x.ended))}`:" · still in user mode"}</div>`).join("") : "No one has viewed EOS as this person."; }).catch(()=>{ lg.textContent="—"; }); }
   const msg = (t,cls) => { const m=$("#accMsg"); if(m){ m.textContent=t; m.className=cls||"muted"; } };
