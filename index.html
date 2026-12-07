@@ -1363,7 +1363,9 @@ th.tbl-over{box-shadow:inset 3px 0 0 var(--accent)}
 .acc-pick-r:hover{background:var(--panel-2)}
 .acc-pick-r .t{font-weight:var(--fw-semibold);font-size:var(--fs-sm)}
 .acc-pick-r .d{font-size:var(--fs-xs);color:var(--muted)}
-.dp-acts{display:flex;flex-wrap:wrap;gap:6px;padding:0 20px 12px;border-bottom:1px solid var(--line)}
+.dp-acts{display:flex;flex-wrap:wrap;gap:6px;padding:10px 20px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.dp-acts .k-btn{text-decoration:none}
+.dp-act-n{margin-left:6px;font-size:var(--fs-2xs);color:var(--muted);font-weight:var(--fw-regular)}
 .dp-card{border:1px solid var(--line);border-radius:var(--radius-xl,12px);background:var(--panel-2);padding:13px 15px}
 .dp-card+.dp-card,.dp-s-b .dp-card+.k-btn,.dp-s-b .dp-card+.dp-btns{margin-top:12px}
 /* the panel's own edge: the same idea as the map panel's, made wider and always visible */
@@ -7210,7 +7212,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v657 · 2026-12-07";
+const BUILD = "v658 · 2026-12-07";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -14505,7 +14507,8 @@ const KIT_SECS = [
     "Today: card, pd-card, sp-card, fg-card, cp-card, gi-card, gmp-card, ast-card, bo-tile, gl… each with its own padding and corners. Home's tiles show a red edge; Administration's cards have coloured tops."],
   ["record","Record header and details","The top of every task, work order, project, asset or document, and its Details tab.",
     ["<b>The top</b>: the kind, small, on the first line, with icon buttons on the right; the title with its status beside it; a grey line with the number, priority and where it belongs (Sam, Nov 25).",
-     "<b>Icon buttons only</b>: Add update, Discuss, Open as the full page, ⋯ and ×; each says its name when you point at it. Everything else is in ⋯ (Sam, Nov 25).",
+     "<b>Icon buttons in the header</b>: Add update, Discuss, Open as the full page, ⋯ and ×; each says its name when you point at it (Sam, Nov 25).",
+     "<b>A row of word buttons right under the header</b> holds the actions this record offers — Edit, Perform Work, Add to Work — and only the ones that apply to it. Rare actions stay in ⋯ (Sam, Dec 7).",
      "<b>Something needs attention</b>: a small pill beside the status in plain words (“71 days late”, “No change in 41 days”); point at it for more, click it to see that field in Details.",
      "<b>Details is the first tab</b> and lists every field the record has, grouped, with the label on the left and the value on the right (Sam, Nov 25). Empty fields can be hidden.",
      "The other tabs follow in one row that scrolls (see Tabs)."],
@@ -31257,6 +31260,19 @@ const dpKey = (rec, sec) => `${rec}:${sec}`;
 const dpShut = (rec, sec) => DP.open[dpKey(rec,sec)] === false;
 function dpField(label, html, o={}){ return { label, html, wide:!!o.wide, hint:o.hint||"" }; }
 function dpSection(key, title, fields, o={}){ return { key, title, fields:fields.filter(Boolean), note:o.note||"", html:o.html||"" }; }
+/* v658: the actions a record offers sit in their own row right under the header — the way OpenGov
+   puts Edit, Perform Work and Add to Work there — and only the ones that apply to this record are
+   in it. Each is data, like the fields and the sections, so the Layout Manager can set which
+   actions a kind of record shows and in what order. */
+function dpAct(label, o={}){ return o.when===false ? null : { label, icon:o.icon||"", kind:o.kind||"secondary", href:o.href||"", cls:o.cls||"", id:o.id||"", title:o.title||"", attrs:o.attrs||null, note:o.note||"" }; }
+function dpActHTML(a){
+  const attrs={...(a.attrs||{})}; if(a.id) attrs.id=a.id;
+  const inner=`${a.icon?kIc(a.icon):""}<span>${esc(a.label)}</span>${a.note?`<small class="dp-act-n">${esc(a.note)}</small>`:""}`;
+  return a.href
+    ? `<a class="k-btn k-${a.kind}${a.cls?" "+a.cls:""}" href="${esc(a.href)}"${a.title?` title="${esc(a.title)}"`:""}${kAttrs(attrs)}>${inner}</a>`
+    : `<button type="button" class="k-btn k-${a.kind}${a.cls?" "+a.cls:""}"${a.title?` title="${esc(a.title)}"`:""}${kAttrs(attrs)}>${inner}</button>`;
+}
+const dpActsHTML = list => (list||[]).filter(Boolean).map(dpActHTML).join("");
 function dpFieldHTML(f){
   return `<div class="dp-f${f.wide?" wide":""}"><label>${esc(f.label)}</label><div class="dp-v">${f.html}</div>${f.hint?`<small class="dp-hint">${esc(f.hint)}</small>`:""}</div>`;
 }
@@ -31270,7 +31286,7 @@ function dpanelHTML(p){
   const tabs=p.tabs.filter(t=>t), cur = tabs.find(t=>t.key===p.tab) ? p.tab : tabs[0].key;
   return `<div class="dh dp-h"><div class="dp-id">${p.avatar||""}<div style="min-width:0">${p.kind?`<div class="id">${p.kind}</div>`:""}<h2>${esc(p.title)}</h2></div></div>
       <div class="dh-actions"><button type="button" id="accClose" title="Close" aria-label="Close">×</button></div></div>
-    ${p.actions?`<div class="dp-acts">${p.actions}</div>`:""}
+    ${(p.actions||[]).filter(Boolean).length?`<div class="dp-acts">${dpActsHTML(p.actions)}</div>`:""}
     ${tabs.length>1?`<div class="dp-tabs" role="tablist">${tabs.map(t=>`<button type="button" role="tab" aria-selected="${t.key===cur}" class="${t.key===cur?"on":""}" data-dptab="${esc(t.key)}">${esc(t.label)}${t.n?`<span class="dp-n">${t.n}</span>`:""}</button>`).join("")}
       <span class="grow"></span><button type="button" class="lnk dp-coll" data-dpall="1">Collapse all</button></div>`:""}
     <div class="db dp-b">${tabs.map(t=>`<div class="dp-pane" data-dppane="${esc(t.key)}"${t.key===cur?"":" hidden"}>${(t.sections||[]).map(s=>dpSectionHTML(p.rec, s)).join("")}${t.html||""}</div>`).join("")}</div>
@@ -31287,7 +31303,16 @@ function userPanelModel(l){
     rec: "user:"+l.person_id, tab: UI.access.ptab, title: l.full_name || l.auth_email || "User",
     kind: `${role?esc(role.title):l.role_title?esc(l.role_title):"No role"}${l.department?` · ${esc(l.department)}`:""}`,
     avatar: `<span class="dp-av">${avHTML(l.person_id,"",l.full_name||l.auth_email)}</span>`,
-    actions: `<a class="k-btn k-secondary" href="#/people/${esc(l.person_id)}">Open in Directory</a>`,
+    actions: [
+      dpAct("Open in Directory", {href:`#/people/${esc(l.person_id)}`, icon:"person", title:"See and edit this person's Directory record"}),
+      dpAct("Send Reset Email", {id:"accMail", icon:"link", title:`Email ${l.auth_email||"them"} a link to choose a new password`,
+        note: l.recovery_sent_at ? `sent ${ago(l.recovery_sent_at)}` : ""}),
+      dpAct("New Temporary Password", {id:"accReset", icon:"lock", title:"Set a temporary password and show it here once"}),
+      dpAct("Enter User Mode", {id:"accUM", icon:"people", cls:"um-enter",
+        when: !!(ME && ME.can_preview && !umOn() && l.person_id!==ME.id),
+        attrs:{"data-pid":l.person_id, "data-name":l.full_name||""},
+        title:`See EOS exactly as ${l.full_name||"this person"} sees it, and set up their home, windows, map and colours. Their work stays look-only.`}),
+    ],
     tabs: [
       { key:"details", label:"Details", sections:[
         dpSection("who", "The user", [
@@ -31317,18 +31342,15 @@ function userPanelModel(l){
           html: areas.map(a=>`<div class="pp-area">${esc(a)}</div><div class="pp-list">${cat.filter(c=>c.area===a).map(c=>`<label><input class="k-ck" type="checkbox" data-ppx="${esc(c.key)}" ${extra.has(c.key)?"checked":""}> ${esc(c.label)}</label>`).join("")}</div>`).join("") || `<p class="muted">The permission catalogue hasn't loaded.</p>` }),
       ]},
       { key:"signin", label:"Password and sign-in", sections:[
-        dpSection("pw", "Password", [], {html:`<div class="dp-btns">
-          <button class="k-btn k-secondary" id="accMail" title="Email ${esc(l.auth_email)} a link to choose a new password">Send reset email${l.recovery_sent_at?` <small class="muted">(sent ${esc(ago(l.recovery_sent_at))})</small>`:""}</button>
-          <button class="k-btn k-secondary" id="accReset" title="Set a temporary password and show it here once">New temporary password</button></div>`}),
         dpSection("acct", "The account", [
           dpField("Confirmed", l.confirmed?"Yes":"No"),
           dpField("Blocked", l.banned?"Yes":"No"),
           dpField("Last seen", accWhen(l.last_seen_at)),
           dpField("Reset email sent", l.recovery_sent_at?esc(fd(l.recovery_sent_at)):`<span class="muted">never</span>`),
         ]),
-        ME&&ME.can_preview ? dpSection("um", "User mode", [], {html:`<div class="dp-btns">
-          ${!umOn()&&l.person_id!==ME.id?`<button type="button" class="k-btn k-secondary um-enter" id="accUM" data-pid="${esc(l.person_id)}" data-name="${esc(l.full_name||"")}" title="See EOS exactly as ${esc(l.full_name||"this person")} sees it, and set up their home, windows, map and colours. Their work stays look-only.">Enter user mode</button>`:""}</div>
-          <div id="umLog" class="muted" data-pid="${esc(l.person_id)}">${K.loading()}</div>`}) : null,
+        ME&&ME.can_preview ? dpSection("um", "User mode", [], {
+          note:"Entering user mode is at the top of the panel.",
+          html:`<div id="umLog" class="muted" data-pid="${esc(l.person_id)}">${K.loading()}</div>`}) : null,
       ]},
       { key:"activity", label:"Activity", sections:[
         dpSection("act", "What they changed", [], {html:`<div id="actSec"><span id="actCount"></span><div id="actBody" class="act-list muted">${K.loading()}</div></div>`}),
