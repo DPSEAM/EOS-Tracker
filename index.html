@@ -7324,6 +7324,39 @@ html[data-ms] body[data-page="map"] .gis a:not(.k-btn):not(.tbtn),html[data-ms] 
 .ms-sw-off{background:repeating-linear-gradient(45deg,var(--line) 0 3px,var(--panel) 3px 6px)}
 .ms-note{font-size:var(--fs-2xs);color:var(--ink-3);margin:7px 0 0;line-height:var(--lh-snug)}
 
+/* ═════════ v668 · One header shape for every panel on the map ═════════
+   v666 named surfaces one at a time and reached two of the nine, so most cards — Records, Work,
+   Basemaps, Ask AI, Select, the pop-up — stayed plain while the Layers panel beside them was
+   tinted. Every header now carries one of two classes and is styled once here, so nothing can be
+   missed and a panel added later gets the treatment for free.
+
+   Two tiers, because nine filled bands at once would be loud:
+     .mp-h   a standing panel that holds the screen — Layers, the record page.
+             A tinted band with a strong 4px line under it.
+     .mp-hs  a card or pop-up floating over the map — Records, Work, Basemaps, Ask AI, Select,
+             the feature pop-up. No filled band: the title takes the strong colour and a 2px
+             line sits under the header, so it reads as the same family without the weight. */
+html[data-ms] body[data-page="map"] .mp-h{
+  background:var(--ms-b)!important;border-bottom:4px solid var(--ms-s)!important}
+html[data-ms] body[data-page="map"] .mp-h > b,
+html[data-ms] body[data-page="map"] .mp-h h2,
+html[data-ms] body[data-page="map"] .mp-h .gmp-ht h2{color:var(--ms-t)}
+html[data-ms] body[data-page="map"] .mp-hs{
+  border-bottom:2px solid var(--ms-s)!important}
+html[data-ms] body[data-page="map"] .mp-hs > b,
+html[data-ms] body[data-page="map"] .mp-hs .alk-min b,
+html[data-ms] body[data-page="map"] .mp-hs .gai-tt,
+html[data-ms] body[data-page="map"] .mp-hs .gpp-t > b{color:var(--ms-t)}
+/* The section labels inside a card follow the same colour, so a card reads as one thing. */
+html[data-ms] body[data-page="map"] .bm-sec{color:var(--ms-t)}
+/* Every column header matches, the frozen ones included. They kept their own grey, so the first
+   two columns of the records table read as a different table from the rest. */
+html[data-ms] body[data-page="map"] .gtb th,
+html[data-ms] body[data-page="map"] .gtb th.gtb-ck,
+html[data-ms] body[data-page="map"] .gtb th.gtb-id,
+html[data-ms] body[data-page="map"] .gtb th.gtb-idh{
+  background:var(--ms-b);color:var(--ms-t);font-weight:var(--fw-bold);border-bottom:2px solid var(--ms-s)}
+
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
@@ -7395,7 +7428,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v668 · 2026-12-08";
+const BUILD = "v669 · 2026-12-08";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12879,7 +12912,7 @@ function paintBmGallery(){
   const groups={}; Object.entries(BASEMAPS).forEach(([k,b])=>{ const n=b.group||(b.wms?"Aerial imagery":"Street maps"); (groups[n]=groups[n]||[]).push([k,b]); });
   const rank = n => { const i=BM_ORDER.indexOf(n); return i<0?99:i; };
   const short = a => String(a||"").replace(/©/g,"").split(/,/)[0].trim();
-  g.innerHTML = `<div class="bm-h"><b>Basemaps</b><button class="bm-x" title="Close (Esc)">×</button></div>
+  g.innerHTML = `<div class="bm-h mp-hs"><b>Basemaps</b><button class="bm-x" title="Close (Esc)">×</button></div>
     <div class="bm-body">${Object.keys(groups).sort((a,b)=>rank(a)-rank(b)).map(n=>`<div class="bm-sec">${esc(n)}</div>
       <div class="bm-grid">${groups[n].map(([k,b])=>`<button class="bm-card${bmCur()===k?" on":""}" data-b="${esc(k)}" title="${esc(b.attr||"")}">
         <span class="bm-th"><img src="${esc(bmThumb(b))}" alt="" loading="lazy" style="${b.filter?"filter:"+esc(b.filter):""}" onerror="this.parentNode.classList.add('bm-na')"></span>
@@ -12963,7 +12996,7 @@ function renderMap(){
   const whoHTML = sessW && ui.state!=="signed_out" ? `<div class="gis-who">Signed in to ArcGIS as <b>${esc(sessW.user||"ArcGIS user")}</b> · <a href="#" id="gisSignOutPanel">Sign out</a></div>` : "";
   const tool = (id, ic, label, on, hidden, word) => `<button class="gt-b${on?" on":""}" id="${id}" type="button" title="${esc(label)}" aria-label="${esc(label)}"${on!=null?` aria-pressed="${!!on}"`:""}${hidden?" hidden":""}>${ic}${word?`<i class="gt-l">${esc(word)}</i>`:""}</button>`;
   const sbw=document.getElementById("gisSbWrap");   // v322: the search box (it floats on the map only in full screen, where there is no bar)
-  $("#content").innerHTML = `<div class="gis v7${ui.panelOff?" pc":""}"><div class="gis-panel" id="gisPanel"><div class="gis-ph"><b>Layers</b><button class="gp-close" id="gisPanelClose" type="button" title="Hide the layer panel" aria-label="Hide the layer panel">‹</button></div>${gate ? `<div style="padding:6px">${gate}</div>` : panel}${whoHTML}</div>
+  $("#content").innerHTML = `<div class="gis v7${ui.panelOff?" pc":""}"><div class="gis-panel" id="gisPanel"><div class="gis-ph mp-h"><b>Layers</b><button class="gp-close" id="gisPanelClose" type="button" title="Hide the layer panel" aria-label="Hide the layer panel">‹</button></div>${gate ? `<div style="padding:6px">${gate}</div>` : panel}${whoHTML}</div>
     <div class="gis-map"><div id="gisMapEl" class="lmap"></div><div class="gis-status" id="gisStatus"></div>${gisSearchHTML()}
       <button class="gt-b gt-panel" id="gisPanelOpen" type="button" title="Show the layer panel" aria-label="Show the layer panel"${ui.panelOff?"":" hidden"}><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><path d="M9.5 4.5v15"/></svg><span>Layers</span></button>
       <div class="gis-tools" role="toolbar" aria-label="Map tools">
@@ -13417,7 +13450,7 @@ function selPanel(){
   const by={}; u.items.forEach(x=>{ (by[x.label]=by[x.label]||[]).push(x); });
   const names=Object.keys(by).sort();
   const el=document.createElement("div"); el.id="selPanel"; el.className="sel-panel"; el.setAttribute("aria-label","Selected on the map");
-  el.innerHTML=`<div class="sel-h"><b>${u.items.length ? `${u.items.length.toLocaleString()} selected` : "Select on the map"}</b>
+  el.innerHTML=`<div class="sel-h mp-hs"><b>${u.items.length ? `${u.items.length.toLocaleString()} selected` : "Select on the map"}</b>
       <div class="sel-seg" role="group" aria-label="How to select">${[["box","Box"],["lasso","Lasso"]].map(([k,t])=>`<button type="button" data-sel="mode" data-k="${k}" class="${u.mode===k?"on":""}" aria-pressed="${u.mode===k}">${t}</button>`).join("")}</div>
       <button type="button" class="sel-x" data-sel="off" title="Close the select tool" aria-label="Close the select tool">✕</button></div>
     ${u.items.length ? `<div class="sel-list">${names.map(n=>`<div class="sel-r"><span>${esc(n)}</span><em>${by[n].length.toLocaleString()}</em></div>`).join("")}</div>
@@ -13800,7 +13833,7 @@ function gtbPaint(){
         <tbody>${u.rows.map(r=>{ const oid=r[of], n=idx(r), cells=cols.map(c=>({ t:gtbCell(r[c.f], c), v:r[c.f] }));
           return `<tr data-oid="${esc(oid)}" class="${u.sel.has(String(oid))?"sel":""}${u.at!=null && String(oid)===u.at?" at":""}"><td class="gtb-ck"><input type="checkbox" data-gtbck="${esc(oid)}" ${u.sel.has(String(oid))?"checked":""} aria-label="Select this record"></td><td class="gtb-w">${n?`<span class="gtb-chip">${n}</span>`:""}</td>${cells.map((x,i)=>`<td data-c="${i}" class="${i===fz?"gtb-id":""}${/Integer|Double|Single/i.test(cols[i].type)&&!cols[i].dom?" num":""}" title="${esc(x.t)}">${isImg(x.v)?`<a href="${esc(x.v)}" target="_blank" rel="noopener" class="gtb-img"><img src="${esc(x.v)}" alt="" loading="lazy"></a>`:esc(x.t)}</td>`).join("")}</tr>`; }).join("")}</tbody></table>
         ${left>0?`<div class="gtb-more"><button type="button" class="tbtn" data-gtb="more"${u.more?" disabled":""}>${u.more?"Reading…":`Show ${Math.min(left, GTB_MAX).toLocaleString()} more`}</button><span>${left.toLocaleString()} more match${left===1?"es":""}. Export has them all.</span></div>`:""}</div>`;
-  el.innerHTML = `<div class="gfl-grip" title="Drag up to make the table taller, down to make it shorter. Double-click to put it back." aria-hidden="true"></div><div class="gtb-h"><b>Records</b>
+  el.innerHTML = `<div class="gfl-grip" title="Drag up to make the table taller, down to make it shorter. Double-click to put it back." aria-hidden="true"></div><div class="gtb-h mp-hs"><b>Records</b>
       <select id="gtbL" aria-label="Layer">${gtbLayers().slice().sort((a,b)=>layerLabel(a).localeCompare(layerLabel(b))).map(x=>`<option value="${esc(x.name)}"${x.name===u.layer?" selected":""}>${esc(layerLabel(x))}</option>`).join("")}</select>
       <span class="gtb-n">${u.busy||u.err?"":`${u.count.toLocaleString()} record${u.count===1?"":"s"}${u.count>u.rows.length?` · first ${u.rows.length.toLocaleString()} listed`:""}`}</span>
       ${u.where?`<span class="gtb-f" title="${esc(u.where)}">Filtered<button type="button" data-gtb="clear" title="Show every record of this layer" aria-label="Remove the filter">×</button></span>`:""}
@@ -14110,7 +14143,7 @@ function gaiPaint(first){
           :`${r&&!r.error&&r.count?`<button type="button" class="tbtn" data-gai-act="zoom" data-i="${i}">Zoom to results</button>`:""}${u.shown===i?`<button type="button" class="tbtn" data-gai-act="clear" data-i="${i}">Clear</button>`:r&&!r.error?`<button type="button" class="tbtn" data-gai-act="show" data-i="${i}">Show on map</button>`:""}${r&&!r.error&&r.count?`<button type="button" class="tbtn" data-gai-act="table" data-i="${i}" title="See these records in a table under the map">Table</button>`:""}<button type="button" class="tbtn" data-gai-act="edit" data-i="${i}">Edit filter</button>`}</div></div>`; }
     return `<div class="gai-a"><div class="md7">${mdRender(gaiTidy(p.body))}</div>${card}</div>`; }).join("");
   const intro = u.msgs.length ? "" : `<div class="gai-intro"><p>Ask for features on the map, like <i>“every sewer main made of clay”</i> or <i>“Neptune meters installed this week”</i>. EOS turns it into a filter you can check, runs it on ArcGIS with your sign-in, and highlights what it finds.</p><div class="gai-st">${GAI_STARTERS.map(q=>`<button type="button" data-gai-q="${esc(q)}">${esc(q)}</button>`).join("")}</div></div>`;
-  el.innerHTML = `<div class="gai-hd"><span class="gai-tt">${V7_ICON.ai} Ask AI · Map</span>${gaiRingHTML()}${u.msgs.length?`<button type="button" class="gai-x" id="gaiNew" title="New conversation">New</button>`:""}<button type="button" class="gai-x" id="gaiClose" title="Close" aria-label="Close">✕</button></div>
+  el.innerHTML = `<div class="gai-hd mp-hs"><span class="gai-tt">${V7_ICON.ai} Ask AI · Map</span>${gaiRingHTML()}${u.msgs.length?`<button type="button" class="gai-x" id="gaiNew" title="New conversation">New</button>`:""}<button type="button" class="gai-x" id="gaiClose" title="Close" aria-label="Close">✕</button></div>
     ${u.ring?gaiRingDetail():""}
     <div class="gai-body" id="gaiBody">${intro}${msgs}${u.busy?`<div class="ai7-think"><i></i><i></i><i></i> ${esc(u.step||"Reading the layers…")}</div>`:""}${u.err?`<div class="ai7-err">${esc(u.err)}</div>`:""}</div>
     <div class="gai-comp"><input id="gaiIn" placeholder="Ask about the map…" autocomplete="off" value="${esc(keep)}"><button type="button" id="gaiGo" title="Send" aria-label="Send">${V7_ICON.send}</button></div>
@@ -14548,7 +14581,7 @@ function gisPopClick(id, e){
 const MAP_POP_OPT = { className:"pp gpp-pop", maxWidth:344, minWidth:268, autoPanPaddingTopLeft:[24,78], autoPanPaddingBottomRight:[24,24], offset:[0,-6] };   // the top padding keeps it clear of the search box
 function mapPopHTML(o){
   const facts=(o.facts||[]).filter(Boolean), act=o.action;
-  return `<div class="gpp-h">${o.icon?`<span class="gpp-sw">${o.icon}</span>`:""}<div class="gpp-t"><b>${o.ref?`<span class="mono">${esc(o.ref)}</span>${o.title?" ":""}`:""}${esc(o.title||"")}</b><small>${esc(o.sub||"")}</small></div></div>
+  return `<div class="gpp-h mp-hs">${o.icon?`<span class="gpp-sw">${o.icon}</span>`:""}<div class="gpp-t"><b>${o.ref?`<span class="mono">${esc(o.ref)}</span>${o.title?" ":""}`:""}${esc(o.title||"")}</b><small>${esc(o.sub||"")}</small></div></div>
     ${o.pager && o.pager.n>1?`<div class="gpp-pg"><button type="button" data-gpa="prev" title="The one before" aria-label="The one before">‹</button><span>${o.pager.i+1} of ${o.pager.n} here</span><button type="button" data-gpa="next" title="The next one" aria-label="The next one">›</button></div>`:""}
     ${facts.length?`<dl class="gpp-f">${facts.map(([k,v])=>`<div><dt>${esc(k)}</dt><dd>${v==null||v===""?`<span class="gpp-no">—</span>`:v}</dd></div>`).join("")}</dl>`:""}
     ${o.busy?`<div class="gpp-busy">Reading the rest of the fields…</div>`:""}
@@ -16318,7 +16351,7 @@ function gmpPaint(){
   if(s.mode==="unique" && s.field){ const k=(s.classes||[]).find(k=>String(k.value)===String((f.properties||{})[s.field])); if(k && k.label) cls=k.label; }
   const same=(x,y)=>String(x||"").trim().toLowerCase()===String(y||"").trim().toLowerCase();
   const sub=[c && same(layerLabel(l), c.name) ? "" : layerLabel(l), l.feature_class && !same(l.feature_class, layerLabel(l)) ? l.feature_class : "", assetId && tfv && tfv!==assetId ? tfv : ""].filter(Boolean);
-  const head=`<header class="gmp-h"><span class="gp-sw">${swatchFor(l, sym)}</span>
+  const head=`<header class="gmp-h mp-h"><span class="gp-sw">${swatchFor(l, sym)}</span>
       <div class="gmp-ht"><small>${esc(c?`Asset · ${c.name}`:"On the map")}</small><h2>${esc(title)}</h2>
         <div class="gmp-sub">${sub.length?`<span>${esc(sub.join(" · "))}</span>`:""}${cls?`<span class="gp-tag" style="--c:${esc(sym.fillColor||sym.color||"#667")}">${esc(cls)}</span>`:""}<span id="astWorkSt"></span></div></div>
       <button type="button" class="gmp-ib" data-gmp="zoom" title="Zoom to this on the map" aria-label="Zoom to this on the map"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="7.5"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3"/></svg></button>
@@ -25618,7 +25651,7 @@ function drawAssetWork(opt){
     alkTlPaint(lg, span, days, nDone); }
   else if(host){ const lg=document.createElement("div"); lg.id="alkLegend"; lg.className="alk-legend"+(UI.map.workMin?" min":""); lg.setAttribute("aria-label","Work on the map");
     const dl=[...depts].sort(), fopen=!!UI.map.workFOpen;
-    lg.innerHTML=`<div class="alk-h"><button type="button" class="alk-min" data-alk="min" title="${UI.map.workMin?"Open the Work card":"Fold the Work card down"}" aria-expanded="${!UI.map.workMin}"><b>Work</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+    lg.innerHTML=`<div class="alk-h mp-hs"><button type="button" class="alk-min" data-alk="min" title="${UI.map.workMin?"Open the Work card":"Fold the Work card down"}" aria-expanded="${!UI.map.workMin}"><b>Work</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
         <button type="button" class="alk-fb${fopen?" on":""}" data-alk="filter" title="Filter the work on the map" aria-expanded="${fopen}">${HD_IC.filter}<span class="alk-fn"${alkFOn()?"":" hidden"}>${alkFOn()||""}</span></button></div>
       <div class="alk-body">
       <div class="alk-flt"${fopen?"":" hidden"}>
