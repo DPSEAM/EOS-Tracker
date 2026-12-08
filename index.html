@@ -7213,7 +7213,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v661 · 2026-12-07";
+const BUILD = "v662 · 2026-12-08";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -22359,7 +22359,7 @@ function renderChat(){
    shapefile writer below have no outside dependency. Shapefiles are WGS84 (EPSG:4326) with a .prj
    and a UTF-8 .cpg; one .shp per geometry type in the zip; field names are cut to 10 characters. */
 const XLSX_URL = "https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
-const EXPORT_MAX = 25000;
+const EXPORT_MAX = 100000;   // v662: a whole-layer export has to hold the City's biggest layers; the menu shows the layer's true count beside it
 let _xlsxP = null;
 const loadXLSX = () => _xlsxP || (_xlsxP = new Promise((res, rej) => {
   if (window.XLSX) return res(window.XLSX);
@@ -22584,7 +22584,9 @@ function openExportMenu(btn, title, items){
   m.style.top = (r.bottom + window.scrollY + 4) + "px";
   m.style.left = (Math.max(8, Math.min(r.right - m.offsetWidth, window.innerWidth - m.offsetWidth - 8)) + window.scrollX) + "px";
   m.addEventListener("click", async e => { const b = e.target.closest("button[data-i]"); if (!b) return; const it = items[+b.dataset.i]; closeExportMenu();
-    exportToast(it.busy || "Preparing the file…"); try { await it.run(); exportToast(""); } catch (err) { exportToast(err.message || String(err), true); } });
+    exportToast(it.busy || "Preparing the file…");
+    /* v662: run() may hand back what to say when the file is written ({msg, err}); without that the busy note just clears. */
+    try { const done = await it.run(); exportToast(done && done.msg ? done.msg : "", !!(done && done.err)); } catch (err) { exportToast(err.message || String(err), true); } });
   setTimeout(() => { if (!m.isConnected) return; m._off = ev => { if (!m.contains(ev.target) && !btn.contains(ev.target)) closeExportMenu(); }; document.addEventListener("mousedown", m._off); }, 0);
 }
 const n2 = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
@@ -22605,14 +22607,34 @@ function listExportMenu(btn, page){
       { label: "KML", note: "Google Earth", disabled: !geo.length, run: () => saveGeo(geo, "Documents", "kml", "title") },
       { label: "Shapefile (.zip)", note: "ArcGIS Pro, QGIS", disabled: !geo.length, run: () => saveGeo(geo, "Documents", "shp", "title") }]); }
 }
-function layerExportMenu(btn, l){
+/* How many features the source holds, so an export can say whether it got every one (v662).
+   Returns null when the source will not answer a count; the menu then says nothing about totals. */
+async function layerFeatureCount(l, env){
+  const geo = env ? `&geometry=${encodeURIComponent(env)}&geometryType=esriGeometryEnvelope&inSR=4326&spatialRel=esriSpatialRelIntersects` : "";
+  try{ const r = await agolFetch(`${l.service_url}/query?where=1%3D1${geo}&returnCountOnly=true&f=json`); const n = +(r && r.count); return Number.isFinite(n) ? n : null; }
+  catch{ return null; }
+}
+async function layerExportMenu(btn, l){
   const lab = layerLabel(l), b = gisMap && gisMap.getBounds(), env = b ? `${b.getWest()},${b.getSouth()},${b.getEast()},${b.getNorth()}` : null;
   const title = titleFieldFor(l);
+  exportToast(`Counting ${lab}…`);
+  /* A layer read from the EOS database counts the whole layer but not a map box, so only ask for what it will answer. */
+  const [nAll, nView] = await Promise.all([layerFeatureCount(l, null), (env && !l.db) ? layerFeatureCount(l, env) : Promise.resolve(null)]);
+  exportToast("");
   const fmts = [["GeoJSON", "geojson", "ArcGIS, QGIS, web maps"], ["KML", "kml", "Google Earth"], ["Shapefile (.zip)", "shp", "ArcGIS Pro, QGIS"], ["Excel (.xlsx)", "xlsx", "attributes + coordinates"], ["CSV (.csv)", "csv", "attributes + coordinates"]];
-  const mk = (scope, e) => fmts.map(([label, fmt, note]) => ({ label, note, busy: `Reading ${lab} from ArcGIS Online…`,
+  const src = l.db ? "the EOS database" : "ArcGIS Online";
+  const mk = (e, want) => fmts.map(([label, fmt, note]) => ({ label, note, busy: `Reading ${lab} from ${src}…`,
     run: async () => { const fs = await fetchLayerFeatures(l, e); if (!fs.length) throw new Error(`No ${lab} features ${e ? "in this view" : "in the layer"}`);
-      await saveGeo(fs, `${lab}${e ? " view" : ""}`, fmt, title); if (fs.length >= EXPORT_MAX) exportToast(`Stopped at ${EXPORT_MAX.toLocaleString()} features — zoom in and export the view for the rest.`, true); } }));
-  openExportMenu(btn, `Export ${lab}`, [{ sep: "Features in this map view" }, ...(env ? mk("view", env) : []), { sep: `Whole layer · up to ${EXPORT_MAX.toLocaleString()} features` }, ...mk("all", null)]);
+      await saveGeo(fs, `${lab}${e ? " view" : ""}`, fmt, title);
+      const got = fs.length.toLocaleString();
+      if (want != null && fs.length < want) return { err: true, msg: `The file is short: ${got} of ${want.toLocaleString()} features. ${fs.length >= EXPORT_MAX ? `The export stops at ${EXPORT_MAX.toLocaleString()} — export this layer in map views instead.` : `Fewer came back from ${src} than it counted — run it again.`}` };
+      if (want == null && fs.length >= EXPORT_MAX) return { err: true, msg: `Stopped at ${EXPORT_MAX.toLocaleString()} features — the file may be short. Zoom in and export the view for the rest.` };
+      return { msg: `Saved ${got}${want != null ? ` of ${want.toLocaleString()}` : ""} features.` }; } }));
+  const viewSep = nView == null ? "Features in this map view" : `Features in this map view · ${nView.toLocaleString()}`;
+  const allSep = nAll == null ? `Whole layer · up to ${EXPORT_MAX.toLocaleString()} features`
+    : nAll > EXPORT_MAX ? `Whole layer · ${nAll.toLocaleString()} features — only the first ${EXPORT_MAX.toLocaleString()} would be saved`
+    : `Whole layer · all ${nAll.toLocaleString()} features`;
+  openExportMenu(btn, `Export ${lab}`, [{ sep: viewSep }, ...(env ? mk(env, nView) : []), { sep: allSep }, ...mk(null, nAll)]);
 }
 
 /* ═════════ ASSETS (v165 · v166 hierarchy · #1058, #1262) ═════════
