@@ -7326,6 +7326,26 @@ body.gfl-drag-h *,body.gfl-drag-v *{transition:none!important}
   width:min(430px,calc(100% - var(--mL) - var(--mR) - var(--mA) - 28px))}
 .gis.v8 .sel-draw{inset:auto;left:var(--mL);top:0;width:calc(100% - var(--mL) - var(--mR));height:calc(100% - max(0px,var(--mB) - 14px))}
 .gis-map .leaflet-container a.btn-update,.gis-map .leaflet-container a.btn-update:hover{color:var(--accent-ink,#fff);text-decoration:none}   /* the map's own link colour made this button's words the colour of the button */
+/* v672 · selection: the table's frozen cells take the row's colour (they stayed white under the pointer and when ticked),
+   the ticked rows get their own bar of things to do, and the select tool says what Shift and Alt do */
+.gis.v8 .gtb th{position:sticky;top:0}      /* the column names stay put while the rows scroll (a later rule had made them scroll away) */
+.gis.v8 .gtb th.gtb-idh{left:0;z-index:3}
+.gis.v8 .gtb tbody tr:hover td.gtb-id{background:linear-gradient(var(--row-hover,var(--panel-2)),var(--row-hover,var(--panel-2))),var(--panel)}
+.gis.v8 .gtb tbody tr.sel td.gtb-id,.gis.v8 .gtb tbody tr.sel:hover td.gtb-id{background:linear-gradient(var(--accent-soft),var(--accent-soft)),var(--panel)}
+.gis.v8 .gtb tbody tr.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.gtb-bar{flex:none;display:flex;align-items:center;gap:7px;padding:6px 10px 6px 14px;border-bottom:1px solid var(--line-2);background:color-mix(in srgb,var(--accent) 7%,var(--panel));min-width:0;overflow-x:auto;scrollbar-width:none}
+.gtb-bar[hidden]{display:none} .gtb-bar .tbtn{height:28px;white-space:nowrap;flex:none} .gtb-bar .gtb-sel{margin-right:4px;flex:none}
+.gtb-barn{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--ink-3);font-size:var(--fs-xs);white-space:nowrap}
+.gtb-barn::before{content:"";width:11px;height:11px;border-radius:50%;box-sizing:border-box;border:3px solid #00E5FF;box-shadow:0 0 0 1px rgba(0,42,58,.6)}
+.sel-shape.take{stroke:var(--bad,#c0392b);fill:color-mix(in srgb,var(--bad,#c0392b) 14%,transparent)}
+.sel-r .sel-ly{all:unset;cursor:pointer;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .sel-r .sel-ly:hover{color:var(--accent);text-decoration:underline}
+.sel-r .sel-rx{all:unset;cursor:pointer;width:20px;height:20px;border-radius:var(--radius-sm);display:inline-flex;align-items:center;justify-content:center;color:var(--ink-3);font-size:var(--fs-xs)} .sel-r .sel-rx:hover{background:var(--panel-2);color:var(--ink)}
+.sel-hint.sm{font-size:var(--fs-xs)}
+/* what is selected sits in the top right corner of the map, out of the way of what it is about */
+.gis.v8 .sel-panel,.gis.v8 .gis-map:has(#gtb) .sel-panel{left:auto;transform:none;right:calc(var(--mR) + var(--mA) + 12px);top:66px;bottom:auto;
+  width:min(330px,calc(100% - var(--mL) - var(--mR) - var(--mA) - var(--tw) - 24px));max-height:calc(100% - var(--mB) - 80px);overflow:auto;transition:right var(--gT) var(--gE)}
+.gis.v8 .sel-panel .sel-a .btn-update,.gis.v8 .sel-panel .sel-a .tbtn{height:28px;padding:0 10px}
+@media (max-width:700px){ .gis.v8 .sel-panel{top:auto;bottom:10px;right:8px;left:76px;width:auto;max-height:46%} }
 /* ── the handles: you can see what can be dragged without hunting for it ──
    A pill sits across the edge of each side panel, and on the top edge of the table. It is solid at rest; under the
    pointer it takes the accent colour and the whole edge lights up, so it is plain which edge will move. */
@@ -7431,7 +7451,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v671 · 2026-12-08";
+const BUILD = "v672 · 2026-12-08";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -13324,53 +13344,78 @@ function selWire(mapEl){
   if(!mapEl || mapEl.dataset.selWired) return; mapEl.dataset.selWired="1";
   mapEl.addEventListener("pointerdown", e=>{
     const u=UI.sel; if(!u.on || e.button) return;
+    if(!e.target.closest("#gisMapEl") || e.target.closest(".leaflet-popup,.leaflet-control")) return;   // v672: only the map itself starts a selection, not the tools, the table or a pop-up
     const box=(document.getElementById("gisMapEl")||mapEl).getBoundingClientRect(); e.preventDefault(); e.stopPropagation();
+    const how = e.shiftKey ? "add" : (e.altKey ? "take" : "new");
     u.pts=[[e.clientX-box.left, e.clientY-box.top]];
     const s=selSvg(); if(!s) return; s.innerHTML="";
-    const sh=document.createElementNS("http://www.w3.org/2000/svg", u.mode==="box" ? "rect" : "path"); sh.setAttribute("class","sel-shape"); s.appendChild(sh);
+    const sh=document.createElementNS("http://www.w3.org/2000/svg", u.mode==="box" ? "rect" : "path"); sh.setAttribute("class","sel-shape"+(how==="take"?" take":"")); s.appendChild(sh);
     const mv=ev=>{ const x=ev.clientX-box.left, y=ev.clientY-box.top;
       if(u.mode==="box"){ const [x0,y0]=u.pts[0]; sh.setAttribute("x", Math.min(x0,x)); sh.setAttribute("y", Math.min(y0,y)); sh.setAttribute("width", Math.abs(x-x0)); sh.setAttribute("height", Math.abs(y-y0)); u.pts[1]=[x,y]; }
       else { const last=u.pts[u.pts.length-1]; if(Math.hypot(x-last[0], y-last[1])<3) return; u.pts.push([x,y]); sh.setAttribute("d", "M"+u.pts.map(p=>p.join(" ")).join("L")+"Z"); } };
     const up=()=>{ mapEl.removeEventListener("pointermove", mv); mapEl.removeEventListener("pointerup", up); mapEl.removeEventListener("pointercancel", up);
       const eat=ev=>{ ev.stopPropagation(); ev.preventDefault(); }; mapEl.addEventListener("click", eat, true); setTimeout(()=>mapEl.removeEventListener("click", eat, true), 60);   // v671: letting go is not a click on what is underneath
-      selFinish(); };
+      selFinish(how); };
     mapEl.addEventListener("pointermove", mv); mapEl.addEventListener("pointerup", up); mapEl.addEventListener("pointercancel", up);
   }, true);
 }
 const selIn = (p, poly) => { let yes=false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const [xi,yi]=poly[i], [xj,yj]=poly[j];
   if(((yi>p[1])!==(yj>p[1])) && (p[0] < (xj-xi)*(p[1]-yi)/((yj-yi)||1e-12)+xi)) yes=!yes; } return yes; };
-/* what the shape caught: every drawn feature from the layers that are on, tested in screen points */
-function selFinish(){
-  const u=UI.sel; if(!gisMap || u.pts.length<2){ selDrawClear(); return; }
-  const poly = u.mode==="box"
-    ? (()=>{ const [a,b]=u.pts, x0=Math.min(a[0],b[0]), x1=Math.max(a[0],b[0]), y0=Math.min(a[1],b[1]), y1=Math.max(a[1],b[1]);
-        return (Math.abs(x1-x0)<4 || Math.abs(y1-y0)<4) ? null : [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]; })()
-    : (u.pts.length>5 ? u.pts : null);
+/* does the stretch a→b cross the stretch c→d, and how far is the point p from the stretch a→b (all in screen points) */
+const selCross = (a,b,c,d) => { const o=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]); const d1=o(c,d,a), d2=o(c,d,b), d3=o(a,b,c), d4=o(a,b,d); return ((d1>0)!==(d2>0)) && ((d3>0)!==(d4>0)); };
+const selFar = (p,a,b) => { const dx=b[0]-a[0], dy=b[1]-a[1], l2=dx*dx+dy*dy, t=l2 ? Math.max(0, Math.min(1, ((p[0]-a[0])*dx+(p[1]-a[1])*dy)/l2)) : 0; return Math.hypot(p[0]-(a[0]+t*dx), p[1]-(a[1]+t*dy)); };
+/* what the shape caught: every drawn feature from the layers that are on, tested in screen points.
+   v672: a line or an area is caught when the shape crosses it, not only when one of its corners falls inside. A click with
+   no drag picks the one thing under the pointer. Shift adds to what is selected, Alt takes away from it. */
+function selFinish(how){
+  const u=UI.sel; if(!gisMap || !u.pts.length){ selDrawClear(); return; }
+  const a=u.pts[0], b=u.pts[u.pts.length-1];
+  const click = u.mode==="box" ? (u.pts.length<2 || (Math.abs(b[0]-a[0])<4 && Math.abs(b[1]-a[1])<4)) : u.pts.length<=5;
+  let poly = click ? null : u.mode==="box"
+    ? (()=>{ const x0=Math.min(a[0],b[0]), x1=Math.max(a[0],b[0]), y0=Math.min(a[1],b[1]), y1=Math.max(a[1],b[1]); return [[x0,y0],[x1,y0],[x1,y1],[x0,y1]]; })()
+    : u.pts;
+  if(poly && poly.length>80){ const k=Math.ceil(poly.length/80); poly=poly.filter((_,i)=>i%k===0); }     // a long ring is thinned: the test is the same to the eye
   selDrawClear(); u.pts=[];
-  if(!poly){ gisStatusSay("Nothing was selected — drag further", 2500); return; }
-  const got=[], seen=new Set();
-  const at = ll => { const p=gisMap.latLngToContainerPoint(ll); return [p.x, p.y]; };
+  const got=[], seen=new Set(), R=11;
+  const at = c => { const p=gisMap.latLngToContainerPoint(L.latLng(c[1], c[0])); return [p.x, p.y]; };
+  const rings = g => g.type==="LineString" ? [g.coordinates] : g.type==="MultiLineString" || g.type==="Polygon" ? g.coordinates : g.type==="MultiPolygon" ? g.coordinates.flat() : [];
+  let best=null;
   Object.keys(gisStore).forEach(n=>{ const l=(D.gisLayers||[]).find(x=>x.name===n), S=gisStore[n];
     if(!l || !gisMap.hasLayer(S.grp)) return;
     S.feats.forEach(r=>{ if(got.length>=SEL_MAX) return; const g=r.f && r.f.geometry; if(!g) return;
       const key=n+"|"+(featOid(l, r.f)??L.stamp(r.lyr)); if(seen.has(key)) return;
-      let hit=false;
-      const pts = g.type==="Point" ? [g.coordinates] : g.type==="MultiPoint" ? g.coordinates
-        : g.type==="LineString" ? g.coordinates : g.type==="MultiLineString" ? g.coordinates.flat()
-        : g.type==="Polygon" ? g.coordinates.flat() : g.type==="MultiPolygon" ? g.coordinates.flat(2) : [];
-      for(const c of pts){ if(selIn(at(L.latLng(c[1], c[0])), poly)){ hit=true; break; } }
-      if(!hit && /Polygon/.test(g.type||"")){ const mid=poly.reduce((a,p)=>[a[0]+p[0]/poly.length, a[1]+p[1]/poly.length],[0,0]);   // a big area the ring sits inside
-        try{ if(r.lyr.getBounds && r.lyr.getBounds().contains(gisMap.containerPointToLatLng(L.point(mid[0], mid[1])))) hit=true; }catch{} }
-      if(!hit) return; seen.add(key);
+      const isPt=/Point/.test(g.type||""), isAr=/Polygon/.test(g.type||"");
+      let hit=false, far=Infinity;
+      if(isPt){ const ps=(g.type==="Point" ? [g.coordinates] : g.coordinates).map(at);
+        if(click) far=Math.min(...ps.map(p=>Math.hypot(p[0]-a[0], p[1]-a[1]))); else hit=ps.some(p=>selIn(p, poly)); }
+      else { const rs=rings(g).map(rg=>rg.map(at));
+        if(click){ rs.forEach(rg=>{ for(let i=1;i<rg.length;i++) far=Math.min(far, selFar(a, rg[i-1], rg[i])); }); if(isAr && rs.some(rg=>selIn(a, rg))) far=Math.min(far, R-1); }
+        else { hit = rs.some(rg=>rg.some(p=>selIn(p, poly)));
+          if(!hit) hit = rs.some(rg=>{ for(let i=1;i<rg.length;i++) for(let j=0,k=poly.length-1;j<poly.length;k=j++) if(selCross(rg[i-1], rg[i], poly[k], poly[j])) return true; return false; });
+          if(!hit && isAr) hit = rs.some(rg=>selIn(poly[0], rg)); } }       // the shape sits wholly inside a big area
+      if(click){ if(far>R) return; far += isPt ? 0 : isAr ? 6 : 3; }      // under one pointer a point wins over a line, a line over an area
+      else if(!hit) return;
       let id=null; try{ id=astIdOf(l, r.f.properties||{}); }catch{}
-      got.push({ l, f:r.f, lyr:r.lyr, key:L.stamp(r.lyr), layer:l.name, label:layerLabel(l), id, oid:featOid(l, r.f) });
+      const it={ l, f:r.f, lyr:r.lyr, key:L.stamp(r.lyr), layer:l.name, label:layerLabel(l), id, oid:featOid(l, r.f), k:key };
+      if(click){ if(!best || far<best.far) best={ far, it }; } else { seen.add(key); got.push(it); }
     }); });
-  u.items=got;
-  gisHaloSet("sel", got.length ? { type:"FeatureCollection", features:got.slice(0,400).map(x=>x.f) } : null);
-  gisStatusSay(got.length ? `${got.length.toLocaleString()} selected` : "Nothing in that shape", 2500);
+  if(click && best) got.push(best.it);
+  const had=u.items||[], kOf=x=>x.k || (x.layer+"|"+(x.oid??x.key));
+  if(how==="add"){ const have=new Set(had.map(kOf)); u.items=[...had, ...got.filter(x=>!have.has(kOf(x)))].slice(0, SEL_MAX); }
+  else if(how==="take"){ const drop=new Set(got.map(kOf)); u.items=had.filter(x=>!drop.has(kOf(x))); }
+  else u.items=got;
+  selShow();
+  gisStatusSay(how==="take" ? `${u.items.length.toLocaleString()} still selected` : got.length ? `${u.items.length.toLocaleString()} selected` : (click ? "Nothing there to select" : "Nothing in that shape"), 2500);
+}
+/* what is selected, lit on the map and ticked in the table when the table is on the same layer */
+function selShow(){
+  const u=UI.sel;
+  gisHaloSet("sel", u.items.length ? { type:"FeatureCollection", features:u.items.map(x=>x.f) } : null);
+  const t=UI.gtb; if(t.open && t.layer){ const mine=u.items.filter(x=>x.layer===t.layer && x.oid!=null).map(x=>String(x.oid));
+    if(mine.length || t.fromMap){ t.sel=new Set(mine); t.fromMap=mine.length>0; gtbTicksPaint(true); } }
   selPanel();
 }
-function selClear(){ UI.sel.items=[]; gisHaloSet("sel", null); selPanel(); }
+function selClear(){ UI.sel.items=[]; selShow(); }
 /* what was caught, and what can be done with it */
 function selPanel(){
   const u=UI.sel, host=$("#content .gis-map"); document.getElementById("selPanel")?.remove();
@@ -13378,30 +13423,59 @@ function selPanel(){
   const by={}; u.items.forEach(x=>{ (by[x.label]=by[x.label]||[]).push(x); });
   const names=Object.keys(by).sort();
   const el=document.createElement("div"); el.id="selPanel"; el.className="sel-panel"; el.setAttribute("aria-label","Selected on the map");
+  const one = u.items.length===1 ? u.items[0] : null, canT=canEdit("tasks"), canW=canEdit("work_orders");
   el.innerHTML=`<div class="sel-h mp-hs"><b>${u.items.length ? `${u.items.length.toLocaleString()} selected` : "Select on the map"}</b>
-      <div class="sel-seg" role="group" aria-label="How to select">${[["box","Box"],["lasso","Lasso"]].map(([k,t])=>`<button type="button" data-sel="mode" data-k="${k}" class="${u.mode===k?"on":""}" aria-pressed="${u.mode===k}">${t}</button>`).join("")}</div>
-      <button type="button" class="sel-x" data-sel="off" title="Close the select tool" aria-label="Close the select tool">✕</button></div>
-    ${u.items.length ? `<div class="sel-list">${names.map(n=>`<div class="sel-r"><span>${esc(n)}</span><em>${by[n].length.toLocaleString()}</em></div>`).join("")}</div>
-      <div class="sel-a">${canEdit("tasks")?`<button type="button" class="btn-update" data-sel="task">+ New task</button>`:""}
-        ${canEdit("tasks")?`<button type="button" class="tbtn" data-sel="status">Task status</button>`:""}
-        <button type="button" class="tbtn" data-sel="export">Export</button>
-        <button type="button" class="tbtn" data-sel="clear">Clear</button></div>`
-    : `<div class="sel-hint">${u.mode==="box" ? "Drag a box over the map." : "Draw a ring around what you want."} Only the layers you have on are caught.</div>`}`;
+      ${u.on?`<div class="sel-seg" role="group" aria-label="How to select">${[["box","Box"],["lasso","Lasso"]].map(([k,t])=>`<button type="button" data-sel="mode" data-k="${k}" class="${u.mode===k?"on":""}" aria-pressed="${u.mode===k}">${t}</button>`).join("")}</div>`:""}
+      <button type="button" class="sel-x" data-sel="off" title="${u.on?"Close the select tool":"Clear the selection"}" aria-label="${u.on?"Close the select tool":"Clear the selection"}">✕</button></div>
+    ${u.items.length ? `<div class="sel-list">${names.map(n=>`<div class="sel-r"><button type="button" class="sel-ly" data-sel="table" data-ly="${esc(by[n][0].layer)}" title="List these ${by[n].length.toLocaleString()} in the records table">${esc(n)}</button><em>${by[n].length.toLocaleString()}</em><button type="button" class="sel-rx" data-sel="drop" data-ly="${esc(by[n][0].layer)}" title="Take ${esc(n)} out of the selection" aria-label="Take ${esc(n)} out of the selection">✕</button></div>`).join("")}</div>
+      <div class="sel-a">${one?`<button type="button" class="btn-update" data-sel="open" title="Open this record beside the map">Open record</button>`:""}
+        <button type="button" class="tbtn" data-sel="zoom" title="Move the map to what is selected">Zoom to</button>
+        <button type="button" class="tbtn" data-sel="table" data-ly="${esc(by[names[0]][0].layer)}" title="${names.length>1?`List the ${esc(names[0])} in the records table (click a layer above for another)`:"List these in the records table"}">Table</button>
+        ${canT?`<button type="button" class="${one?"tbtn":"btn-update"}" data-sel="task" title="A new task tied to what is selected">+ New task</button>`:""}
+        ${canW?`<button type="button" class="tbtn" data-sel="wo" title="A new work order tied to what is selected">+ Work order</button>`:""}
+        ${canT?`<button type="button" class="tbtn" data-sel="status" title="Set the status of the open tasks on what is selected">Task status</button>`:""}
+        <button type="button" class="tbtn" data-sel="export" title="Save what is selected as Excel, CSV, GeoJSON, KML or a shapefile">Export</button>
+        <button type="button" class="tbtn" data-sel="clear">Clear</button></div>
+      ${u.on?`<div class="sel-hint sm">Shift adds to the selection · Alt takes away · a click picks one</div>`:""}`
+    : `<div class="sel-hint">${u.mode==="box" ? "Drag a box over the map, or click one thing." : "Draw a ring around what you want, or click one thing."} Only the layers you have on are caught. Shift adds to the selection, Alt takes away.</div>`}`;
   host.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch{}
   el.addEventListener("click", e=>{ const b=e.target.closest("[data-sel]"); if(!b) return; const k=b.dataset.sel;
     if(k==="mode"){ UI.sel.mode=b.dataset.k; return selPanel(); }
     if(k==="off"){ selClear(); return selToggle(false); }
     if(k==="clear") return selClear();
+    if(k==="drop"){ UI.sel.items=UI.sel.items.filter(x=>x.layer!==b.dataset.ly); return selShow(); }
+    if(k==="open"){ const it=UI.sel.items[0]; if(it && gisFeat[it.key]) gmpOpen(it.key); else gisStatusSay("That record is no longer drawn — select it again.", 3500); return; }
+    if(k==="zoom") return selZoom();
+    if(k==="table") return selTable(b.dataset.ly);
     if(k==="task") return selNewTask();
+    if(k==="wo") return selNewWo();
     if(k==="status") return selStatus();
     if(k==="export") return selExport(b); });
 }
+function selZoom(){
+  const u=UI.sel; if(!u.items.length || !gisMap) return;
+  try{ const b=L.geoJSON({ type:"FeatureCollection", features:u.items.map(x=>x.f) }).getBounds(); if(b.isValid()) gisMap.fitBounds(b, {maxZoom:19, ...gisPad()}); }catch{}
+}
+/* the selection in the records table: the table opens on that layer, listing only what was selected */
+function selTable(layer){
+  const u=UI.sel, l=(D.gisLayers||[]).find(x=>x.name===layer), its=u.items.filter(x=>x.layer===layer && x.oid!=null); if(!l || !its.length) return;
+  const ids=its.slice(0,500).map(x=>x.oid), of=gtbOidF(l);
+  if(its.length>500) editToast(`Listing the first 500 of ${its.length.toLocaleString()}`);
+  gtbOpen(layer, `${of} IN (${ids.map(x=>isNaN(+x)?`'${String(x).replace(/'/g,"''")}'`:+x).join(",")})`);
+}
+function selRefs(){
+  return UI.sel.items.slice(0, GTB_PICK).map(x=>{ let c=null; try{ const ll = x.lyr.getLatLng ? x.lyr.getLatLng() : x.lyr.getBounds().getCenter(); c=[ll.lat, ll.lng]; }catch{}
+    return alkRefFrom(x.l, x.f.properties||{}, x.oid, c); }).filter(Boolean);
+}
+function selNewWo(){
+  const u=UI.sel; if(!u.items.length) return; if(u.items.length>GTB_PICK) editToast(`Using the first ${GTB_PICK} of ${u.items.length.toLocaleString()}`);
+  const refs=selRefs(); if(!refs.length) return; const r0=refs[0], names=refs.map(alkRefName);
+  startNew("work_orders","workorders",{ asset_refs:refs, project_name:(refs.length===1 ? `${r0.type} ${names[0]}${r0.label?` · ${r0.label}`:""}` : `${r0.type}: ${refs.length} assets`).slice(0,120), location_1:refs.length===1 ? (r0.label||"") : "" });
+}
 async function selNewTask(){
   const u=UI.sel; if(!u.items.length) return;
-  const take=u.items.slice(0, GTB_PICK); if(u.items.length>GTB_PICK) editToast(`Using the first ${GTB_PICK} of ${u.items.length.toLocaleString()}`);
-  const refs=take.map(x=>{ let c=null; try{ const ll = x.lyr.getLatLng ? x.lyr.getLatLng() : x.lyr.getBounds().getCenter(); c=[ll.lat, ll.lng]; }catch{}
-    return alkRefFrom(x.l, x.f.properties||{}, x.oid, c); }).filter(Boolean);
-  if(!refs.length) return; const r0=refs[0], names=refs.map(alkRefName);
+  if(u.items.length>GTB_PICK) editToast(`Using the first ${GTB_PICK} of ${u.items.length.toLocaleString()}`);
+  const refs=selRefs(); if(!refs.length) return; const r0=refs[0], names=refs.map(alkRefName);
   startNew("tasks","tasks", refs.length===1
     ? { asset_refs:refs, title:`${r0.type} ${names[0]}`.slice(0,70), asset:names[0], asset_type:r0.type, street:r0.label||null }
     : { asset_refs:refs, title:`${r0.type}: ${refs.length} assets`.slice(0,70), asset:names.join(", ").slice(0,240), asset_type:r0.type });
@@ -13715,7 +13789,7 @@ async function gtbOpen(layer, where){
   const u=UI.gtb, on=[...(UI.map.on||[])];
   u.layer = layer || u.layer || (gtbLayers().find(x=>on.includes(x.name))||gtbLayers()[0]||{}).name || "";
   u.where = where!=null ? where : ((UI.map.aiWhere||{})[u.layer]||"");
-  u.open=true; u.sel=new Set(); u.rows=[]; u.count=0; u.err=""; u.filter=null; u.at=null; u.sort=null; u.q=""; if(layer && layer!==u.layer) u.colw=null; gisHaloSet("gtb", null); gtbMount(); await gtbLoad();
+  u.open=true; u.sel=new Set(); u.rows=[]; u.count=0; u.err=""; u.filter=null; u.at=null; u.sort=null; u.q=""; if(layer && layer!==u.layer) u.colw=null; u.fromMap=false; gisHaloSet("gtb", null); gisHaloSet("gtbAt", null); gtbMount(); await gtbLoad();
 }
 const gtbOrder = l => { const o=UI.gtb.sort; return encodeURIComponent(o && o.f ? `${o.f} ${o.dir==="desc"?"DESC":"ASC"}` : gtbOidF(l)); };
 /* v636: the records the table is filtered to are the records the map draws; clearing the filter clears both */
@@ -13759,8 +13833,8 @@ async function gtbZoomSel(){
   const u=UI.gtb, l=gtbLayer(), ids=[...u.sel].slice(0,1000); if(!l || !gisMap || !ids.length) return;
   try{ const gj=await agolFetch(`${l.service_url}/query?objectIds=${encodeURIComponent(ids.join(","))}&outFields=${encodeURIComponent(gtbOidF(l))}&returnGeometry=true&outSR=4326&geometryPrecision=6&f=geojson`);
     const b=L.geoJSON(gj).getBounds(); if(!b.isValid()) return gisStatusSay("The ticked records have no place on the map.", 4000);
-    gisHaloSet("gtb", gj); if(!UI.map.on.has(l.name)){ UI.map.on.add(l.name); renderMap(); }
-    gisMap.fitBounds(b, {maxZoom:19, ...gisPad()}); }
+    if(!UI.map.on.has(l.name)){ UI.map.on.add(l.name); renderMap(); }
+    gisMap.fitBounds(b, {maxZoom:19, ...gisPad()}); gtbHiSync(); }
   catch(e){ gisStatusSay("Couldn't find the ticked records on the map.", 4000); }
 }
 /* v606: Find narrows the rows already listed (it does not ask ArcGIS; the Filter button does that) */
@@ -13774,7 +13848,7 @@ function gtbMount(){
     tools.insertBefore(b, $("#gisMoreBtn") || null); b.addEventListener("click", ()=>{ if(UI.gtb.open){ UI.gtb.open=false; gtbMount(); } else gtbOpen(); }); }
   const btn=$("#gtbBtn"); btn.classList.toggle("on", UI.gtb.open); btn.setAttribute("aria-pressed", String(UI.gtb.open));
   const was=$("#gtb"); mapEl.querySelectorAll(".gtb.sl-out").forEach(x=>x.remove());
-  if(!UI.gtb.open){ if(was) gisSlideOut(was); gisHaloSet("gtb", null); gisSizeApply(); try{ alkPlace(); }catch{} return; }
+  if(!UI.gtb.open){ if(was) gisSlideOut(was); gisHaloSet("gtb", null); gisHaloSet("gtbAt", null); gisSizeApply(); try{ alkPlace(); }catch{} return; }
   was?.remove();
   const el=document.createElement("section"); el.className="gtb"+(was?"":" sl-in"); el.id="gtb"; el.setAttribute("aria-label","Records table");
   mapEl.appendChild(el); try{ L.DomEvent.disableClickPropagation(el); L.DomEvent.disableScrollPropagation(el); }catch{}
@@ -13818,18 +13892,26 @@ function gtbPaint(){
         ${left>0?`<div class="gtb-more"><button type="button" class="tbtn" data-gtb="more"${u.more?" disabled":""}>${u.more?"Reading…":`Show ${Math.min(left, GTB_MAX).toLocaleString()} more`}</button><span>${left.toLocaleString()} more match${left===1?"es":""}. Export has them all.</span></div>`:""}</div>`;
   el.innerHTML = `<div class="gfl-grip" title="Drag up to make the table taller, down to make it shorter. Double-click to put it back." aria-hidden="true"></div><div class="gtb-h mp-hs"><b>Records</b>
       <select id="gtbL" aria-label="Layer">${gtbLayers().slice().sort((a,b)=>layerLabel(a).localeCompare(layerLabel(b))).map(x=>`<option value="${esc(x.name)}"${x.name===u.layer?" selected":""}>${esc(layerLabel(x))}</option>`).join("")}</select>
-      <span class="gtb-n">${u.busy||u.err?"":`${u.count.toLocaleString()} record${u.count===1?"":"s"}${u.count>u.rows.length?` · first ${u.rows.length.toLocaleString()} listed`:""}`}</span>
+      <span class="gtb-n">${u.busy||u.err?"":`${u.count.toLocaleString()} record${u.count===1?"":"s"}`}</span>
       ${u.where?`<span class="gtb-f" title="${esc(u.where)}">Filtered<button type="button" data-gtb="clear" title="Show every record of this layer" aria-label="Remove the filter">×</button></span>`:""}
 <button type="button" class="tbtn gtb-fb${u.filter?" on":""}" data-gtb="filter" title="Build a filter: this field is that value, and / or another">${HD_IC.filter}Filter${u.filter?`<span class="wf-n">${u.filter.groups.reduce((a,g)=>a+g.conds.length,0)}</span>`:""}</button>
       <input type="search" id="gtbQ" placeholder="Find in these rows…" value="${esc(u.q||"")}" aria-label="Find in the rows listed" autocomplete="off"><span class="gtb-n" id="gtbFn"></span>
-      <span class="grow"></span><span class="gtb-sel" id="gtbSel"></span>
-      <button type="button" class="tbtn" data-gtb="zoomsel" id="gtbZs" title="Move the map to the ticked records">Zoom to</button>
-      ${canEdit("tasks")?`<button type="button" class="tbtn" data-gtb="task" id="gtbTask" title="A new task tied to the ticked records">+ New task</button><button type="button" class="tbtn" data-gtb="status" id="gtbStat" title="Set the status of the open tasks on the ticked records">Task status</button>`:""}
+      <span class="grow"></span>
       <button type="button" class="tbtn" data-gtb="export" id="gtbExp" title="Save these records as Excel, CSV, GeoJSON, KML or a shapefile">Export</button>
-      <button type="button" class="gtb-x" data-gtb="close" title="Close the table" aria-label="Close the table">×</button></div>${body}
+      <button type="button" class="gtb-x" data-gtb="close" title="Close the table" aria-label="Close the table">×</button></div>
+    <div class="gtb-bar" id="gtbBar" hidden role="group" aria-label="What to do with the ticked records"><span class="gtb-sel" id="gtbSel"></span>
+      <button type="button" class="tbtn" data-gtb="openrec" id="gtbOne" title="Open this record beside the map">Open record</button>
+      <button type="button" class="tbtn" data-gtb="zoomsel" title="Move the map to the ticked records">Zoom to</button>
+      ${canEdit("tasks")?`<button type="button" class="tbtn" data-gtb="task" title="A new task tied to the ticked records">+ New task</button>`:""}
+      ${canEdit("work_orders")?`<button type="button" class="tbtn" data-gtb="wo" title="A new work order tied to the ticked records">+ Work order</button>`:""}
+      ${canEdit("tasks")?`<button type="button" class="tbtn" data-gtb="status" title="Set the status of the open tasks on the ticked records">Task status</button>`:""}
+      <button type="button" class="tbtn" data-gtb="export" title="Save the ticked records as Excel, CSV, GeoJSON, KML or a shapefile">Export</button>
+      <button type="button" class="tbtn" data-gtb="untick" title="Untick every record">Clear</button>
+      <span class="gtb-barn">Lit on the map</span></div>${body}
     <div class="gtb-ft">Read-only: ${l && l.db ? "this layer is loaded into EOS in Administration \u203a GIS Data" : "records are changed in ArcGIS, not here"}. Click a row to go to it on the map, a column name to sort by it. Double-click a cell to copy it.</div>`;
   gtbColDrag(el);
   if(u.q) gtbFind(); else gtbSelPaint();
+  gtbHiSync();
 }
 function gtbCellPick(td){ document.querySelectorAll("#gtb td.cell").forEach(x=>x.classList.remove("cell")); td.classList.add("cell"); const s=td.closest(".gtb-s"); if(s && document.activeElement!==s) s.focus({preventScroll:true}); }
 async function gtbCopy(){ const td=document.querySelector("#gtb td.cell"); if(!td) return; const v=td.textContent;
@@ -13953,20 +14035,60 @@ function condWin(o){
   });
 }
 function gtbSelPaint(){
-  const n=UI.gtb.sel.size, s=$("#gtbSel"); if(s) s.textContent = n ? `${n} selected` : "";
-  ["#gtbTask","#gtbStat","#gtbZs"].forEach(q=>{ const b=$(q); if(b) b.disabled=!n; });
-  const all=$("#gtbAll"); if(all){ const vis=[...document.querySelectorAll("#gtb tbody tr:not([hidden])")]; all.checked = vis.length>0 && vis.every(tr=>UI.gtb.sel.has(tr.dataset.oid)); }
+  const n=UI.gtb.sel.size, s=$("#gtbSel"); if(s) s.textContent = n ? `${n.toLocaleString()} selected` : "";
+  const bar=$("#gtbBar"); if(bar) bar.hidden=!n; const one=$("#gtbOne"); if(one) one.hidden = n!==1;
+  const all=$("#gtbAll"); if(all){ const vis=[...document.querySelectorAll("#gtb tbody tr:not([hidden])")]; all.checked = vis.length>0 && vis.every(tr=>UI.gtb.sel.has(tr.dataset.oid)); all.indeterminate = !all.checked && vis.some(tr=>UI.gtb.sel.has(tr.dataset.oid)); }
+}
+/* v672: the rows show what is ticked (after the map changed it), and the ticked records are lit on the map */
+function gtbTicksPaint(show){
+  const u=UI.gtb; let first=null;
+  document.querySelectorAll("#gtb tbody tr[data-oid]").forEach(tr=>{ const on=u.sel.has(tr.dataset.oid); tr.classList.toggle("sel", on); const c=tr.querySelector("[data-gtbck]"); if(c) c.checked=on; if(on && !first) first=tr; });
+  gtbSelPaint(); gtbHiSync();
+  if(show && first){ try{ first.scrollIntoView({block:"nearest"}); }catch{} }
+}
+let gtbHiT=0, gtbHiSeq=0, gtbHiKey="";
+function gtbHiSync(){ clearTimeout(gtbHiT); gtbHiT=setTimeout(gtbHiRun, 120); }
+async function gtbHiRun(){
+  const u=UI.gtb, l=gtbLayer();
+  if(!u.open || !l || !gisMap || !u.sel.size){ gtbHiSeq++; gtbHiKey=""; gisHaloSet("gtb", null); return; }
+  const onMap=new Set(UI.sel.items.filter(x=>x.layer===l.name).map(x=>String(x.oid)));     // the select tool already lit these
+  const ids=[...u.sel].filter(id=>!onMap.has(id)).slice(0,1000), key=l.name+"|"+ids.join(",");
+  if(key===gtbHiKey && (gisHalos.gtb || !ids.length)) return;      // nothing changed: what is lit stays lit
+  const my=++gtbHiSeq; gtbHiKey=key;
+  if(!ids.length){ gisHaloSet("gtb", null); return; }
+  const S=gisStore[l.name], feats=[], miss=[];
+  ids.forEach(id=>{ const r = l.geometry==="point" && S ? S.feats.get(id) : null; if(r && r.f && r.f.geometry) feats.push(r.f); else miss.push(id); });   // a point is where it is drawn; a line or an area is read whole, not as it is thinned for this zoom
+  const put=()=>{ if(my===gtbHiSeq && UI.gtb.open) gisHaloSet("gtb", feats.length ? { type:"FeatureCollection", features:feats } : null); };
+  put();
+  if(miss.length){ try{ const gj=await agolFetch(`${l.service_url}/query?objectIds=${encodeURIComponent(miss.join(","))}&outFields=${encodeURIComponent(gtbOidF(l))}&returnGeometry=true&outSR=4326&geometryPrecision=6&f=geojson`);
+      (gj.features||[]).forEach(f=>{ if(f.geometry) feats.push(f); }); put(); }catch{} }
+}
+/* the one ticked record, opened beside the map: the map goes to it, and its page opens as soon as it is drawn */
+async function gtbOpenRec(){
+  const u=UI.gtb, l=gtbLayer(), oid=[...u.sel][0]; if(!l || oid==null) return;
+  if(gmpOpenOid(l, oid)) return;
+  await gtbZoom(oid, document.querySelector(`#gtb tbody tr[data-oid="${CSS.escape(String(oid))}"]`));
+  for(let i=0;i<30;i++){ if(gmpOpenOid(l, oid)) return; await new Promise(r=>setTimeout(r,150)); }
+  gisStatusSay("That record is not drawn on the map yet. Click it on the map to open it.", 4500);
+}
+async function gtbNewWo(){
+  const u=UI.gtb; if(!u.sel.size) return; if(u.sel.size>GTB_PICK) editToast(`Using the first ${GTB_PICK} ticked records`);
+  const refs=await gtbRefs(); if(!refs.length) return; const r0=refs[0], names=refs.map(alkRefName);
+  startNew("work_orders","workorders",{ asset_refs:refs, project_name:(refs.length===1 ? `${r0.type} ${names[0]}${r0.label?` · ${r0.label}`:""}` : `${r0.type}: ${refs.length} assets`).slice(0,120), location_1:refs.length===1 ? (r0.label||"") : "" });
 }
 function gtbWire(el){
   el.addEventListener("change", e=>{ const t=e.target, u=UI.gtb;
     if(t.id==="gtbL"){ if((UI.map.aiSrc||{})[u.layer]==="table" && t.value!==u.layer) gtbMapFilter(u.layer, ""); return gtbOpen(t.value, (UI.map.aiWhere||{})[t.value]||""); }
-    if(t.id==="gtbAll"){ document.querySelectorAll("#gtb tbody tr:not([hidden])").forEach(tr=>{ t.checked ? u.sel.add(tr.dataset.oid) : u.sel.delete(tr.dataset.oid); tr.classList.toggle("sel", t.checked); const c=tr.querySelector("[data-gtbck]"); if(c) c.checked=t.checked; }); return gtbSelPaint(); }
-    if(t.dataset.gtbck!=null){ t.checked ? u.sel.add(String(t.dataset.gtbck)) : u.sel.delete(String(t.dataset.gtbck)); t.closest("tr").classList.toggle("sel", t.checked); gtbSelPaint(); } });
+    if(t.id==="gtbAll"){ u.fromMap=false; document.querySelectorAll("#gtb tbody tr:not([hidden])").forEach(tr=>{ t.checked ? u.sel.add(tr.dataset.oid) : u.sel.delete(tr.dataset.oid); tr.classList.toggle("sel", t.checked); const c=tr.querySelector("[data-gtbck]"); if(c) c.checked=t.checked; }); gtbSelPaint(); return gtbHiSync(); }
+    if(t.dataset.gtbck!=null){ u.fromMap=false; t.checked ? u.sel.add(String(t.dataset.gtbck)) : u.sel.delete(String(t.dataset.gtbck)); t.closest("tr").classList.toggle("sel", t.checked); gtbSelPaint(); gtbHiSync(); } });
   el.addEventListener("click", e=>{ const t=e.target, a=t.closest("[data-gtb]"), u=UI.gtb;
     if(a){ const k=a.dataset.gtb;
       if(k==="close"){ u.open=false; return gtbMount(); }
       if(k==="clear"){ u.where=""; u.filter=null; u.sel=new Set(); gtbMapFilter(u.layer, ""); return gtbLoad(); }   // v636: the map stops showing only those records too
       if(k==="task") return gtbNewTask();
+      if(k==="wo") return gtbNewWo();
+      if(k==="openrec") return gtbOpenRec();
+      if(k==="untick"){ u.sel=new Set(); u.fromMap=false; return gtbTicksPaint(); }
       if(k==="status") return gtbStatus();
       if(k==="filter") return gtbFilter();
       if(k==="export") return gtbExport(a);
@@ -13993,9 +14115,9 @@ async function gtbZoom(oid, tr){
   const l=gtbLayer(); if(!l || !gisMap) return;
   document.querySelectorAll("#gtb tbody tr.at").forEach(x=>x.classList.remove("at")); if(tr) tr.classList.add("at"); UI.gtb.at=String(oid);
   try{ const gj=await agolFetch(`${l.service_url}/query?objectIds=${encodeURIComponent(oid)}&outFields=${encodeURIComponent(gtbOidF(l))}&returnGeometry=true&outSR=4326&f=geojson`);
-    const b=L.geoJSON(gj).getBounds(); if(!b.isValid()){ gisHaloSet("gtb", null); gisStatusSay("That record has no place on the map."); return; }
+    const b=L.geoJSON(gj).getBounds(); if(!b.isValid()){ gisHaloSet("gtbAt", null); gisStatusSay("That record has no place on the map."); return; }
     if(UI.gtb.at!==String(oid)) return;   // another row was clicked while this one was being found
-    gisHaloSet("gtb", gj);   // v383: the same halo as an open asset page
+    gisHaloSet("gtbAt", gj);   // v383: the same halo as an open asset page
     if(!UI.map.on.has(l.name)){ UI.map.on.add(l.name); renderMap(); }
     gisMap.fitBounds(b, {maxZoom:19, ...gisPad()}); }
   catch(e){ gisStatusSay("Couldn't find that record on the map."); }
@@ -16236,10 +16358,20 @@ let gmpMark = null;
 /* v383: the soft halo in the app's colour that says "this one": under an open asset page and under the record clicked in
    the table. One per owner; drawn beneath the layer's own symbols and never clickable. */
 const gisHalos = {};
+/* v672: what is selected is lit the way a GIS map lights it: a bright ring round a point, a bright casing along a line, a
+   bright outline on an area, each with a thin dark edge so it shows on the street map, the dark map and the air photo alike.
+   One look for everything that counts as "selected": what the select tool caught, the rows ticked in the table, the row you
+   went to, the record that is open, and the pop-up. */
+const GIS_HI = "#00E5FF", GIS_HI_EDGE = "rgba(0,42,58,.6)";
 function gisHalo(gj){
-  const col=getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()||"#0071E3";
-  return L.geoJSON(gj, { interactive:false, style:()=>({color:col, weight:9, opacity:.32, fill:false, lineCap:"round"}),
-    pointToLayer:(f,ll)=>L.circleMarker(ll, {radius:16, color:col, weight:1.5, opacity:.75, fillColor:col, fillOpacity:.16, interactive:false}) });
+  const area=f=>/Polygon/.test((f.geometry||{}).type||"");
+  const top=L.geoJSON(gj, { interactive:false,
+    style:f=>area(f) ? {color:GIS_HI, weight:3.5, opacity:1, fillColor:GIS_HI, fillOpacity:.16} : {color:GIS_HI, weight:8, opacity:.95, fill:false, lineCap:"round", lineJoin:"round"},
+    pointToLayer:(f,ll)=>L.circleMarker(ll, {radius:12.5, color:GIS_HI, weight:3, opacity:1, fillColor:GIS_HI, fillOpacity:.2, interactive:false}) });
+  const under=L.geoJSON(gj, { interactive:false,
+    style:f=>area(f) ? {color:GIS_HI_EDGE, weight:6, opacity:1, fill:false} : {color:GIS_HI_EDGE, weight:11, opacity:1, fill:false, lineCap:"round", lineJoin:"round"},
+    pointToLayer:(f,ll)=>L.circleMarker(ll, {radius:14.5, color:GIS_HI_EDGE, weight:1.5, opacity:1, fill:false, interactive:false}) });
+  return L.featureGroup([top, under]);      // sent to the back in this order, so the dark edge ends up underneath
 }
 function gisHaloSet(key, gj){
   if(gisHalos[key] && gisMap){ try{ gisMap.removeLayer(gisHalos[key]); }catch{} } delete gisHalos[key];
@@ -16285,7 +16417,7 @@ function gmpSelect(){
   gisHaloSet("gmp", null); gmpMark=null;
   const id=UI.gmp.id, rec=gisFeat[id]; if(!rec || !gisMap) return;
   try{
-    gmpMark = gisHaloSet("gmp", rec.f); gisHaloSet("gtb", null);
+    gmpMark = gisHaloSet("gmp", rec.f); gisHaloSet("gtbAt", null);
     /* v671: the page sits beside the map now, so the feature is only brought back when the map closing up has pushed it out of sight */
     const pg=$("#gmp"), keep=()=>{ if(UI.gmp.id!==id || !gisMap) return; const c=featCenter(id), pt=gisMap.latLngToContainerPoint(c), sz=gisMap.getSize(), h=pg?pg.offsetHeight:0;
       if(window.innerWidth>700){ if(pt.x<100 || pt.x>sz.x-50 || pt.y<70 || pt.y>sz.y-40) gisMap.panTo(c, {animate:true}); }
