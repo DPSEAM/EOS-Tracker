@@ -7381,7 +7381,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v666 · 2026-12-08";
+const BUILD = "v667 · 2026-12-08";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -12296,8 +12296,30 @@ const symShared = l => { const d=(D.gisSym||{})[l.name]; if(!d) return {}; const
    An administrator's saved default (settings.gis_symbology, "Make this everyone's default") wins over it. Nobody else can
    change how a layer looks: personal and saved-map style changes are ignored for everyone but administrators, who see their
    own edits as a preview until they make them everyone's default. Saved maps can still tune zoom and pop-ups (SYM_TUNE). */
-const SYM_CLASS = [ [/^WAT_/i,"#1565c0"], [/^SE_/i,"#2e7d32"], [/^(STM|SW|STORM)_/i,"#00838f"], [/^UTL_ng|gas/i,"#f9a825"],
-  [/^UTL_.*light|streetlight/i,"#ef6c00"], [/^UTL_/i,"#6d4c41"], [/^STR_/i,"#546e7a"], [/^PRK_/i,"#558b2f"], [/^BAS_/i,"#5e35b1"] ];
+/* ═════════ v667 · Map symbol colours, by name (Sam's brief, Dec 8 — phase 5) ═════════
+   Every colour a map symbol uses is named here, so changing one changes it everywhere and nobody
+   has to hunt for a hex in the middle of a function. Sam is deciding the per-layer colours; this
+   is the table they will be written into. */
+const SYM_COLOR = {
+  water:"#1565c0", sewer:"#2e7d32", storm:"#00838f", gas:"#f9a825", streetlight:"#ef6c00",
+  utility:"#6d4c41", street:"#546e7a", park:"#558b2f", base:"#5e35b1",
+  abandoned:"#9e9e9e", hydrant:"#d32f2f", townline:"#212121", parcel:"#8d8d8d",
+  waterbody:"#1e88e5", waterbody_fill:"#64b5f6", wetland:"#2e7d32", wetland_fill:"#81c784",
+  beach:"#b08d3c", beach_fill:"#e6c983", pavement:"#78909c", pavement_fill:"#b0bec5",
+  edge:"#1e2a32",        /* the thin dark outline every point symbol carries */
+  casing:"#263238" };    /* the thin dark edge drawn under a faint line */
+const SYM_CLASS = [ [/^WAT_/i,SYM_COLOR.water], [/^SE_/i,SYM_COLOR.sewer], [/^(STM|SW|STORM)_/i,SYM_COLOR.storm], [/^UTL_ng|gas/i,SYM_COLOR.gas],
+  [/^UTL_.*light|streetlight/i,SYM_COLOR.streetlight], [/^UTL_/i,SYM_COLOR.utility], [/^STR_/i,SYM_COLOR.street], [/^PRK_/i,SYM_COLOR.park], [/^BAS_/i,SYM_COLOR.base] ];
+/* How light a colour is, 0 (black) to 1 (white). A pale symbol — gas yellow, pavement and
+   abandoned grey, streetlight orange — disappears on a light basemap, so it is given a thin
+   dark edge: under the line for a line, a heavier outline for a point. The colour itself does
+   not change, so the colour coding still reads. */
+function symLum(hex){
+  const h=String(hex||"").replace("#",""); if(h.length!==6) return 0;
+  const f=[0,2,4].map(i=>{ const c=parseInt(h.substr(i,2),16)/255; return c<=.03928 ? c/12.92 : Math.pow((c+.055)/1.055, 2.4); });
+  return .2126*f[0] + .7152*f[1] + .0722*f[2];
+}
+const symFaint = hex => symLum(hex) > .33;
 const SYM_ICON = [ [/sump|cleanout/i,"cross"], [/hydrant/i,"hydrant"], [/valve/i,"valve"], [/endcap|fitting/i,"fitting"], [/pump/i,"pump"],
   [/manhole|structure/i,"manhole"], [/catch_?basin|inlet|drain/i,"drain"], [/discharge|outfall|ms4|interconnect|intake/i,"outfall"],
   [/tank|storage/i,"tank"], [/well/i,"well"], [/meter/i,"meter"], [/light|pole/i,"light"], [/sign|kiosk/i,"sign"], [/bench/i,"bench"],
@@ -12390,11 +12412,26 @@ function featureStyle(l, props){
   const st = {...s, ...(over||{})};
   if(l.geometry==="point" && over && s.mode!=="single"){ st.color = s.color || "#1e2a32"; }   // points keep the outline; the fill carries the class colour
   // v159: drawn a bit larger than the stored symbology so features are easy to tap (points ×1.4, lines ×1.5)
-  const w0 = st.weight??(l.geometry==="line"?2:1), r0 = st.radius??4;
+  let w0 = st.weight??(l.geometry==="line"?2:1); const r0 = st.radius??4;
+  if(l.geometry==="point" && symFaint(st.fillColor||st.color)){ st.color = SYM_COLOR.edge; w0 = Math.max(w0, 1.6); }   // v667: a pale point keeps a readable edge
   return { color:st.color||"#666", fillColor:st.fillColor||st.color||"#666", weight: l.geometry==="line" ? Math.max(3, w0*1.5) : w0, opacity:st.opacity??.9, fillOpacity:st.fillOpacity??(l.geometry==="point"?.9:.15), radius: l.geometry==="point" ? Math.max(6, r0*1.4) : r0, dashArray:dashFor(st.dash), shape:st.shape||"circle",
            rotate: l.geometry==="point" ? rotAngle(s, p) : null };
 }
 const pathOpts = st => ({color:st.color, weight:st.weight, opacity:st.opacity, fillColor:st.fillColor, fillOpacity:st.fillOpacity, dashArray:st.dashArray});
+/* v667: the dark edge drawn under a pale line. Null when the line is dark enough to read on its own,
+   and null for every layer that is not a line, so nothing extra is drawn for them. */
+/* Every casing lives in one pane below the lines, so switching a layer on never puts its edge over
+   another layer's lines. */
+function gisCasPane(){
+  if(!gisMap) return undefined;
+  if(!gisMap.getPane("gisCas")){ const pn=gisMap.createPane("gisCas"); pn.style.zIndex=390; pn.style.pointerEvents="none"; }
+  return "gisCas";
+}
+function casingFor(l, props){
+  if(!l || l.geometry!=="line") return null;
+  const st=featureStyle(l, props); if(!symFaint(st.color)) return null;
+  return { color:SYM_COLOR.casing, weight:(st.weight||3)+2.5, opacity:.5, dashArray:st.dashArray, fill:false };
+}
 /* v606: point symbols are drawn on the map's canvas, not as page elements, so thousands of hydrants and valves drag and zoom
    smoothly. Each look (shape, colours, size) is drawn once into a small picture and stamped at every point that uses it. */
 const gisIco = { img:{}, bmp:{}, wait:new Set() };
@@ -14240,6 +14277,9 @@ function gisTileHave(l, S, tz, x, y){
 }
 function gisStoreNew(l, dkey){
   const S={ dkey, skey:"", mode:{}, tiles:new Map(), feats:new Map(), pend:0, seq:0, cur:null, nTip:0, arw:null };
+  if(l.geometry==="line"){ S.cas=L.geoJSON(null, { pane:gisCasPane(), interactive:false,
+    style: f=>casingFor(l, f.properties) || {opacity:0, weight:0, fill:false},
+    onEachFeature: (f,lyr)=>{ S.casCur=lyr; } }).addTo(gisMap); }   // v667: every casing in its own pane, under every layer
   S.grp=L.geoJSON(null, {
     style: f=>pathOpts(featureStyle(l, f.properties)),
     pointToLayer: (f,latlng)=>{ const st=featureStyle(l, f.properties); return S.mode.dots ? L.circleMarker(latlng,{radius:Math.max(3.5,(st.radius||6)*.55), color:st.color, weight:.8, fillColor:st.fillColor, fillOpacity:.95, opacity:.9}) : pointMarker(latlng, st); },
@@ -14249,7 +14289,7 @@ function gisStoreNew(l, dkey){
 function gisStoreDrop(n){
   const S=gisStore[n]; if(!S) return;
   S.feats.forEach(r=>{ const id=L.stamp(r.lyr); if(!(UI.gmp && UI.gmp.id===id)) delete gisFeat[id]; });
-  if(gisMap){ gisMap.removeLayer(S.grp); if(S.arw) gisMap.removeLayer(S.arw); }
+  if(gisMap){ gisMap.removeLayer(S.grp); if(S.cas) gisMap.removeLayer(S.cas); if(S.arw) gisMap.removeLayer(S.arw); }
   delete gisStore[n]; delete gisGroups[n]; delete gisCounts[n];
 }
 /* start a layer over on the next refresh (after an edit in ArcGIS, so its symbol and values follow) */
@@ -14257,13 +14297,15 @@ function gisLayerReset(n){ gisStoreDrop(n); }
 /* one feature onto the map; `had` is the copy it replaces (a finer shape, or a new symbol) */
 function gisFeatPut(l, S, key, f, lod, had){
   S.cur=null; try{ S.grp.addData(f); }catch{ return; } const lyr=S.cur; if(!lyr) return;
+  let cas=null;   // v667: the dark edge under a pale line — nothing is drawn when the line reads on its own
+  if(S.cas && casingFor(l, f.properties)){ S.casCur=null; try{ S.cas.addData(f); cas=S.casCur; }catch{} }
   if(l.geometry==="polygon" && lyr.bringToBack) lyr.bringToBack();   // areas under lines under points
   if(had){ const oid=L.stamp(had.lyr), nid=L.stamp(lyr), r=gisFeat[oid], open=UI.gmp && UI.gmp.id===oid;
     if(r && gisFeat[nid]) ["full","fullErr","att"].forEach(k=>{ if(r[k]!==undefined) gisFeat[nid][k]=r[k]; });
     if(had.tip){ try{ had.lyr.unbindTooltip(); }catch{} S.nTip--; }
-    S.grp.removeLayer(had.lyr); delete gisFeat[oid];
+    S.grp.removeLayer(had.lyr); if(had.cas && S.cas) S.cas.removeLayer(had.cas); delete gisFeat[oid];
     if(open){ UI.gmp.id=nid; clearTimeout(gisFeatPut.t); gisFeatPut.t=setTimeout(()=>{ try{ gmpPaint(); }catch{} }, 60); } }   // the open asset page follows its feature
-  S.feats.set(key, { f, lod, lyr, tip:false });
+  S.feats.set(key, { f, lod, lyr, cas, tip:false });
 }
 function gisFeatsAdd(l, S, t, fs, lod){
   let n=0;
@@ -14294,7 +14336,7 @@ function gisStoreTrim(S, b){
   if(S.feats.size<=GIS_TILE.keep) return; const near=b.pad(.5), keep=new Set();
   S.tiles.forEach((t,k)=>{ const [w,s,e,n]=gisTileBox(t.tz,t.x,t.y); if(t.st==="busy" || near.intersects([[s,w],[n,e]])) t.oids.forEach(o=>keep.add(o)); else S.tiles.delete(k); });
   S.feats.forEach((r,key)=>{ if(keep.has(key)) return; const id=L.stamp(r.lyr), g=gisFeat[id]; if((g && g.editing) || (UI.gmp && UI.gmp.id===id)) return;
-    if(r.tip){ try{ r.lyr.unbindTooltip(); }catch{} S.nTip--; } S.grp.removeLayer(r.lyr); delete gisFeat[id]; S.feats.delete(key); });
+    if(r.tip){ try{ r.lyr.unbindTooltip(); }catch{} S.nTip--; } S.grp.removeLayer(r.lyr); if(r.cas && S.cas) S.cas.removeLayer(r.cas); delete gisFeat[id]; S.feats.delete(key); });
 }
 /* after features land: points back on top of lines, the counts and the status line. Once a frame, however many tiles arrive. */
 function gisAfterDraw(raise){
