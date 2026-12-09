@@ -3349,6 +3349,18 @@ html body .np.np-has-ai .np-bd textarea{min-height:96px;height:120px}
 html body .np-float .np.np-has-ai{max-height:calc(var(--vh) - 72px)}
 html body .np-wrap:not(.np-float) > .np{max-height:100%}
 @media (max-width:560px){ .np-ft > #npGo,.np-ft > #npAsk{flex:1 1 40%} }
+/* v698 · Home gadgets: narrow tiles and phones */
+html body .gd.gd-nar .gd-list:not(.gd-nf) > .gd-li{flex-wrap:wrap;row-gap:2px}
+html body .gd.gd-nar .gd-list:not(.gd-nf) > .gd-li > .gd-li-t{flex:1 1 calc(100% - 104px);min-width:0}
+html body .gd.gd-nar .gd-list:not(.gd-nf) > .gd-li > .gd-li-s{margin-left:auto}
+html body .gd-nf > .gd-li > span:nth-child(2){flex:1 1 auto}
+html body .gd-nf > .gd-li > .nf-w{flex:none;white-space:nowrap;color:var(--ink-3);font-size:var(--fs-sm)}
+html body .gd .gd-tabs{flex-wrap:wrap} html body .gd .gd-tabs button{white-space:nowrap}
+html body .gd[data-type="timeline"] > .gd-hd{display:none}
+html body .gd.gd-nar .ctl-day{grid-template-columns:62px minmax(0,1fr)}
+html body .gd.gd-nar .ctl-list .ag-row{grid-template-columns:1fr} html body .gd.gd-nar .ctl-list .ag-s{grid-column:1}
+html body .gd .np7 .row{flex-wrap:wrap}
+html body .gd .gd-li[data-go]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--radius-sm)}
 /* v688 · the drape being viewed: a card on the map */
 .pln-vw{position:absolute;z-index:1000;bottom:52px;left:50%;transform:translateX(-50%);width:min(400px,calc(100% - 180px));cursor:default;color:var(--ink);font-family:inherit;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-4,0 8px 28px rgba(0,0,0,.25));font-size:var(--fs-sm)}
 .pln-vh{display:flex;align-items:center;gap:9px;min-width:0}
@@ -7768,7 +7780,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v697 · 2026-12-09";
+const BUILD = "v698 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -36998,8 +37010,9 @@ const GADGETS = {
   ingest:{ name:"Email ingest", desc:"When the ingest last ran; level 6 can run it now", group:"System", w:1, h:1, single:true, minLevel:5,
     title:()=>"Email ingest", html:()=>gdIngestHTML(), wire:el=>gdIngestWire(el) },
   notepad:{ name:"Notepad", desc:"Type or dictate an update — filed like an email to EOS", group:"System", w:1, h:2, single:true,
-    title:()=>"Add an update", html:()=>`<div class="np7"><textarea id="gdNp" placeholder="What happened today? Name the street, task # or job — EOS files it on the next ingest."></textarea><div class="row"><button type="button" class="np-mic" id="gdNpMic" title="Dictate">${V7_ICON.mic}</button><span class="grow" style="flex:1"></span><button type="button" class="bd-btn pri" id="gdNpGo">Send to EOS</button></div></div>`,
+    title:()=>"Add an update", html:()=>`<div class="np7"><textarea id="gdNp" placeholder="What happened today? Name the street, task # or job — EOS files it on the next ingest."></textarea><div class="row"><button type="button" class="np-mic" id="gdNpMic" title="Dictate">${V7_ICON.mic}</button><span class="grow" style="flex:1"></span><button type="button" class="bd-btn" id="gdNpGo" title="File it on the next ingest (every hour, on the hour)">Send to EOS</button><button type="button" class="bd-btn pri" id="gdNpAsk" title="Opens Add update with what you wrote: Claude reads it now, shows its reasoning and suggests the changes for you to apply">Ask Claude now</button></div></div>`,
     wire:el=>{ const ta=el.querySelector("#gdNp");
+      el.querySelector("#gdNpAsk")?.addEventListener("click",()=>{ const t=ta.value.trim(); if(t.length<3) return ta.focus(); openNotepad({text:t}); ta.value=""; setTimeout(()=>document.getElementById("npAsk")?.click(),60); });
       el.querySelector("#gdNpMic")?.addEventListener("click",e=>v7Dictate(e.currentTarget,(t)=>{ ta.value=t; },{continuous:true, base:()=>ta.value}));
       el.querySelector("#gdNpGo")?.addEventListener("click",async e=>{ const b=e.currentTarget; const t=ta.value.trim(); if(t.length<3) return ta.focus(); b.disabled=true;
         try{ await rpc("eos_notepad_submit",{p_text:t}); ta.value=""; editToast("Sent to EOS — the next ingest files it"); }catch(err){ editToast(edError(err.message)); } b.disabled=false; }); } },
@@ -37131,7 +37144,7 @@ function gdDefaultHome(){
 function gdNormalize(layout){
   const gs = (layout && Array.isArray(layout.gadgets) ? layout.gadgets : []).filter(g=>g && GADGETS[g.type] && gdAllowed(g.type));
   const cols = layout && [1,3].includes(+layout.cols) ? +layout.cols : 2, maxW = cols*2;   // v245: 1, 2 or 3 columns (2, 4 or 6 width steps)
-  return { cols, gadgets: gs.map(g=>({ id:g.id||gdNewId(), type:g.type, w:Math.max(1,Math.min(maxW,+g.w||GADGETS[g.type].w)), h:Math.max(1,Math.min(3,+g.h||GADGETS[g.type].h)), cfg:{...(GADGETS[g.type].defaults||{}), ...(g.cfg||{})} })) };
+  return { cols, fit: !(layout && layout.fit===false), gadgets: gs.map(g=>({ id:g.id||gdNewId(), type:g.type, w:Math.max(1,Math.min(maxW,+g.w||GADGETS[g.type].w)), h:Math.max(1,Math.min(3,+g.h||GADGETS[g.type].h)), cfg:{...(GADGETS[g.type].defaults||{}), ...(g.cfg||{})} })) };
 }
 
 /* ── board rendering ── */
@@ -37147,6 +37160,43 @@ function gdHTML(g, editing, maxW=4){
     <span class="sz" title="Height (rows)">↕${[1,2,3].map(h=>`<button type="button" data-h="${h}" data-id="${esc(g.id)}" class="${g.h===h?"on":""}" aria-label="Height ${h}">${h}</button>`).join("")}</span></div></div>` : "";
   return `<section class="gd gd-w${g.w} gd-h${g.h}" data-gid="${esc(g.id)}" data-type="${esc(g.type)}"${editing?' draggable="true"':""} aria-label="${esc(title||d.name)}">${hd}<div class="gd-b${d.flush?" flush":""}">${body}</div>${ed}</section>`;
 }
+/* v698 (T-27-03777, Sam's note 25): a tile takes only the rows its content needs. The height set in Edit dashboard is the most
+   a tile may take; a tile with two lines in it no longer holds a tall empty box. While you stay on the page a tile only grows,
+   so nothing jumps smaller under the pointer when you switch a tab inside it. Tiles that fill their box by design (Timeline,
+   Map, Weather) keep their set height. A tile narrower than 400 px gets gd-nar, which the list rows and the timeline use to
+   stack instead of squeezing the title out. Fit height can be switched off per dashboard in Edit dashboard. */
+const GD_ROW=192, GD_GAP=14;
+function gdFit(grid){
+  grid=grid||document.getElementById("bdGrid"); if(!grid) return;
+  const editing=grid.classList.contains("bd-edit"), wide=matchMedia("(min-width:701px)").matches, on=grid.dataset.fit!=="0";
+  const seen=UI.board.fit||(UI.board.fit={}), nth={};
+  grid.querySelectorAll(":scope > .gd").forEach(el=>{
+    const ty=el.dataset.type, id=ty+"#"+(nth[ty]=(nth[ty]||0)+1);   // the standard layout gets new ids on every draw, so remember by kind and position
+    const w=el.clientWidth; el.classList.toggle("gd-nar", w>0 && w<400);
+    const max=+((/gd-h(\d)/.exec(el.className)||[])[1]||1), d=GADGETS[el.dataset.type]||{};
+    const b=el.querySelector(":scope > .gd-b");
+    if(editing || !wide || !on || max<2 || d.flush || !b){ if(el.dataset.fitRows){ delete el.dataset.fitRows; el.style.gridRow=""; } return; }
+    const hd=el.querySelector(":scope > .gd-hd"), cs=getComputedStyle(b), r=document.createRange(); r.selectNodeContents(b);
+    const need=(hd?hd.offsetHeight:0)+(parseFloat(cs.paddingTop)||0)+(parseFloat(cs.paddingBottom)||0)+Math.ceil(r.getBoundingClientRect().height)+2;
+    let rows=Math.max(1, Math.min(max, Math.ceil((need+GD_GAP-6)/(GD_ROW+GD_GAP))));
+    rows=seen[id]=Math.max(rows, seen[id]||0);
+    const want=rows<max?String(rows):"";
+    if((el.dataset.fitRows||"")!==want){ if(want){ el.dataset.fitRows=want; el.style.gridRow="span "+want; } else { delete el.dataset.fitRows; el.style.gridRow=""; } }
+  });
+}
+function gdFitWatch(grid, editing){
+  if(UI.board.fitObs){ UI.board.fitObs.disconnect(); UI.board.fitObs=null; }
+  if(!gdFitWatch.wired){ gdFitWatch.wired=true; let t=0;
+    addEventListener("resize", ()=>{ clearTimeout(t); t=setTimeout(()=>gdFit(),120); });
+    addEventListener("hashchange", ()=>{ const pg=parseHash().page; if(pg!=="home" && pg!=="dashboards") UI.board.fit={}; }); }
+  if(!grid) return;
+  if(!editing && window.MutationObserver){ let t=0;
+    UI.board.fitObs=new MutationObserver(recs=>{
+      if(!recs.some(r=>{ const n=r.target.nodeType===1?r.target:r.target.parentElement; return !(n && n.closest && n.closest(".gd-b.flush")); })) return;   // a map tile redraws all the time
+      clearTimeout(t); t=setTimeout(()=>{ if(document.body.contains(grid)) gdFit(grid); },80); });
+    UI.board.fitObs.observe(grid,{childList:true,subtree:true,characterData:true}); }
+  gdFit(grid); requestAnimationFrame(()=>{ if(document.body.contains(grid)) gdFit(grid); });
+}
 function boardHTML(layout, editing){
   const gs=layout.gadgets;
   if(!gs.length) return `<div class="empty" style="grid-column:1/-1"><h3>No gadgets yet</h3><p>${editing?"Add gadgets from the library on the right.":"Use Edit dashboard to add some."}</p></div>`;
@@ -37158,7 +37208,8 @@ function boardWire(root, layout, editing){
     if(!editing){
       try{ d.wire && d.wire(el,g); }catch(e){ console.warn(e); }
       const lk=d.link && d.link(g); el.querySelector("[data-gl]")?.addEventListener("click",()=>lk[1]());
-      el.querySelectorAll(".gd-li[data-go]").forEach(n=>n.addEventListener("click",()=>{ const [p,id]=n.dataset.go.split(":"); go(p,id); }));
+      el.querySelectorAll(".gd-li[data-go]").forEach(n=>{ n.addEventListener("click",()=>{ const [p,id]=n.dataset.go.split(":"); go(p,id); });
+        n.tabIndex=0; n.setAttribute("role","link"); n.addEventListener("keydown",e=>{ if(e.key==="Enter" && e.target===n){ e.preventDefault(); n.click(); } }); });
     }
   });
   layout.gadgets.forEach(g=>{ const d=GADGETS[g.type]; if(d.load){ const p=d.load(); if(p&&p.then) p.then(()=>{ const el=root.querySelector(`.gd[data-gid="${CSS.escape(g.id)}"]`); if(!el||editing) return; el.outerHTML=gdHTML(g,false); boardWire(root,{gadgets:[g]},false); }); } });
@@ -37198,7 +37249,7 @@ function boardLibHTML(){
 }
 function boardRedraw(){
   const grid=$("#bdGrid"); if(!grid) return;
-  grid.innerHTML=boardHTML(UI.board.draft, true); boardWire(grid, UI.board.draft, true);
+  grid.innerHTML=boardHTML(UI.board.draft, true); boardWire(grid, UI.board.draft, true); gdFit(grid);
   const lib=$(".bd-lib"); if(lib){ lib.outerHTML=boardLibHTML(); boardLibWire(); }
 }
 function boardLibWire(){
@@ -37218,7 +37269,7 @@ function boardStart(target, layout){
 async function boardEnd(save, forceValue){
   const target=UI.board.editing, draft=UI.board.draft;
   if(save){
-    const value = forceValue===null ? null : {cols:[1,3].includes(draft.cols)?draft.cols:2, gadgets:draft.gadgets.map(({id,type,w,h,cfg})=>({id,type,w,h,cfg}))};
+    const value = forceValue===null ? null : {cols:[1,3].includes(draft.cols)?draft.cols:2, ...(draft.fit===false?{fit:false}:{}), gadgets:draft.gadgets.map(({id,type,w,h,cfg})=>({id,type,w,h,cfg}))};
     try{
       if(target==="home"){ const r=await rpc("eos_set_my_profile",{p_patch:{home_layout:value}, p_for:ME&&ME.id}); if(ME) ME.home_layout=r&&("home_layout" in r)?r.home_layout:value; }
       else { await rpc("eos_edit",{p_table:"dashboards", p_id:target, p_patch:{layout:value}}); const d=(D.dashboards||[]).find(x=>x.id===target); if(d) d.layout=value; }
@@ -37233,13 +37284,14 @@ function boardMount(container, target, layout, opts={}){
   const L = editing ? UI.board.draft : gdNormalize(layout);
   const hd = `<div class="bd-hd"><h2>${esc(opts.title||"My dashboard")}</h2>${opts.sub?`<span class="muted" style="font-size:var(--fs-sm)">${esc(opts.sub)}</span>`:""}<span class="grow"></span>
     ${target==="home" && !editing ? `<button type="button" class="bd-btn rb7-btn" id="rbHome" title="Deleted records — open, review and restore them">${RB_ICON} Recycle bin</button>` : ""}
-    ${editing?`<span class="seg bd-cols" title="How many columns the dashboard has"><span class="muted">Columns</span>${[1,2,3].map(c=>`<button type="button" data-cols="${c}" class="${(L.cols||2)===c?"on":""}" aria-label="${c} column${c>1?"s":""}">${c}</button>`).join("")}</span><span class="muted" style="font-size:var(--fs-sm)">Editing — drag gadgets, change their size, or add from the library</span>`:opts.canEdit?`<button type="button" class="bd-btn" id="bdEdit">${V7_ICON.grid} Edit dashboard</button>`:""}</div>`;
+    ${editing?`<span class="seg bd-cols" title="How many columns the dashboard has"><span class="muted">Columns</span>${[1,2,3].map(c=>`<button type="button" data-cols="${c}" class="${(L.cols||2)===c?"on":""}" aria-label="${c} column${c>1?"s":""}">${c}</button>`).join("")}</span><span class="seg bd-cols bd-fit" title="On: a gadget takes only the height its content needs, up to the height you set. Off: every gadget keeps the height you set."><span class="muted">Fit height</span>${[[1,"On"],[0,"Off"]].map(([v,l])=>`<button type="button" data-fit="${v}" class="${(L.fit!==false)===!!v?"on":""}" aria-pressed="${(L.fit!==false)===!!v}">${l}</button>`).join("")}</span><span class="muted" style="font-size:var(--fs-sm)">Editing — drag gadgets, change their size, or add from the library</span>`:opts.canEdit?`<button type="button" class="bd-btn" id="bdEdit">${V7_ICON.grid} Edit dashboard</button>`:""}</div>`;
   container.classList.toggle("bd-wide", L.cols===3); container.classList.toggle("bd-narrow", L.cols===1);
-  container.innerHTML = `${hd}<div class="bd-grid${L.cols===3?" bd-c3":L.cols===1?" bd-c1":""}${editing?" bd-edit":""}" id="bdGrid">${boardHTML(L, editing)}</div>`;
+  container.innerHTML = `${hd}<div class="bd-grid${L.cols===3?" bd-c3":L.cols===1?" bd-c1":""}${editing?" bd-edit":""}" id="bdGrid"${L.fit===false?' data-fit="0"':""}>${boardHTML(L, editing)}</div>`;
+  container.querySelectorAll(".bd-fit [data-fit]").forEach(b=>b.addEventListener("click",()=>{ UI.board.draft.fit = b.dataset.fit==="1"; boardMount(container, target, layout, opts); }));
   container.querySelectorAll("[data-cols]").forEach(b=>b.addEventListener("click",()=>{   // v245: 2 or 3 columns
     const d=UI.board.draft; d.cols=+b.dataset.cols; d.gadgets.forEach(g=>{ g.w=Math.min(d.cols*2,g.w); });
     boardMount(container, target, layout, opts); }));
-  const grid=$("#bdGrid"); boardWire(grid, L, editing);
+  const grid=$("#bdGrid"); boardWire(grid, L, editing); gdFitWatch(grid, editing);
   $("#bdEdit")?.addEventListener("click",()=>boardStart(target, layout));
   $("#rbHome")?.addEventListener("click",()=>rbOpen());
   $(".bd-lib")?.remove();
