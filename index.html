@@ -3339,6 +3339,16 @@ html body .detail .dh.rec-top .tw-more > .tw-pop{left:0;right:auto}
 @media (max-width:560px){ html body .detail .rec-db > .dtabs{--dtcols:4!important} html body .detail .dh.rec-top .tw-more{position:static} html body .detail .dh.rec-top .tw-more > .tw-pop{left:16px;right:16px;top:100%;width:auto;max-width:none} }
 @media (min-width:1101px){ html body .lay-grid:has(> .lay-tabs){grid-template-columns:repeat(3,minmax(0,1fr))} html body .lay-grid:has(> .lay-tabs) > .lay-prev{grid-column:1 / -1} }
 .lay-pv-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.lay-pv-tabs span{padding:3px 8px;border:1px solid var(--line);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;font-size:var(--fs-xs);background:var(--panel-2)}
+/* v697 · Add update: Claude's reading and its suggested changes, under the text */
+.np-ai{margin:12px 0 6px;padding:12px 0 0;border-top:1px solid var(--line)}
+.np-ai-h{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin:0 0 8px;font-size:var(--fs-sm)}
+.np-ai-h b{font-size:var(--fs-md);color:var(--ink)} .np-ai-h .grow{flex:1}
+.np-ai .md7{font-size:var(--fs-sm)} .np-ai .md7 h1,.np-ai .md7 h2,.np-ai .md7 h3,.np-ai .md7 h4{font-size:var(--fs-sm);margin:10px 0 4px}
+.np-ai .aic{max-width:none}
+html body .np.np-has-ai .np-bd textarea{min-height:96px;height:120px}
+html body .np-float .np.np-has-ai{max-height:calc(var(--vh) - 72px)}
+html body .np-wrap:not(.np-float) > .np{max-height:100%}
+@media (max-width:560px){ .np-ft > #npGo,.np-ft > #npAsk{flex:1 1 40%} }
 /* v688 · the drape being viewed: a card on the map */
 .pln-vw{position:absolute;z-index:1000;bottom:52px;left:50%;transform:translateX(-50%);width:min(400px,calc(100% - 180px));cursor:default;color:var(--ink);font-family:inherit;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-4,0 8px 28px rgba(0,0,0,.25));font-size:var(--fs-sm)}
 .pln-vh{display:flex;align-items:center;gap:9px;min-width:0}
@@ -7758,7 +7768,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v696 · 2026-12-09";
+const BUILD = "v697 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -35511,7 +35521,7 @@ async function wireGisData(){
    per-model rates in settings.chat.prices. The ring shows this month's cost against settings.chat.monthly_budget_usd.
    Levels 5–6 see the whole of Ask AI; it counts only what EOS's Ask AI used, not anything else on the Anthropic account. */
 UI.aiu = { s:null, at:0, open:false, err:"" };
-const AIU_MODE = { chat:"Ask AI", map:"Ask AI on the map", catchup:"Catch up", overview:"Search overviews" };
+const AIU_MODE = { chat:"Ask AI", map:"Ask AI on the map", catchup:"Catch up", update:"Add update", overview:"Search overviews" };
 const aiuUsd = n => { const v=+n||0; return v>=100 ? "$"+Math.round(v).toLocaleString() : "$"+v.toFixed(2); };
 async function aiuLoad(force){
   if(!force && UI.aiu.at && Date.now()-UI.aiu.at<60000){ aiuPaint(); return UI.aiu.s; }
@@ -36376,8 +36386,8 @@ function aicNormalize(ch){
   return out;
 }
 function aicCard(key){
-  const parts=String(key).split(":"), cu=parts[0]==="cu";
-  const content = cu ? (UI.cu && UI.cu.ai[parts[1]]) : (UI.chat.msgs[+parts[0]]||{}).content, j=+parts[cu?2:1]; if(!content) return null;
+  const parts=String(key).split(":"), cu=parts[0]==="cu", np=parts[0]==="np";   // v697: np = the Add update window
+  const content = np ? (UI.np && +parts[1]===UI.np.seq ? UI.np.answer : "") : cu ? (UI.cu && UI.cu.ai[parts[1]]) : (UI.chat.msgs[+parts[0]]||{}).content, j=+parts[(cu||np)?2:1]; if(!content) return null;
   const ch=aiParse(content).changes[j]; if(!ch) return null;
   const st=(UI.chat.cards||(UI.chat.cards={}))[key] || (UI.chat.cards[key]={});
   const n=aicNormalize(ch);
@@ -37381,6 +37391,7 @@ DASH_KIND_LABEL.eos_gadgets = "EOS gadgets";
    (open records, scroll, read) while you write. "Regarding" holds several records: add the one you just opened with one
    click, or find any task, work order or project. On a phone it stays a full-width sheet. */
 const NP_POS_KEY="eos_np_pos";
+UI.np = { answer:"", seq:0 };   // v697: Claude's answer to the update on screen (never stored)
 function npRefOf(page, id){
   if(!id) return null;
   if(page==="tasks" || (page==="home" && (D.tasks||[]).some(t=>t.id===id))) return {t:"tasks", id};
@@ -37395,6 +37406,7 @@ function npRefLabel(r){
 }
 function openNotepad(ctx={}){
   document.getElementById("npWrap")?.remove();
+  UI.np.answer=""; UI.np.seq++;
   const float = innerWidth >= 700;
   const ov=document.createElement("div"); ov.id="npWrap"; ov.className="np-wrap"+(float?" np-float":"");
   const refs=[]; const first = ctx.task_id?{t:"tasks",id:ctx.task_id}:ctx.work_order_id?{t:"work_orders",id:ctx.work_order_id}:ctx.project_id?{t:"projects",id:ctx.project_id}:null;
@@ -37405,12 +37417,15 @@ function openNotepad(ctx={}){
     <div class="np-refs" id="npRefs"></div>
     ${(()=>{ const rb=ctx.task_id && rbOf(ctx.task_id); return rb ? `<div class="np-rb"><b>Runbook</b> <span class="muted">${esc(RB_ST[rb.state]||rb.state)}${rb.runs?` · ${rb.runs} run${rb.runs===1?"":"s"}`:""}</span><span class="grow"></span>${rb.state!=="done"?`<button type="button" class="tbtn" data-rbcmd="RUN RUNBOOK">▶ Run this task's runbook</button>`:""}${rb.state==="running"?`<button type="button" class="tbtn" data-rbcmd="STOP RUNBOOK">■ Stop</button>`:""}</div>` : ""; })()}
     <div class="np-bd"><label for="npTxt" style="position:absolute;left:-9999px">Update</label><textarea id="npTxt" placeholder="Write it the way you'd write the email — what was done, what's next, dates, who's waiting on what. Name the street, task number (00071) or work order (W-0042) and EOS files it there."></textarea>
-      <p class="np-hint">EOS files it on the next ingest (every hour, on the hour) — it becomes tasks, notes and dates just like an email from you.${V7SR?"":" On an iPad, use the microphone on the keyboard to dictate."}${float?" You can keep working on the page behind this window, and drag it out of the way.":""}</p></div>
+      <p class="np-hint"><b>Ask Claude now</b> reads it straight away and shows how it read it and each change it suggests; nothing is saved until you apply. <b>Send to EOS</b> files it on the next ingest (every hour, on the hour), just like an email from you.${V7SR?"":" On an iPad, use the microphone on the keyboard to dictate."}${float?" You can keep working on the page behind this window, and drag it out of the way.":""}</p>
+      <div class="np-ai" id="npAi" hidden aria-live="polite"></div></div>
     <div class="np-msg" id="npMsg"></div>
     <div class="np-ft">${V7SR?`<button type="button" class="np-mic" id="npMic" aria-pressed="false">${V7_ICON.mic}<span>Dictate</span></button>`:""}
       ${L6?`<label><input type="checkbox" id="npRun"> Run the ingest right after</label>`:""}<span class="grow"></span>
-      <a href="#" id="npMail" class="muted" style="font-size:var(--fs-sm)">Email it instead</a><button type="button" class="bd-btn pri" id="npGo">Send to EOS</button></div></div>`;
+      <a href="#" id="npMail" class="muted" style="font-size:var(--fs-sm)">Email it instead</a><button type="button" class="bd-btn" id="npGo" title="File it on the next ingest (every hour, on the hour)">Send to EOS</button><button type="button" class="bd-btn pri" id="npAsk" title="Claude reads the update now, shows its reasoning and suggests the changes for you to apply">Ask Claude now</button></div></div>`;
   document.body.appendChild(ov);
+  if(!float){ const r=document.querySelector(".rail"), tb=document.getElementById("tabbar"), top=r?r.getBoundingClientRect().bottom:0, bt=tb&&tb.offsetHeight?innerHeight-tb.getBoundingClientRect().top:0;   // v697: the sheet stays between the top bar and the tab bar however long it gets
+    if(top>0 && top<120) ov.style.paddingTop=(top+8)+"px"; if(bt>0 && bt<160) ov.style.paddingBottom=(bt+8)+"px"; }
   const box=ov.querySelector(".np"), ta=$("#npTxt"), msg=(t,cls)=>{ const m=$("#npMsg"); m.className="np-msg "+(cls||""); m.textContent=t||""; };
   ov.querySelectorAll("[data-rbcmd]").forEach(b=>b.addEventListener("click",()=>{ ta.value=b.dataset.rbcmd; const r=$("#npRun"); if(r) r.checked=true; ta.focus(); }));   // v430: runbooks
   // where it sits: remembered, kept on screen
@@ -37446,8 +37461,69 @@ function openNotepad(ctx={}){
   try{ const d=sessionStorage.getItem(draftKey); if(d && !ctx.text) ta.value=d; }catch{}
   if(ctx.text) ta.value=ctx.text;
   ta.addEventListener("input",()=>{ try{ sessionStorage.setItem(draftKey, ta.value); }catch{} });
-  const close=()=>{ if(v7rec) try{ v7rec.stop(); }catch{} removeEventListener("hashchange", onNav); ov.remove(); };
+  const close=()=>{ if(v7rec) try{ v7rec.stop(); }catch{} removeEventListener("hashchange", onNav);
+    if(Object.entries(UI.chat.cards||{}).some(([k,c])=>k.startsWith("np:"+UI.np.seq+":") && c.state==="applied")) try{ sessionStorage.removeItem(draftKey); }catch{}
+    UI.np.answer=""; ov.remove(); };
   $("#npX").addEventListener("click",close);
+  /* v697 (Sam's note 19): Claude on call. Ask Claude now sends the update and the records it is about to Ask AI (eos-chat),
+     which answers with how it read the update and a change card for each record. The cards are the v317 ones: they show the
+     value now and the value after, the person applies, edits or dismisses each, and every applied change is in the record's
+     history with Undo. Claude itself never writes. */
+  const ai={ busy:false, err:"" }, aiEl=$("#npAi");
+  const npAiPaint=()=>{ if(!aiEl) return;
+    if(ai.busy){ aiEl.hidden=false; aiEl.innerHTML=`<div class="np-ai-h"><b>Claude</b></div><div class="ai7-think"><i></i><i></i><i></i> Reading the update and looking up the records…</div>`; return; }
+    if(ai.err){ aiEl.hidden=false; aiEl.innerHTML=`<div class="np-ai-h"><b>Claude</b></div><div class="ed-err">${esc(ai.err)}</div>`; return; }
+    if(!UI.np.answer){ aiEl.hidden=true; aiEl.innerHTML=""; return; }
+    const a=aiAnswerHTML(UI.np.answer,{followups:false, cardKey:"np:"+UI.np.seq}), n=a.parsed.changes.length;
+    aiEl.hidden=false;
+    aiEl.innerHTML=`<div class="np-ai-h"><b>How Claude read it</b><span class="muted">${n?`${n} suggested change${n===1?"":"s"} below · nothing is saved until you apply`:"no changes suggested"}</span><span class="grow"></span>${n>1&&(canEdit("tasks")||canEdit("work_orders"))?`<button type="button" class="tbtn" id="npApplyAll">Apply all</button>`:""}</div>${a.html}
+      <p class="np-hint">${n?"Applied changes are saved straight away and are in each record's history, with Undo. ":""}Send to EOS is only needed for anything Claude says it could not do here.</p>`; };
+  const npApplyAll=async btn=>{ btn.disabled=true; btn.textContent="Applying…";
+    const keys=[...aiEl.querySelectorAll("[data-aic]")].filter(c=>c.querySelector('[data-aic-act="apply"]')).map(c=>c.dataset.aic);
+    for(const k of keys){ const el=aiEl.querySelector(`[data-aic="${CSS.escape(k)}"]`); if(el) await aicAct(k,"apply",el); }
+    const left=aiEl.querySelectorAll('[data-aic-act="apply"]').length, b=$("#npApplyAll"); if(b){ b.disabled=!left; b.textContent=left?"Apply all":"All applied"; } };
+  aiEl.addEventListener("click", e=>{
+    if(e.target.closest("#npApplyAll")){ e.preventDefault(); npApplyAll(e.target.closest("#npApplyAll")); return; }
+    const c=e.target.closest("[data-aic-act]"); if(!c) return; const card=c.closest("[data-aic]"); if(card){ e.preventDefault(); aicAct(card.dataset.aic, c.dataset.aicAct, card); } });
+  const npAskNow=async()=>{
+    const t=ta.value.trim(), b=$("#npAsk"); if(t.length<3){ msg("Write the update first.","err"); ta.focus(); return; }
+    if(ai.busy) return;
+    const day=d=>d?String(d).slice(0,10):"none", who=id=>id?`${personName(id)} (person id ${id})`:"nobody";
+    const lines=refs.map(r=>{
+      if(r.t==="tasks"){ const x=(D.tasks||[]).find(y=>y.id===r.id); if(!x) return `- A task (id ${r.id})`;
+        return `- Task ${taskRef(x.task_number||x.task_id)} (id ${x.id}): "${ttl(x)}". Status: ${x.status}. Due: ${day(x.due_date)}. Priority: ${x.priority||"None"}. Assigned to: ${(x.labor_ids||[]).map(who).join(", ")||"nobody"}. Scheduled for: ${day(x.scheduled_date)}. Waiting on: ${x.waiting_on||"nothing"}. Next steps: ${x.next_steps||"none"}.`; }
+      if(r.t==="work_orders"){ const w=(D.workorders||[]).find(y=>y.id===r.id); if(!w) return `- A work order (id ${r.id})`;
+        return `- Work order ${woNum(w)} (id ${w.id}): "${w.project_name||""}". Status: ${w.status}. Planned finish: ${day(w.stop_date)}. Priority: ${w.priority||"None"}. Lead: ${who(w.lead_worker_id)}. Scheduled for: ${day(w.scheduled_date)}. Waiting on: ${w.waiting_on||"nothing"}. Next steps: ${w.next_steps||"none"}.`; }
+      return `- ${npRefLabel(r)} (id ${r.id}). A project cannot be changed from here; if the update is about one of its tasks or work orders, look that record up.`; });
+    const content=`An update typed into the Add update window in EOS. Today is ${new Date().toDateString()}.
+${lines.length?`It is about:\n${lines.join("\n")}`:"It is not attached to a record. Work out which task or work order it is about from the text (task numbers, work order numbers, street names, people) and look it up. If you cannot tell which record it is, say so and suggest nothing."}
+
+The update, in my words:
+"""${t.slice(0,6000)}"""
+
+Answer in this order, briefly:
+1. A heading "How I read it", then two to five short bullet points: what the update says happened, which record each part belongs to, and what follows from it. Quote my words where it helps.
+2. A heading "Changes", then one line per record saying what you suggest and why, or "No field changes" when the update only needs to be recorded as a note.
+3. Only if the update asks for something that cannot be done from here (a new task or work order, a change to a project, another field, a document), a heading "Not done here" listing it, and tell me to press Send to EOS so the next ingest files it.
+Then the changes block: one item per task or work order the update is about, with the field changes it implies and a note that records the update in my words (keep names, dates and amounts exactly as I wrote them). Give every item a short "why". If I name a person, look up their id in v_people_directory. Do not suggest a change the update does not support.`;
+    ai.busy=true; ai.err=""; UI.np.answer=""; b.disabled=true; msg(""); npAiPaint(); aiEl.scrollIntoView({block:"nearest"});
+    try{ const tok=await authToken(); if(!tok) throw new Error("Sign in to EOS to use Ask AI.");
+      const r=await fetch(`${SUPABASE_URL}/functions/v1/eos-chat`, {method:"POST", headers:{apikey:SUPABASE_KEY, Authorization:`Bearer ${tok}`, "Content-Type":"application/json"},
+        body: JSON.stringify({ messages:[{role:"user", content}], who:(ME&&ME.full_name)||"", feature:"update" })});
+      const j=await r.json().catch(()=>({error:`HTTP ${r.status}`}));
+      if(!r.ok || j.error) throw new Error(j.error==="waiting_for_key" ? (j.message||"Ask AI is waiting for its API key.") : (j.error||`HTTP ${r.status}`));
+      Object.keys(UI.chat.cards||{}).filter(k=>k.startsWith("np:")).forEach(k=>delete UI.chat.cards[k]);   // a new answer, fresh cards
+      UI.np.seq++; UI.np.answer=j.answer||""; try{ aiuLoad(true); }catch{}
+    }catch(e){ ai.err=(e.message||String(e))+" You can still press Send to EOS and the next ingest files it."; }
+    ai.busy=false; if(!document.body.contains(ov)) return;
+    b.disabled=false; b.textContent=UI.np.answer?"Ask Claude again":"Ask Claude now";
+    if(UI.np.answer){ box.classList.add("np-has-ai"); ta.style.height=""; }
+    npAiPaint();
+    if(float){ const r=box.getBoundingClientRect(), top=(document.querySelector(".rail")?.getBoundingClientRect().bottom||0)+8;   // grown: keep it on screen, clear of the top bar
+      if(r.bottom>innerHeight-8 || r.top<top) place(r.left, Math.max(top, innerHeight-8-r.height)); }
+    aiEl.scrollIntoView({block:"nearest"});
+  };
+  $("#npAsk").addEventListener("click", npAskNow);
   if(!float) ov.addEventListener("mousedown",e=>{ if(e.target===ov) close(); });
   box.addEventListener("keydown",e=>{ if(e.key==="Escape"){ e.stopPropagation(); close(); } if(e.key==="Enter" && (e.metaKey||e.ctrlKey)) $("#npGo").click(); });
   $("#npMic")?.addEventListener("click",e=>v7Dictate(e.currentTarget,(t)=>{ ta.value=t; try{ sessionStorage.setItem(draftKey, t); }catch{} },{continuous:true, base:()=>ta.value}));
