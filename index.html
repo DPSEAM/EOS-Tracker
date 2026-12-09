@@ -4498,19 +4498,6 @@ body.mapfull .gis,#content:fullscreen .gis{height:var(--vh)!important}
 .gxd-det{margin-top:14px}.gxd-det summary{cursor:pointer;font-size:var(--fs-sm);color:var(--ink-2)}
 .gxd .k-card + .k-card,.gxd .err + .k-card{margin-top:14px}.gxd-sel{min-width:150px}.gxd-grp td{background:var(--panel-2);font-size:var(--fs-xs);color:var(--ink-2);padding:6px 12px}.gxd-warn{color:var(--warn)}.gxd-ok{color:var(--s-done)}.gxd-dlg{margin-bottom:14px}.gxd .k-card-h .k-in{flex:0 1 280px;width:auto;min-width:0}
 /* v663: the migration register — every layer the asset hierarchy expects, and whether it has arrived */
-.gxd-reg-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:2px 0 10px}
-.gxd-reg-h b{font-size:26px;line-height:1.1}.gxd-reg-h span{color:var(--ink-3);font-size:var(--fs-sm)}
-.gxd-reg-bar{height:8px;border-radius:999px;background:var(--panel-2);overflow:hidden;margin:0 0 14px}
-.gxd-reg-bar i{display:block;height:100%;border-radius:999px;background:var(--s-done);transition:width .3s}
-.gxd-reg-g{margin:0 0 12px}
-.gxd-reg-g h4{font-size:var(--fs-xs);text-transform:uppercase;letter-spacing:.04em;color:var(--ink-3);margin:0 0 6px;font-weight:var(--fw-semibold)}
-.gxd-reg-l{display:flex;flex-wrap:wrap;gap:6px}
-.gxd-reg-i{display:inline-flex;align-items:baseline;gap:7px;padding:5px 11px;border:1px solid var(--line);border-radius:var(--radius-pill);background:var(--panel);font-size:var(--fs-sm)}
-.gxd-reg-i small{color:var(--ink-3);font-size:var(--fs-xs)}
-.gxd-reg-i.done{border-color:var(--s-done);background:var(--s-done-bg)}
-.gxd-reg-i.done b{color:var(--s-done)}
-.gxd-reg-i.next{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
-.gxd-reg-i.odd{border-color:var(--warn);background:var(--warn-bg)}
 @media (max-width:700px){ .gxd .k-form{grid-template-columns:1fr} .gxd-t{min-width:760px} }
 /* Layout Manager (v355) */
 .lay-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 260px;gap:14px;align-items:start}
@@ -7543,7 +7530,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v682 · 2026-12-09";
+const BUILD = "v683 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -33720,7 +33707,7 @@ function qualityPanel(){
    uploaded again. Positions are stored as GPS coordinates (WGS84). Built from the Design Kit's pieces: editing a field and the
    delete confirmations open as a panel on the page, not a pop-up window. */
 SYS_ICONS.gisdata = SYS_ICONS.gisdata || SYS_ICONS.gis || SYS_ICONS.mapcfg || "";
-const GD = { layers:null, sel:null, tab:"fields", q:"", cf:"all", fields:null, feat:null, fq:"", fpage:0, fret:false, prof:null, up:null, bulk:null, err:"", dlg:null, dlgErr:"", plan:null, planOpen:true };
+const GD = { layers:null, sel:null, tab:"fields", q:"", cf:"all", fields:null, feat:null, fq:"", fpage:0, fret:false, prof:null, up:null, bulk:null, err:"", dlg:null, dlgErr:"" };
 const GD_NAME = /^[A-Za-z0-9][A-Za-z0-9_ -]{0,59}$/;
 const GD_EXTRA_CLASSES = [["boundaries","Boundaries"],["reference","Imagery and reference"],["other","Other"]];
 const gdHier = () => D.assetHier || {};
@@ -33739,30 +33726,8 @@ const gdOpts = (arr, cur, none) => (none?`<option value="">${esc(none)}</option>
 const gdIn = (id, v, ph) => `<input class="k-in" id="${id}" value="${esc(v||"")}"${ph?` placeholder="${esc(ph)}"`:""} autocomplete="off">`;
 const gdSel = (id, opts) => `<select class="k-in" id="${id}">${opts}</select>`;
 async function gdLoad(){ try{ GD.layers = await rpc("gis_layer_list"); }catch(err){ GD.err = edError(err.message); GD.layers = GD.layers || []; }
-  try{ GD.plan = await rpc("gis_load_plan"); }catch{ GD.plan = GD.plan || null; }   // v663: the migration register; a failure just hides it
   return GD.layers; }
 
-/* ── the migration register: every layer settings.asset_hierarchy expects, and whether it has arrived ── */
-function gdRegisterHTML(){
-  const P = GD.plan; if(!P || !P.layers || !P.layers.length) return "";
-  const list = P.layers, done = +P.loaded||0, tot = +P.total||0, pct = +P.percent||0;
-  const next = (list.find(x=>x.status==="to load")||{}).layer || null;   // the first one still to come, in load order
-  const groups = [];
-  list.forEach(x => { const g = groups.find(g=>g[0]===x.asset_class); if(g) g[1].push(x); else groups.push([x.asset_class, [x]]); });
-  const item = x => {
-    const cls = x.status==="loaded" ? "done" : x.status==="other" ? "odd" : x.layer===next ? "next" : "";
-    const note = x.status==="loaded" || x.status==="other" ? `<small>${gdN(x.features)}</small>`
-      : x.layer===next ? `<small>next</small>` : "";
-    /* the GIS layer name sits in the tooltip beside the name shown, so the two are never confused */
-    const tip = [x.name, x.loaded_layer || x.expected_layer || x.layer, x.department].filter(Boolean).join(" \u00b7 ");
-    return `<button type="button" class="gxd-reg-i ${cls}" data-gd-reg="${esc(x.layer)}" title="${esc(tip)}">${x.status==="loaded"?"<b>\u2713</b>":""}<span>${esc(x.name)}</span>${note}</button>`; };
-  const body = `<div class="gxd-reg-h"><b>${done} of ${tot}</b><span>layers loaded \u00b7 ${gdN(P.features_loaded)} features in EOS \u00b7 ${tot-done} to go</span></div>
-    <div class="gxd-reg-bar"><i style="width:${pct}%"></i></div>
-    ${groups.map(([g,xs])=>`<div class="gxd-reg-g"><h4>${esc(g)} \u00b7 ${xs.filter(x=>x.status==="loaded"||x.status==="other").length}/${xs.length}</h4><div class="gxd-reg-l">${xs.map(item).join("")}</div></div>`).join("")}
-    <div class="gxd-foot" style="margin:2px -14px -14px;border-top:1px solid var(--line-2)">The list comes from the asset types in Administration \u203a Asset Administration. A loaded layer is matched to its asset type by what it <b>is</b>, not by what it is called, so the GIS layer name is yours to choose. Layers EOS does not expect are listed under Other layers \u2014 that is not a problem; name them and set what they are. Click a loaded layer to open it.</div>`;
-  return K.card("GIS migration", GD.planOpen ? body : "", {count:`${done}/${tot}`,
-    action:K.btn(GD.planOpen?"Hide":"Show", {kind:"quiet",size:"sm",attrs:{"data-gd":"plan-toggle"}})});
-}
 function gdPaint(keep){
   const el=$("#gdRoot"); if(!el) return; const a=document.activeElement, id=keep&&a&&a.id, pos=a&&a.selectionStart;
   el.innerHTML = !GD.layers ? K.loading() : GD.sel ? gdDetailHTML() : gdListHTML();
@@ -33789,7 +33754,7 @@ function gdListHTML(){
       <div class="gxd-foot">Each layer has a <b>GIS layer name</b> (its name in ArcGIS, which work and forms link to), a <b>layer name</b> (how it reads in EOS) and an <b>asset</b> (what its features are). Setting the asset files the layer under that asset's class, so the class is the heading above rather than a second thing to pick. An asset layer is one you do work on. Fix wrong values in ArcGIS Pro, then upload the layer again.</div>`
     : K.empty(L.length?"No layer matches":"No layers yet", L.length?"Change the words you searched for, or the filter.":"Upload GeoJSON files or zipped Shapefiles exported from ArcGIS to add your layers. You can choose many files at once.", L.length?"":K.btn("Upload layers…",{kind:"primary",attrs:{"data-gd":"upload-new"}}), "layers");
   const find = L.length ? `<input type="search" class="k-in" id="gdQ" placeholder="Find a layer" value="${esc(GD.q)}" aria-label="Find a layer">` : "";
-  return `${GD.err?`${K.note("blocked", `${esc(GD.err)}`)}`:""}${gdRegisterHTML()}${upl}${K.card("Layers", table, {count:L.length, flush:true, action:find+(L.length?seg:"")+(L.length&&!GD.up?K.btn("Upload layers…",{kind:"primary",attrs:{"data-gd":"upload-new"}}):"")})}`;
+  return `${GD.err?`${K.note("blocked", `${esc(GD.err)}`)}`:""}${upl}${K.card("Layers", table, {count:L.length, flush:true, action:find+(L.length?seg:"")+(L.length&&!GD.up?K.btn("Upload layers…",{kind:"primary",attrs:{"data-gd":"upload-new"}}):"")})}`;
 }
 
 /* ── one layer ── */
@@ -34060,12 +34025,12 @@ function gdBulkHTML(){
   if(B.step==="reading") return `<p style="margin:0 0 10px"><b>Reading the files…</b> ${gdN(B.read)} of ${gdN(B.rows.length)}</p><div class="gxd-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${B.rows.length}" aria-valuenow="${B.read}"><i style="width:${Math.round(100*B.read/B.rows.length)}%"></i></div>`;
   const state=r=>r.status==="uploading"?`Uploading ${gdN(r.done)} of ${gdN(r.total)}`:r.status==="done"?`<span class="gxd-ok">Uploaded</span> <small class="muted">${esc(r.detail)}</small>`:r.status==="failed"?`<span class="gxd-warn">Failed</span> <small>${esc(r.detail)}</small>`:r.err?`<span class="gxd-warn">${esc(r.err)}</span>`:"";
   const body=B.rows.map((r,i)=>{ if(r.err) return `<tr><td class="mono">${esc(r.file)}</td><td colspan="6" class="muted">Skipped</td><td>${state(r)}</td></tr>`;
-    const bad=gdChecks({features:r.r.features,keyField:r.r.keyField,idField:r.r.idField}).filter(c=>!c.ok), cur=(GD.layers||[]).find(x=>x.layer.toLowerCase()===r.layer.trim().toLowerCase()), known=(gdHier().types||[]).find(x=>String(x.layer).toLowerCase()===r.layer.trim().toLowerCase());
+    const bad=gdChecks({features:r.r.features,keyField:r.r.keyField,idField:r.r.idField}).filter(c=>!c.ok), cur=(GD.layers||[]).find(x=>x.layer.toLowerCase()===r.layer.trim().toLowerCase());
     const ro = B.step==="review" ? "" : " disabled";
     return `<tr><td class="mono">${esc(r.file)}</td><td><input class="k-in" data-gd-bname="${i}" value="${esc(r.layer)}" aria-label="GIS layer name for ${esc(r.file)}"${ro}>
-      ${cur?`<small class="gxd-sub">Updates the layer already in EOS</small>`:known?`<small class="gxd-sub">Matches ${esc(gdClassName(known.class))} · ${esc(known.name)}</small>`:""}</td>
-      <td><input class="k-in" data-gd-btitle="${i}" value="${esc(r.title)}" placeholder="${esc(known?known.name:"")}" aria-label="Layer name for ${esc(r.file)}"${ro}></td>
-      <td><select class="k-in" data-gd-basset="${i}" aria-label="Asset for ${esc(r.file)}"${ro}>${gdAssetOpts(r.asset || (known?known.key:"") || (cur?cur.asset_type:"") || "")}</select></td>
+      ${cur?`<small class="gxd-sub">Updates the layer already in EOS</small>`:""}</td>
+      <td><input class="k-in" data-gd-btitle="${i}" value="${esc(r.title)}" placeholder="" aria-label="Layer name for ${esc(r.file)}"${ro}></td>
+      <td><select class="k-in" data-gd-basset="${i}" aria-label="Asset for ${esc(r.file)}"${ro}>${gdAssetOpts(r.asset || (cur?cur.asset_type:"") || "")}</select></td>
       <td class="num">${gdN(r.r.features.length||r.total)}</td><td>${esc(gdShape(r.r.geomType))}</td><td>${bad.length?`<span class="gxd-warn" title="${esc(bad.map(c=>c.text).join("\n"))}">${bad.length} to look at</span><small class="gxd-sub">${esc(bad[0].text)}</small>`:`<span class="gxd-ok">Ready</span>`}</td><td>${state(r)}</td></tr>`; }).join("");
   const nDone=B.rows.filter(r=>r.status==="done").length, nFail=B.rows.filter(r=>r.status==="failed").length;
   return `${B.step==="done"?K.note(nFail?"warn":"done", `${gdN(nDone)} layer${nDone===1?"":"s"} uploaded${nFail?`; ${gdN(nFail)} failed`:""}. Anything you left as Not decided can be set in the list below.`):`<p style="margin:0 0 12px"><b>${gdN(B.rows.length)} files</b> · ${gdN(ready.length)} ready. The GIS layer name comes from the file name; the layer name is how it reads in EOS, and Asset is what its features are. Set them here and the layers are finished when the upload is.</p>`}
@@ -34143,9 +34108,6 @@ async function wireGisData(){
   root.addEventListener("click", e=>{
     const t=e.target, row=t.closest("[data-gd-open]"); if(row && !t.closest("a,button,input,select")) return gdOpen(row.dataset.gdOpen);
     const tab=t.closest("[data-gd-tab]"); if(tab) return gdTab(tab.dataset.gdTab);
-    const reg=t.closest("[data-gd-reg]"); if(reg){ const ly=reg.dataset.gdReg;   // v663: a chip in the migration register
-      if((GD.layers||[]).some(x=>x.layer===ly)) return gdOpen(ly);
-      GD.q=ly; GD.up=gdNewUp(null); GD.bulk=null; return gdPaint(); }
     const cfb=t.closest("[data-gd-cf]"); if(cfb){ GD.cf=cfb.dataset.gdCf; return gdPaint(); }
     const asb=t.closest("[data-gd-asset]"); if(asb) return gdLayerSave({is_asset:asb.dataset.gdAsset});
     const sg=t.closest("[data-gd-seg]"); if(sg){ GD.fret=sg.dataset.gdSeg==="ret"; GD.fpage=0; GD.feat=null; gdPaint(); return gdLoadFeat(); }
@@ -34155,7 +34117,6 @@ async function wireGisData(){
     const b=t.closest("[data-gd]"); if(!b) return; e.preventDefault(); const act=b.dataset.gd;
     if(act==="back"){ GD.sel=null; GD.err=""; GD.up=null; GD.dlg=null; return gdPaint(); }
     if(act==="upload-new"){ GD.up=gdNewUp(null); GD.bulk=null; return gdPaint(); }
-    if(act==="plan-toggle"){ GD.planOpen=!GD.planOpen; return gdPaint(); }
     if(act==="upload-cancel"){ GD.up=null; GD.bulk=null; return gdPaint(); }
     if(act==="bulk-go") return gdBulkRun();
     if(act==="bulk-reset"){ GD.bulk=null; return gdPaint(); }
