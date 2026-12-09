@@ -3295,6 +3295,33 @@ html body .detail .dh.bd-dh .dh-actions .tbtn{font-size:var(--fs-sm);font-weight
 html body .detail .db.bd-db{columns:auto!important;column-count:auto!important;container-type:inline-size}
 html body .bd-db>.dtabs{margin:0 0 12px}
 .bd-db>.dtab-p>.sec:first-child{margin-top:0}.bd-db .po-wrap{margin-top:0}.bd-db .po-wrap.bd-top{margin-bottom:12px}
+/* v691 · parcels on the Documents map: lot lines and parcel numbers */
+.doc-pcl-lab{width:0!important;height:0!important;margin:0!important;pointer-events:none}
+.doc-pcl-lab span{position:absolute;left:0;top:0;transform:translate(-50%,-50%);white-space:nowrap;font-size:10.5px;font-weight:600;line-height:1;color:#4a2f12;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff,0 0 3px #fff}
+.doc-pcl-lab.tone span{color:#fff3c4;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000,0 0 3px #000}
+/* v691 · iPad portrait: the page search gives up a little width so the account button is not cut off on pages with a view switch (Documents) */
+@media (max-width:900px){ html body #bar .hd-s{min-width:104px} }
+/* v691 · Documents › Uploads: the upload tracker */
+.doc-stage[data-mode="uploads"]{min-width:0;max-width:100%}
+.upt{display:flex;flex-direction:column;gap:14px;min-width:0}
+.upt .st-tbl tr.upt-cur > td{background:var(--accent-soft)}
+.upt .upt-bad{color:var(--bad,#b42318);font-weight:var(--fw-semibold)}
+.upt .upt-st{display:inline-block;padding:2px 8px;border-radius:var(--radius-pill);font-size:var(--fs-xs);font-weight:var(--fw-semibold);background:var(--panel-2);color:var(--ink-2);white-space:nowrap}
+.upt .upt-st.ok{background:var(--accent-soft);color:var(--accent)}
+.upt .upt-note{margin:0;font-size:var(--fs-sm)}
+.upt .upt-sum,.upt .upt-ok{margin:0 0 8px;font-size:var(--fs-sm)}
+.upt .upt-sec{margin-top:8px}.upt .upt-sec > summary{cursor:pointer;padding:6px 0;font-size:var(--fs-sm)}
+.upt .upt-t table{width:100%}.upt .upt-t td,.upt .upt-t th{font-size:var(--fs-sm);padding:6px 10px;text-align:left;overflow-wrap:anywhere}.upt .upt-t .num{text-align:right;white-space:nowrap}
+.upt .upt-t .scroll{max-height:320px;overflow:auto}
+/* v691 · the Documents view switch has three views: on a narrow screen only the view that is on keeps its name; on a phone they are icons */
+#docView .dv-ic{font-style:normal}
+@media (max-width:1100px){ #docView button:not(.on) .dv-t{display:none} }
+@media (max-width:560px){ #docView .dv-t{display:none} html body #bar .hd-where > #docView{gap:0;padding:2px} html body #bar .hd-where > #docView button{padding-left:5px;padding-right:5px;min-width:0} }
+/* v691 · Uploads has its own Filter on each table, so the page's filter button steps aside there */
+body:has(.doc-stage[data-mode="uploads"]) #pgBar .hd-fsplit{display:none!important}
+body:has(.doc-stage[data-mode="uploads"]) #pgBar:not(:has(.hd-s)){display:none!important}
+.upt .upt-run > .ch{flex-wrap:wrap;gap:6px 10px}.upt .upt-run > .ch h3{white-space:nowrap}
+@media (max-width:560px){ html body .up-dialog .ed-foot{flex-wrap:wrap;justify-content:flex-end;gap:8px} html body .up-dialog .ed-foot .ed-err{flex:1 1 100%;margin:0} html body .up-dialog .ed-foot button{white-space:nowrap} }
 /* v688 · the drape being viewed: a card on the map */
 .pln-vw{position:absolute;z-index:1000;bottom:52px;left:50%;transform:translateX(-50%);width:min(400px,calc(100% - 180px));cursor:default;color:var(--ink);font-family:inherit;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-4,0 8px 28px rgba(0,0,0,.25));font-size:var(--fs-sm)}
 .pln-vh{display:flex;align-items:center;gap:9px;min-width:0}
@@ -7698,7 +7725,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v690 · 2026-12-09";
+const BUILD = "v691 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -19488,6 +19515,7 @@ function setBasemap(key){
   tileFailures = 0;
   docTiles = makeBaseLayer(b).addTo(docMap);
   docTiles.on("tileerror",()=>{ if(++tileFailures===6){ D.tilesBlocked=true; if(route.page==="documents") paintDocs(); } });
+  if(DOC_PCL.lyr) docPclQueue();   // v691: the lot lines change tone with the basemap
 }
 let docMap=null, docMarkers=null, docFit=false, docKeepView=false;
 /* A pin can hold several documents; each row carries enough to tell them apart at a glance:
@@ -19761,13 +19789,60 @@ function docViewsWire(){
     document.addEventListener("keydown",e=>{ if(e.key==="Escape" && document.getElementById("dvMenu") && !e.target.closest?.("#docViews")) docViewsClose(); }); }
 }
 /* T-27-03600 — the bar along the top of the Documents map: the count, Plans, the timeline, Types (the legend) and the basemap, in one slim row. */
+/* v691 · parcels on the Documents map (Sam's note 6). On from the start; the lot lines show from neighbourhood scale and each lot carries its parcel number from street scale.
+   Only the parcels in view are read (eos_parcels_in over doc_parcels, the copy of the City's parcel layer already kept for the map-lot match). Nothing here can be clicked, so the pins work as before. */
+const DOC_PCL = { z:16, zLab:17.25, max:3500, box:null, trunc:false, rows:[], seq:0, lyr:null, labs:null, rend:null, drawn:null, t:0, fail:false };
+const docPclOn = () => { const u=UI.documents; if(u.parcels==null){ try{ u.parcels = localStorage.getItem("eos_doc_parcels")!=="0"; }catch{ u.parcels=true; } } return !!u.parcels; };
+function docPclReset(){ const P=DOC_PCL; clearTimeout(P.t); P.box=null; P.trunc=false; P.rows=[]; P.lyr=null; P.labs=null; P.rend=null; P.drawn=null; P.fail=false; P.seq++; }
+const docPclTone = () => { const b=BASEMAPS[UI.documents.basemap]||{}; return b.key==="dark" || /aerial|imagery|satellite/i.test(`${b.group||""} ${b.key||""} ${b.label||""}`); };   // light lines over a dark or aerial basemap
+function docPclSync(){
+  const b=document.getElementById("docPclBtn"); if(!b) return; const P=DOC_PCL, on=docPclOn(), far=!!docMap && docMap.getZoom()<P.z;
+  b.classList.toggle("k-on",on); b.setAttribute("aria-pressed",String(on));
+  b.title = !on ? "Show the parcels (lots) on the map, labelled with their parcel number"
+    : P.fail ? "Parcels are on, but they could not be read just now. Move the map to try again"
+    : far ? "Parcels are on. Zoom in to see them: the lot lines show from neighbourhood scale and the parcel numbers from street scale"
+    : "Parcels are on, labelled with their parcel number. Click to hide them";
+  const sp=b.querySelector("span"); if(sp) sp.textContent = on && far && !matchMedia("(max-width:700px)").matches ? "Parcels · zoom in" : "Parcels";
+}
+function docPclToggle(){ const u=UI.documents; u.parcels=!docPclOn(); try{ localStorage.setItem("eos_doc_parcels", u.parcels?"1":"0"); }catch{} docPclUpdate(); }
+const docPclQueue = () => { clearTimeout(DOC_PCL.t); DOC_PCL.t=setTimeout(docPclUpdate, 140); };
+function docPclOutlines(){
+  const P=DOC_PCL, tone=docPclTone(), key=rid(P.rows)+":"+(tone?1:0); if(P.drawn===key) return; P.drawn=key; P.lyr.clearLayers();
+  const st={ renderer:P.rend, pane:"docPcl", interactive:false, fill:false, color:tone?"#ffe08a":"#8a5a2b", weight:tone?1.2:1, opacity:tone?.9:.75 };
+  P.rows.forEach(r=>{ try{ P.lyr.addLayer(L.polygon(L.GeoJSON.coordsToLatLngs(r[3],2), st)); }catch{} });
+}
+function docPclLabels(){
+  const P=DOC_PCL; P.labs.clearLayers(); const z=docMap.getZoom(); if(z<P.zLab) return;
+  const b=docMap.getBounds().pad(.05), all=z>=19.5, used=new Set(), tone=docPclTone(); let n=0;
+  for(const r of P.rows){ const ll=[r[2],r[1]]; if(!b.contains(ll)) continue;
+    if(!all){ const q=docMap.latLngToContainerPoint(ll), k=Math.round(q.x/56)+":"+Math.round(q.y/18); if(used.has(k)) continue; used.add(k); }   // two numbers never sit on top of each other; zoom in for the rest
+    P.labs.addLayer(L.marker(ll,{ pane:"docPclLab", interactive:false, keyboard:false, icon:L.divIcon({ className:"doc-pcl-lab"+(tone?" tone":""), html:`<span>${esc(r[0])}</span>`, iconSize:[0,0] }) }));
+    if(++n>=900) break; }
+}
+async function docPclUpdate(){
+  const P=DOC_PCL, map=docMap; if(!map || !window.L){ docPclSync(); return; }
+  if(!P.lyr){
+    if(!map.getPane("docPcl")){ const a=map.createPane("docPcl"); a.style.zIndex=390; a.style.pointerEvents="none"; const c=map.createPane("docPclLab"); c.style.zIndex=590; c.style.pointerEvents="none"; }
+    P.rend=L.canvas({ pane:"docPcl", padding:.4 }); P.lyr=L.layerGroup().addTo(map); P.labs=L.layerGroup().addTo(map); }
+  const z=map.getZoom();
+  if(!docPclOn() || z<P.z){ P.seq++; P.lyr.clearLayers(); P.labs.clearLayers(); P.drawn=null; docPclSync(); return; }
+  const view=map.getBounds();
+  if(P.box && !P.trunc && P.box.contains(view)){ docPclOutlines(); docPclLabels(); docPclSync(); return; }
+  const box=view.pad(.35), seq=++P.seq;
+  let rows; try{ rows=await rpc("eos_parcels_in",{ p_w:box.getWest(), p_s:box.getSouth(), p_e:box.getEast(), p_n:box.getNorth(), p_max:P.max }); P.fail=false; }
+  catch(e){ if(seq===P.seq && map===docMap){ P.fail=true; docPclSync(); } console.warn("parcels:", e&&e.message); return; }
+  if(seq!==P.seq || map!==docMap) return;   // the map moved on, or was rebuilt, while this was being read
+  P.rows=Array.isArray(rows)?rows.filter(r=>Array.isArray(r) && Array.isArray(r[3])):[]; P.box=box; P.trunc=P.rows.length>=P.max;
+  docPclOutlines(); docPclLabels(); docPclSync();
+}
 function docBarWire(){
   docViewsWire();
+  document.getElementById("docPclBtn")?.addEventListener("click",e=>{ e.stopPropagation(); docPclToggle(); });
   const b=document.getElementById("docLegBtn"); if(!b) return;
   b.addEventListener("click",e=>{ e.stopPropagation(); UI.documents.legendClosed=!UI.documents.legendClosed; const lg=document.getElementById("docLegend"); if(lg) lg.classList.toggle("closed",!!UI.documents.legendClosed); docBarSync(); });
 }
 function docBarSync(){
-  docViewsSync();
+  docViewsSync(); docPclSync();
   const b=document.getElementById("docLegBtn"); if(!b) return; const u=UI.documents, n=(u.cats?u.cats.size:0)+(u.subs?u.subs.size:0)+(u.feat?1:0);
   const sp=b.querySelector("span"); if(sp) sp.textContent = u.allOff&&!n ? "Types · none" : n ? `Types · ${n} on` : "Types";
   b.classList.toggle("k-on",!u.legendClosed); b.setAttribute("aria-expanded",String(!u.legendClosed));
@@ -20339,7 +20414,8 @@ function paintDocMap(){
     new Lg().addTo(docMap);
     docMap.on("click",()=>{ ddfHide(0); });   // an empty click only folds the bubbles; Clear (or Esc) brings every pin back
     docMap.on("movestart zoomstart",()=>ddfHide(0));
-    docMap.on("zoomend",()=>{ if(UI.documents.group==="tax") paintDocMap(); });   // the squares' bubbles give way to the pins at street level (the signature makes this a no-op unless that changed)
+    docMap.on("zoomend",()=>{ if(UI.documents.group==="tax") paintDocMap(); });
+    docPclReset(); docMap.on("moveend", docPclQueue); docPclQueue();   // v691: parcels, on from the start   // the squares' bubbles give way to the pins at street level (the signature makes this a no-op unless that changed)
     docMarkers.on("click",e=>{ if(e.layer && e.layer._grp) docPinClick(e.layer); });
     docMarkers.on("clusterclick",e=>{ ddfHide(0); docDockCluster(e.layer); });   /* a click on a heat-map bubble lists what is in it (zooming with the wheel or + does not) */   // an empty click closes the results, as in ArcGIS
     try{ const wrap=el.parentElement; if(wrap) new ResizeObserver(()=>{ try{ docMap&&docMap.invalidateSize(); }catch{} }).observe(wrap); }catch{}
@@ -20427,15 +20503,15 @@ function renderDocuments(){
 const DOC_SHOW = [["all","All documents"],["mapped","On the map"],["missing","Needs a location"],["text","Searchable text"],["filing","Filing to Drive…"]];
 /* v322: the Documents tools sit in the one bar; List and Map are its View switch */
 function docBar(){
-  const ui=UI.documents, map=ui.mode==="map";
-  if(!mountBar("documents:"+(map?"map":"list"), `<h1>Documents</h1><input type="search" id="q" placeholder="Search every field and the text inside every document…" value="${esc(ui.q)}" autocomplete="off">
-      <button class="tbtn wf-btn" id="docFBtn" title="Filter by status and type">Filters<span class="wf-n" id="docFN"></span></button>
-      <div class="seg" data-hd="where" id="docView"><button type="button" data-dv="list" class="${map?"":"on"}" title="The document records">☰ Records</button><button type="button" data-dv="map" class="${map?"on":""}" title="Show the documents on the map">🗺 Map</button></div>
-      ${map?"":`<button class="tbtn" id="docColTop" title="Choose which fields show as columns, their order and sort">▥ Columns</button><button class="tbtn lk-views" title="Saved views and columns">Views ▾</button>${canEdit("documents")?`<button class="tbtn lk-sel${ui.selecting?" on":""}" title="Pick several documents and add them to a task or work order">${ui.selecting?"Done selecting":"Select"}</button>`:""}`}
-      ${canEditWork()?`<button class="tbtn" id="dmBtn" title="Tie Drawing Database drawings to GIS assets — by parcel, address, asset ID, owner and location — and review the suggestions">◎ Match to GIS</button>`:""}<span class="grow"></span>${canUpload()?`<button class="tbtn new" id="upBtn">+ Upload</button>`:""}${map?"":`<button class="tbtn" id="expBtn" title="Download what this list is showing">⤓ Export</button>`}`)) return;
+  const ui=UI.documents, map=ui.mode==="map", upl=ui.mode==="uploads", dvb=(k,ic,t,tip)=>`<button type="button" data-dv="${k}" class="${ui.mode===k||(k==="list"&&!map&&!upl)?"on":""}" title="${tip}" aria-label="${t}"><span class="dv-ic" aria-hidden="true">${ic}</span><span class="dv-t"> ${t}</span></button>`;
+  if(!mountBar("documents:"+(map?"map":upl?"uploads":"list"), `<h1>Documents</h1><input type="search" id="q" placeholder="Search every field and the text inside every document…" value="${esc(ui.q)}" autocomplete="off">
+      <button class="tbtn wf-btn" id="docFBtn" title="Filter by status and type"${upl?" hidden":""}>Filters<span class="wf-n" id="docFN"></span></button>
+      <div class="seg" data-hd="where" id="docView">${dvb("list","☰","Records","The document records")}${dvb("map","🗺","Map","Show the documents on the map")}${dvb("uploads","⇪","Uploads","Every upload made in the app: which files made it, and where each one is now")}</div>
+      ${map||upl?"":`<button class="tbtn" id="docColTop" title="Choose which fields show as columns, their order and sort">▥ Columns</button><button class="tbtn lk-views" title="Saved views and columns">Views ▾</button>${canEdit("documents")?`<button class="tbtn lk-sel${ui.selecting?" on":""}" title="Pick several documents and add them to a task or work order">${ui.selecting?"Done selecting":"Select"}</button>`:""}`}
+      ${canEditWork()?`<button class="tbtn" id="dmBtn" title="Tie Drawing Database drawings to GIS assets — by parcel, address, asset ID, owner and location — and review the suggestions">◎ Match to GIS</button>`:""}<span class="grow"></span>${canUpload()?`<button class="tbtn new" id="upBtn">+ Upload</button>`:""}${map||upl?"":`<button class="tbtn" id="expBtn" title="Download what this list is showing">⤓ Export</button>`}`)) return;
   $("#q").addEventListener("input",e=>{ ui.q=e.target.value; queueDocSearch(ui.q); });
   $("#upBtn")?.addEventListener("click",()=>openUpload());
-  $("#docView").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ const m=b.dataset.dv; if((m==="map")===(ui.mode==="map")) return; docSetMode(m); if(m==="map") ui.zoomed=null; paintDocs(); }));
+  $("#docView").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ const m=b.dataset.dv, cur=ui.mode==="map"?"map":ui.mode==="uploads"?"uploads":"list"; if(m===cur) return; docSetMode(m); if(m==="map") ui.zoomed=null; paintDocs(); }));
   $("#docFBtn").addEventListener("click",e=>docFilterMenu(e.currentTarget));
   $("#bar .lk-views")?.addEventListener("click",e=>lkViewsMenu(e.currentTarget,"documents"));
   $("#docColTop")?.addEventListener("click",e=>{ e.stopPropagation(); docColMenu(e.currentTarget); });   // v428: always in reach, whatever the zoom
@@ -20454,11 +20530,14 @@ function docStage(){
         <div class="doc-bar-sum" id="docMapNote"></div>
         <span class="doc-bar-pl" id="docBarPl">${K.btn("Plans",{size:"sm",attrs:{id:"docPlnBtn",hidden:true,title:"Plans laid over buildings on the map"}})}</span>
         <div class="doc-bar-tl" id="docTlHost"></div>
+        ${K.btn("Parcels",{size:"sm",cls:docPclOn()?"k-on":"",attrs:{id:"docPclBtn","aria-pressed":String(docPclOn()),title:"Show the parcels (lots) on the map, labelled with their parcel number"}})}
         ${K.btn("Types",{size:"sm",attrs:{id:"docLegBtn",title:"Choose which document types show on the map"}})}
         <span class="doc-bar-bm" id="docBmHost"></span></div>
       ${docViewsHTML()}
       <div class="doc-mapcell"><div id="docMap" class="docmap docmap-full"></div></div></div><div id="docDock" class="doc-dock" hidden></div></div>`;
     docBarWire();
+  } else if(mode==="uploads"){
+    $("#content").innerHTML = `<div id="docStage" class="doc-stage" data-mode="uploads"><div id="upTrack" class="upt"></div></div>`;
   } else {
     $("#content").innerHTML = `<div id="docStage" class="doc-stage" data-mode="list">
       <div id="docChips"></div><div id="docListWrap"></div></div>`;
@@ -21087,6 +21166,7 @@ function paintDocs(){
   const missing=(c.no_location||0)+(c.named_only||0);
 
   docStage();
+  if(ui.mode==="uploads"){ uptPaint(); renderDocumentDetail(); return; }   // v691: the upload tracker
   const mapMode = ui.mode==="map";
   let rows=all.slice();
   if(ui.place) rows=rows.filter(d=>d.location_text===ui.place);
@@ -23285,7 +23365,7 @@ async function openUpload(prefill){
       </div>
       <p class="ed-hint" id="upHint" style="margin-top:12px">What you fill in applies to every file. Anything left blank is filled in by the document reader on its next run; what you type is kept.</p>
       <p class="ed-hint" id="upDrive" hidden></p>
-      <div class="ed-foot"><span class="ed-err" id="upErr"></span><button type="button" class="tbtn" id="upCancel">Cancel</button><button type="button" class="tbtn" id="upHide" hidden title="Keep uploading while you use EOS">Hide</button><button type="button" class="tbtn" id="upStop" hidden>Stop</button><button type="button" class="tbtn" id="upRetry" hidden>Retry failed</button><button type="submit" class="btn-update" id="upGo" disabled>Upload</button></div>
+      <div class="ed-foot"><span class="ed-err" id="upErr"></span><button type="button" class="tbtn" id="upCancel">Cancel</button><button type="button" class="tbtn" id="upHide" hidden title="Keep uploading while you use EOS">Hide</button><button type="button" class="tbtn" id="upStop" hidden>Stop</button><button type="button" class="tbtn" id="upRetry" hidden>Retry failed</button><button type="button" class="tbtn" id="upCsv" hidden title="Every file in this upload and what happened to it, as a spreadsheet">Download the list</button><button type="button" class="tbtn" id="upTrackBtn" hidden title="Follow this upload: filed in Drive, read by Claude, placed on the map">Track this upload</button><button type="submit" class="btn-update" id="upGo" disabled>Upload</button></div>
     </form>`;
   document.body.appendChild(ov);
   // A link to the Drive drop folder, for sets bigger than a browser upload should carry (read from settings, if visible).
@@ -23313,6 +23393,8 @@ async function openUpload(prefill){
   $("#upHide").onclick = upHide;
   $("#upStop").onclick = ()=>{ UP.stop=true; $("#upStop").disabled=true; $("#upStop").textContent="Stopping…"; };
   $("#upRetry").onclick = ()=>{ UP.items.forEach(it=>{ if(it.st==="fail"){ it.st="ready"; it.msg=""; } }); upRun(); };
+  $("#upCsv").onclick = ()=>{ if(UP) uptRunCsv({ batch:UP.batch, miss:UP.items.map(it=>({ n:it.name, p:it.path||"", s:it.size||0, st:it.st, m:it.msg||"" })) }, true); };
+  $("#upTrackBtn").onclick = ()=>{ if(UP && !UP.running){ const b=UP.batch; closeUpload(true); uptOpen(b); } };
   ov.addEventListener("mousedown", e=>{ if(e.target===ov) (UP.running||UP.scanning) ? upHide() : (!UP.items.length && closeUpload()); });
   ov.addEventListener("keydown", e=>{ if(e.key==="Escape") (UP.running||UP.scanning) ? upHide() : closeUpload(); });
   $("#upForm").addEventListener("submit", e=>{ e.preventDefault();
@@ -23387,6 +23469,7 @@ function upPaint(){
   go.textContent = ready>1 ? `Upload ${ready.toLocaleString()} files` : "Upload";
   $("#upStop").hidden = !u.running; $("#upHide").hidden = !u.running;
   $("#upRetry").hidden = u.running || !c.fail || !u.batch;
+  { const after=!u.running && !!u.batch, a=$("#upCsv"), b=$("#upTrackBtn"); if(a) a.hidden=!after; if(b) b.hidden=!after; }   // v691: once a run has finished
   $("#upCancel").hidden = u.running; $("#upCancel").textContent = u.done ? "Close" : "Cancel";
   const tr=$("#upTitleRow"); if(tr) tr.style.display = (n===1 && !u.items[0].path) ? "" : "none";
   $("#upFields").style.display = $("#upHint").style.display = (u.running||u.done) ? "none" : "";
@@ -23444,6 +23527,7 @@ async function upRun(){
   await Promise.all(Array.from({length:UP_PARALLEL}, worker));
   if(u.assetRef && u.made.length){ try{ await rpc("eos_doc_asset_add",{ p_docs:u.made, p_ref:u.assetRef }); setTimeout(()=>{ try{ gmpDocsRefresh(); }catch{} }, 300); }catch(err){ $("#upErr").textContent=`Uploaded, but not linked to ${alkRefName(u.assetRef)}: ${edError(err.message)}`; } }
   u.running=false; u.done = !u.items.some(it=>it.st==="ready");
+  uptRunSave(u); UPT.rows=null;   // v691: what this run did, file by file, for the upload tracker
   window.removeEventListener("beforeunload", upLeave);
   cache.docs={}; D.docCounts=null; await loadCore().catch(()=>{}); await loadDocuments(true).catch(()=>{});
   const c=upCounts();
@@ -23453,8 +23537,8 @@ async function upRun(){
   if(c.fail){ $("#upErr").textContent=`${c.fail} file${c.fail===1?"":"s"} didn't upload — Retry failed, or see the list.`; upShow(); render(); return; }
   const hidden=$("#upModal").classList.contains("up-away");
   if(u.done && !hidden && u.made.length===1 && u.items.length===1){ closeUpload(true); go("documents", u.made[0]); }
-  else if(u.done && !c.big){ closeUpload(true); render(); }
-  else { render(); }
+  else if(u.done && !c.big && !c.dup && !c.same){ closeUpload(true); render(); }
+  else { render(); }   // v691: anything that did not go up (too large, already in EOS) keeps the result on screen, with the list to download
   editToast(u.made.length>20 ? `${msg} — in Documents now; filed into Drive at about 120 an hour` : `${msg} — moved into Drive within about 10 minutes`);
 }
 function closeUpload(force){
@@ -23463,6 +23547,119 @@ function closeUpload(force){
   if(!UP || !UP.running) UP=null;
 }
 
+
+/* ═════════ v691 (T-27-03777, Sam's note 3): the upload tracker ═════════
+   "Import plan sets in bulk … track the upload: which plans made it and which did not." Documents › Uploads lists every upload made in the app (a folder of
+   plans is one upload) and follows each file: uploaded, filed in Drive, read by Claude, placed on the map. All of that is read from the documents themselves
+   (documents.source_folder_id is the upload, source_folder_name the folder). A file that did NOT upload never becomes a document, so the database has nothing
+   to say about it: the run's own record (which files failed, were too large, or were already in EOS) is kept on the computer that made the upload, shown
+   beside the upload when this page is opened on it, and can be downloaded at the end of the run. */
+const UPT = { rows:null, at:0, busy:null, err:"" };
+const UPT_KEY = "eos_up_runs";
+const UPT_WORD = { fail:"Failed", big:"Too large (over 50 MB)", dup:"Already in EOS", same:"Same file twice in this upload", skip:"Skipped", ready:"Not uploaded (the upload was stopped)", work:"Not finished", hash:"Not finished", done:"Uploaded" };
+function uptRuns(){ try{ const a=JSON.parse(localStorage.getItem(UPT_KEY)||"[]"); return Array.isArray(a)?a:[]; }catch{ return []; } }
+function uptRunSave(u){
+  if(!u || !u.batch) return;
+  const c={}; u.items.forEach(it=>c[it.st]=(c[it.st]||0)+1);
+  const run={ batch:u.batch, at:new Date().toISOString(), by:(ME&&ME.full_name)||"", n:u.items.length, c, folders:[...u.folders].slice(0,20),
+    miss:u.items.filter(it=>it.st!=="done").slice(0,3000).map(it=>({ n:it.name, p:it.path||"", s:it.size||0, st:it.st, m:it.msg||"" })) };
+  try{ const all=[run, ...uptRuns().filter(r=>r.batch!==u.batch)].slice(0,40); let s=JSON.stringify(all); while(s.length>1500000 && all.length>1){ all.pop(); s=JSON.stringify(all); } localStorage.setItem(UPT_KEY, s); }catch{}
+}
+function uptRunCsv(run, whole){
+  const rows=(run.miss||[]).map(x=>[x.n, x.p, x.s, UPT_WORD[x.st]||x.st, x.st==="fail"?x.m:"", run.batch||""]);
+  if(!rows.length) return exportToast("Every file in this upload went up; there is nothing to list.", true);
+  saveTable(["File","Folder","Size (bytes)","Result","Reason","Upload"], rows, whole?`Upload ${run.batch||""}`:`Did not upload ${run.batch||""}`, "csv").catch(e=>exportToast("The list could not be written: "+edError(e.message), true));
+}
+async function uptLoad(force){
+  if(UPT.rows && !force) return UPT.rows;
+  if(UPT.busy) return UPT.busy;
+  UPT.busy=(async()=>{ try{
+      const sel="id,display_title,title,filename,file_type,file_size_bytes,source_folder_id,source_folder_name,uploaded_by_name,created_at,drive_file_id,drive_url,location_status,text_processed_at,latitude,document_category,doc_date,dwg_plan_set";
+      const out=[], N=1000; for(let off=0; off<30000; off+=N){ const rows=await rest(`v_documents?select=${sel}&source_folder_id=like.app-*&order=created_at.desc,id&limit=${N}&offset=${off}`); out.push(...rows); if(rows.length<N) break; }
+      UPT.rows=out; UPT.err="";
+    }catch(e){ UPT.err=edError(e.message); UPT.rows=UPT.rows||[]; }
+    finally{ UPT.at=Date.now(); UPT.busy=null; }
+    return UPT.rows; })();
+  return UPT.busy;
+}
+const uptStage = d => d.text_processed_at ? "Read by Claude" : inDrive(d) ? "In Drive, waiting to be read" : "Uploaded, waiting to be filed in Drive";
+function uptBatches(){
+  const m=new Map(), mk=(id,at,by)=>{ const b={ id, at, by:by||"", n:0, drive:0, read:0, map:0, bytes:0, fset:new Set(), run:null }; m.set(id,b); return b; };
+  (UPT.rows||[]).forEach(d=>{ const b=m.get(d.source_folder_id)||mk(d.source_folder_id, d.created_at, d.uploaded_by_name);
+    b.n++; if(inDrive(d)) b.drive++; if(d.text_processed_at) b.read++; if(d.latitude!=null) b.map++; b.bytes+=d.file_size_bytes||0; if(String(d.created_at)<String(b.at)) b.at=d.created_at;
+    const f=String(d.source_folder_name||"").split("/")[0]; if(f && f!=="Uploaded in the EOS app") b.fset.add(f); });
+  uptRuns().forEach(r=>{ if(!r || !r.batch) return; const b=m.get(r.batch)||mk(r.batch, r.at, r.by); if(!b.n) (r.folders||[]).forEach(f=>b.fset.add(f)); b.run=r; });
+  return [...m.values()].map(b=>Object.assign(b,{ folders:[...b.fset].sort().join(", "), wait:b.n-b.read }));
+}
+const uptRunBad = r => (r&&r.miss||[]).filter(x=>!["dup","same","skip","done"].includes(x.st));
+stReg("upb", { title:"Uploads", noun:"upload", id:b=>b.id, sortDef:"at", dirDef:-1,
+  open:id=>{ const u=UI.documents; u.upBatch = u.upBatch===id ? null : id; u.upN=0; stUi("upf").sel.clear(); render(); },
+  fixed:{ k:"at", label:"Upload", w:250, date:true, v:b=>b.at,
+    cell:b=>{ const bad=uptRunBad(b.run).length; return `<div class="t">${esc(fdt(b.at))}</div><div class="d">${esc(b.by||"")}${bad?` · <span class="upt-bad">${bad.toLocaleString()} did not upload</span>`:""}</div>`; } },
+  cat:[
+    { k:"by", label:"Uploaded by", w:170 },
+    { k:"folders", label:"Folders", w:240 },
+    { k:"n", label:"Files in EOS", num:true, w:110 },
+    { k:"drive", label:"Filed in Drive", num:true, w:120 },
+    { k:"read", label:"Read by Claude", num:true, w:130 },
+    { k:"wait", label:"Waiting to be read", num:true, w:150 },
+    { k:"map", label:"On the map", num:true, w:110 },
+    { k:"bytes", label:"Size", num:true, w:100, cell:b=>b.bytes?esc(fmtBytes(b.bytes)):`<span class="muted">—</span>` },
+    { k:"id", label:"Upload ID", mono:true, w:210 } ],
+  def:["by","folders","n","drive","read","wait","map"] });
+stReg("upf", { title:"Files", noun:"file", id:d=>d.id, sortDef:"created_at", dirDef:-1, open:id=>go("documents", id), more:()=>{ UI.documents.upN=(UI.documents.upN||300)+600; render(); },
+  fixed:{ k:"display_title", label:"Document", w:320, v:d=>d.display_title||d.filename||"",
+    cell:d=>`<div class="t">${hl(d.display_title||d.filename||"")}</div>${d.title&&d.title!==d.filename?`<div class="d mono">${hl(d.filename||"")}</div>`:""}` },
+  cat:[
+    { k:"stage", label:"Where it is now", w:250, v:uptStage, dom:{ "Read by Claude":"Read by Claude", "In Drive, waiting to be read":"In Drive, waiting to be read", "Uploaded, waiting to be filed in Drive":"Uploaded, waiting to be filed in Drive" },
+      cell:d=>{ const v=uptStage(d); return `<span class="upt-st${d.text_processed_at?" ok":inDrive(d)?" mid":""}">${esc(v)}</span>`; } },
+    { k:"source_folder_name", label:"Folder", w:220 },
+    { k:"created_at", label:"Uploaded", date:true, w:150, cell:d=>esc(fdt(d.created_at)) },
+    { k:"uploaded_by_name", label:"Uploaded by", w:160 },
+    { k:"in_drive", label:"Filed in Drive", bool:true, v:d=>inDrive(d) },
+    { k:"text_processed_at", label:"Read by Claude on", date:true, w:150 },
+    { k:"on_map", label:"On the map", bool:true, v:d=>d.latitude!=null },
+    { k:"document_category", label:"Type", w:160 },
+    { k:"dwg_plan_set", label:"Plan set", w:180 },
+    { k:"doc_date", label:"Document date", date:true },
+    { k:"file_type", label:"File type", w:100, v:d=>extOf(d)||"" },
+    { k:"file_size_bytes", label:"Size", num:true, w:100, cell:d=>d.file_size_bytes?esc(fmtBytes(d.file_size_bytes)):`<span class="muted">—</span>` },
+    { k:"source_folder_id", label:"Upload ID", mono:true, w:210 } ],
+  def:["stage","source_folder_name","created_at","uploaded_by_name","text_processed_at","document_category","dwg_plan_set"] });
+function uptOpen(batch){ const u=UI.documents; u.upBatch=batch||null; u.upN=0; u.mode="uploads"; UPT.rows=null; if(route.page==="documents" && !route.id) render(); else go("documents"); }
+/* the run's own record, for the upload that is open: what did not go up, what was already in EOS */
+function uptRunHTML(b){
+  const r=b.run;
+  if(!r) return `<p class="muted upt-note">A file that did not upload never reaches EOS, so it is not in this list. The upload's own record of them is kept on the computer that made the upload, and shows here when this page is opened on it.</p>`;
+  const miss=r.miss||[], bad=uptRunBad(r), dup=miss.filter(x=>x.st==="dup"||x.st==="same"), skip=miss.filter(x=>x.st==="skip");
+  const tbl=(xs,why)=>`<div class="tbl upt-t"><div class="scroll"><table><thead><tr><th>File</th><th>Folder</th><th class="num">Size</th><th>${why}</th></tr></thead><tbody>${xs.slice(0,400).map(x=>`<tr><td>${esc(x.n)}</td><td class="muted">${esc(x.p||"")}</td><td class="num">${esc(fmtBytes(x.s||0))}</td><td>${esc(x.st==="fail"&&x.m?x.m:(UPT_WORD[x.st]||x.st))}</td></tr>`).join("")}</tbody></table></div>${xs.length>400?`<div class="foot-row"><span>400 of ${xs.length.toLocaleString()} shown · the download has them all</span></div>`:""}</div>`;
+  const sec=(t,xs,why,open)=>xs.length?`<details class="upt-sec"${open?" open":""}><summary><b>${t}</b> <span class="muted">${xs.length.toLocaleString()}</span></summary>${tbl(xs,why)}</details>`:"";
+  return `<div class="card upt-run"><div class="ch"><h3>This upload's own record</h3><span class="muted">${esc(fdt(r.at))} · kept on this computer</span><span class="grow"></span>${miss.length?K.btn("Download the list",{icon:"download",attrs:{"data-upt":"csv",title:"The files that did not upload, with the reason for each"}}):""}</div>
+    <div class="cb">${!miss.length ? `<p class="upt-ok">All ${(r.n||0).toLocaleString()} file${r.n===1?"":"s"} in this upload went up.</p>`
+      : `<p class="upt-sum">${((r.c&&r.c.done)||0).toLocaleString()} of ${(r.n||0).toLocaleString()} file${r.n===1?"":"s"} uploaded${bad.length?` · <span class="upt-bad">${bad.length.toLocaleString()} did not upload</span>`:""}${dup.length?` · ${dup.length.toLocaleString()} already in EOS`:""}${skip.length?` · ${skip.length.toLocaleString()} skipped`:""}</p>
+         ${sec("Did not upload",bad,"Why",true)}${sec("Already in EOS",dup,"Result",!bad.length)}${sec("Skipped",skip,"Result",false)}`}</div></div>`;
+}
+function uptPaint(){
+  const host=$("#upTrack"); if(!host) return; const ui=UI.documents, again=()=>{ if(route.page==="documents" && ui.mode==="uploads") paintDocs(); };
+  if(!UPT.rows){ host.innerHTML=stCard("upb", [], { loading:"Reading the uploads…" }); uptLoad().then(again); return; }
+  if(Date.now()-UPT.at>90000 && !UPT.busy) uptLoad(true).then(again);   // kept fresh while the page is in use: filing and reading go on in the background
+  const batches=uptBatches(); if(ui.upBatch && !batches.some(b=>b.id===ui.upBatch)) ui.upBatch=null;
+  const cur=ui.upBatch ? batches.find(b=>b.id===ui.upBatch) : null, q=String(ui.q||"").trim().toLowerCase();
+  let files = cur ? UPT.rows.filter(d=>d.source_folder_id===cur.id) : UPT.rows;
+  if(q) files=files.filter(d=>`${d.display_title||""} ${d.filename||""} ${d.source_folder_name||""} ${d.uploaded_by_name||""} ${d.dwg_plan_set||""}`.toLowerCase().includes(q));
+  const bRows=stRows("upb", batches), fRows=stRows("upf", files), cap=Math.max(300, ui.upN||0);
+  const refresh=K.iconBtn("refresh","Read the uploads again",{attrs:{"data-upt":"refresh"}});
+  const sub = cur ? `${cur.n.toLocaleString()} in EOS · ${cur.drive.toLocaleString()} filed in Drive · ${cur.read.toLocaleString()} read by Claude · ${cur.map.toLocaleString()} on the map` : "";
+  host.innerHTML = (UPT.err?`<div class="err">The uploads could not be read: ${esc(UPT.err)}</div>`:"")
+    + stCard("upb", bRows, { total:batches.length, actions:refresh, rowCls:b=>b.id===ui.upBatch?"upt-cur":"", emptyH:batches.length?"Nothing matches":"No uploads yet", emptyP:batches.length?"Change the filter.":"Use + Upload to bring in files, a folder of plans or a zip. Each upload is listed here with what became of every file." })
+    + (cur ? uptRunHTML(cur) : "")
+    + stCard("upf", fRows.slice(0,cap), { title:cur?`Files in the upload of ${fdt(cur.at)}`:"Files in every upload", total:fRows.length, sub, more:fRows.length>cap,
+        tools:cur?K.fchip(`Upload of ${fdt(cur.at)}`,{"data-upt":"all",title:"Show the files of every upload"}):"", emptyH:q?`Nothing matches “${ui.q}”`:"No files", emptyP:cur&&!cur.n?"None of the files in this upload reached EOS. Its own record, above, lists why.":"Change the filter or the search." });
+  stTblWire("upb"); stTblWire("upf");
+  host.querySelector('[data-upt="refresh"]')?.addEventListener("click", e=>{ e.currentTarget.disabled=true; uptLoad(true).then(again); });
+  host.querySelector('[data-upt="all"]')?.addEventListener("click", ()=>{ ui.upBatch=null; ui.upN=0; again(); });
+  host.querySelector('[data-upt="csv"]')?.addEventListener("click", ()=>{ if(cur && cur.run) uptRunCsv(cur.run, false); });
+}
 
 /* ═════════ MAP PRINTING (v121) ═════════
    Print what's on the Map tab through ArcGIS Online's print service, onto a layout designed in ArcGIS Pro.
