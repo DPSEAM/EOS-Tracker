@@ -6966,7 +6966,7 @@ body[data-page="me"] #bar .hd-fsplit{display:none!important}   /* nothing to fil
 .dsel-list{margin:0;padding-left:18px;font-size:var(--fs-sm)}
 .dl-res{display:flex;flex-direction:column;gap:2px;max-height:300px;overflow:auto;margin-top:6px}.dl-p{display:flex;gap:8px;align-items:baseline;text-align:left;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:7px 10px;cursor:pointer;color:var(--ink)}.dl-p:hover{border-color:var(--accent)}.dl-p small{margin-left:auto;color:var(--ink-3)}
 /* Meter Replacement Entry: one card per account from the weekly replacement CSV, keyed into MUNIS */
-.mre{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-4) 0}.mre-act{display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap}.mre-act .grow{flex:1}.mre-act .k-prog{min-width:220px}.mre-find{width:auto;min-width:200px}
+.mre{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-4) 0}.mre-act{display:flex;gap:var(--sp-3);align-items:center;flex-wrap:wrap}.mre-act .grow{flex:1}.mre-act .k-prog{min-width:220px}.mre-find{width:auto;min-width:200px}.mre-est{font-size:var(--fs-sm)}
 .mre-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:var(--sp-4);align-items:start}
 .mre-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);display:flex;flex-direction:column;min-width:0}.mre-card.done{border-color:var(--s-done)}.mre-card.done .mre-f,.mre-card.done .mre-note{opacity:.6}
 .mre-h{display:flex;gap:var(--sp-3);align-items:flex-start;padding:var(--sp-3);border-bottom:1px solid var(--line);cursor:pointer}.mre-h input.k-ck{width:22px;height:22px;margin-top:2px}.mre-ht{min-width:0;display:flex;flex-direction:column;gap:2px;flex:1}
@@ -6979,7 +6979,7 @@ body[data-page="me"] #bar .hd-fsplit{display:none!important}   /* nothing to fil
 .mre-note .mre-fv{font-weight:500}.mre-note>span:first-child{display:flex;justify-content:space-between;gap:var(--sp-2)}
 .mre-f.copied,.mre-note.copied{background:var(--s-done-bg)}.mre-f.copied:hover,.mre-note.copied:hover{background:var(--s-done-bg)}.copied .mre-fv{text-decoration:underline;text-decoration-color:var(--s-done);text-underline-offset:3px}.copied .mre-fc{color:var(--s-done);font-weight:600}
 .mre .k-list .k-prog{min-width:180px}.mre .sys-head>div{min-width:0}.mre .sys-head h2,.mre .k-row .k-t{overflow-wrap:anywhere;white-space:normal}
-@media (max-width:480px){.mre-grid{grid-template-columns:minmax(0,1fr)}.mre-f{grid-template-columns:104px minmax(0,1fr) auto}.mre-act .k-prog{min-width:0;flex:1 1 100%}.mre-find{flex:1 1 100%}.mre .k-list .k-prog{min-width:90px}}
+@media (max-width:480px){.mre-grid{grid-template-columns:minmax(0,1fr)}.mre-f{grid-template-columns:104px minmax(0,1fr) auto}.mre-act .k-prog{min-width:0;flex:1 1 100%}.mre-find{flex:1 1 100%}.mre-est{flex:1 1 100%}.mre .k-list .k-prog{min-width:90px}}
 /* T-27-03662: Municipal Account Meter Changeout */
 .mcx{display:flex;flex-direction:column;gap:var(--sp-4);padding:var(--sp-4) 0}.mcx-act{display:flex;gap:var(--sp-2);align-items:center;flex-wrap:wrap}.mcx-act .grow{flex:1}
 .mcx-two{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:var(--sp-4)}.mcx-three{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--sp-4)}
@@ -7740,7 +7740,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v693 · 2026-12-09";
+const BUILD = "v694 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -27522,9 +27522,23 @@ function mreCard(r){
 }
 function mreShown(){ const q=MRE.q.trim().toLowerCase();
   return (MRE.rows||[]).filter(r=>(MRE.view==="all"||(MRE.view==="done")===!!r.entered) && (!q || [r.account_number,r.service_address,r.customer_name,r.meter_serial].some(x=>String(x||"").toLowerCase().includes(q)))); }
+/* How fast the entry is going, from the saved tick times: the latest sitting is the run of ticks with no gap over 15 minutes.
+   Returns the time per account and the time left for what is still to enter, or null until two accounts are ticked in a sitting. */
+function mrePace(){
+  const R=MRE.rows||[], left=R.filter(r=>!r.entered).length, t=R.filter(r=>r.entered&&r.entered_at).map(r=>+new Date(r.entered_at)).filter(isFinite).sort((a,b)=>a-b);
+  if(!left || t.length<2) return null; let i=t.length-1; while(i>0 && t[i]-t[i-1]<=9e5) i--;
+  const n=t.length-1-i; if(n<1) return null; const per=Math.max(1000,(t[t.length-1]-t[i])/n);
+  return { per, left:per*left, live:Date.now()-t[t.length-1]<=9e5 };
+}
+const mreDur = ms => { const s=Math.round(ms/1000); if(s<90) return `${s} sec`; const m=Math.round(s/60); return m<90 ? `${m} min` : `${Math.floor(m/60)} hr${m%60?` ${m%60} min`:""}`; };
+function mreEst(){
+  const el=$("#mreEst"); if(!el) return; const p=mrePace();
+  el.textContent = !p ? "" : p.live ? `About ${mreDur(p.per)} per account · ${mreDur(p.left)} left, done around ${new Date(Date.now()+p.left).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"})}`
+    : `At the last pace (${mreDur(p.per)} per account), about ${mreDur(p.left)} of entry left`;
+}
 function mrePaint(){
   const g=$("#mreGrid"); if(!g) return; const R=MRE.rows||[], done=R.filter(r=>r.entered).length, S=mreShown();
-  const p=$("#mreProg"); if(p) p.innerHTML=K.progress(R.length?done/R.length*100:0, `${done} of ${R.length} entered`);
+  const p=$("#mreProg"); if(p) p.innerHTML=K.progress(R.length?done/R.length*100:0, `${done} of ${R.length} entered`); mreEst();
   g.innerHTML = S.length ? S.map(mreCard).join("") : K.empty(MRE.q?"No account matches":MRE.view==="todo"&&R.length?"Every account is entered":"Nothing here", MRE.q?"Try the account number, the address or the customer's name.":MRE.view==="todo"&&R.length?"Choose All or Entered to look back at them.":"", "", MRE.view==="todo"&&R.length&&!MRE.q?"check":"doc");
 }
 async function mreCopy(btn){
@@ -27573,9 +27587,9 @@ function renderMeterEntry(){
   const F=MRE.files.find(f=>f.id===id);
   if(!F){ c.innerHTML=`<div class="ks mre">${K.back("#/meterentry","All files")}${K.empty("This file is not here","It may have been removed.","")}</div>`; return; }
   c.innerHTML=`<div class="ks mre">${head({back:{href:"#/meterentry",label:"All files"}, title:F.filename, desc:[`Uploaded ${fd(F.uploaded_at)}`, F.uploaded_by_name?`by ${F.uploaded_by_name}`:"", "Click a value to copy it. Tick the card when the account is entered."].filter(Boolean).join(" · ")})}
-    <div class="mre-act">${K.seg([["todo","To enter"],["done","Entered"],["all","All"]],MRE.view)}<input class="k-in mre-find" id="mreFind" type="search" placeholder="Find an account or address" aria-label="Find an account or address" value="${esc(MRE.q)}"><span class="grow"></span><span id="mreProg"></span></div>
+    <div class="mre-act">${K.seg([["todo","To enter"],["done","Entered"],["all","All"]],MRE.view)}<input class="k-in mre-find" id="mreFind" type="search" placeholder="Find an account or address" aria-label="Find an account or address" value="${esc(MRE.q)}"><span class="grow"></span><span class="mre-est muted" id="mreEst" aria-live="polite"></span><span id="mreProg"></span></div>
     <div class="mre-grid" id="mreGrid"></div></div>`;
-  mrePaint();
+  mrePaint(); clearInterval(MRE.tick); MRE.tick=setInterval(()=>{ if(route.page!=="meterentry"||!$("#mreEst")){ clearInterval(MRE.tick); return; } mreEst(); }, 30000);
   $("#mreFind").addEventListener("input",e=>{ MRE.q=e.target.value; mrePaint(); });
   c.querySelector(".mre-act").addEventListener("click",e=>{ const b=e.target.closest("[data-kseg]"); if(!b) return; MRE.view=b.dataset.kseg; c.querySelectorAll(".mre-act [data-kseg]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); }); mrePaint(); });
   $("#mreGrid").addEventListener("click",e=>{ const b=e.target.closest('[data-mre="copy"]'); if(b) mreCopy(b); });
