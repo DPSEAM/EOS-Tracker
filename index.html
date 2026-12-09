@@ -3322,6 +3322,23 @@ body:has(.doc-stage[data-mode="uploads"]) #pgBar .hd-fsplit{display:none!importa
 body:has(.doc-stage[data-mode="uploads"]) #pgBar:not(:has(.hd-s)){display:none!important}
 .upt .upt-run > .ch{flex-wrap:wrap;gap:6px 10px}.upt .upt-run > .ch h3{white-space:nowrap}
 @media (max-width:560px){ html body .up-dialog .ed-foot{flex-wrap:wrap;justify-content:flex-end;gap:8px} html body .up-dialog .ed-foot .ed-err{flex:1 1 100%;margin:0} html body .up-dialog .ed-foot button{white-space:nowrap} }
+/* v696 · one header for the task, work order and project windows. First line: number and status, with the window's own controls (full page, size,
+   close) at its right. Then the title. Then one row of actions that always starts at the left: Add update, Discuss, the record's own, More. */
+html body .detail .dh.rec-top > .tw-l{order:1;flex:1 1 0!important;min-width:0!important}
+html body .detail .dh.rec-top > .dh-actions{display:contents}
+html body .detail .dh.rec-top > .dh-actions > *{order:7;margin:0 0 12px!important}
+html body .detail .dh.rec-top > .dh-actions > .tw-view{order:2;margin:0!important}
+html body .detail .dh.rec-top > .dh-actions > .lk-exp{order:2;margin:0!important}
+html body .detail .dh.rec-top > .dh-actions > .rec-x,html body .detail .dh.rec-top > .dh-actions > button[title^="Close"]{order:3;margin:0!important}
+html body .detail .dh.rec-top > .dh-what{order:4;flex:1 1 100%;padding:4px 0 10px}
+html body .detail .dh.rec-top > .dh-actions > button.btn-update{order:5}
+html body .detail .dh.rec-top > .dh-actions > [data-discuss]{order:6}
+html body .detail .dh.rec-top > .dh-actions > .tw-more{order:8}
+html body .detail .dh.rec-top .tw-more > .tw-pop{left:0;right:auto}
+@media (min-width:561px) and (max-width:1280px){ html body .detail .rec-db > .dtabs{--dtcols:5!important} }
+@media (max-width:560px){ html body .detail .rec-db > .dtabs{--dtcols:4!important} html body .detail .dh.rec-top .tw-more{position:static} html body .detail .dh.rec-top .tw-more > .tw-pop{left:16px;right:16px;top:100%;width:auto;max-width:none} }
+@media (min-width:1101px){ html body .lay-grid:has(> .lay-tabs){grid-template-columns:repeat(3,minmax(0,1fr))} html body .lay-grid:has(> .lay-tabs) > .lay-prev{grid-column:1 / -1} }
+.lay-pv-tabs{display:flex;flex-wrap:wrap;gap:4px;margin:8px 0}.lay-pv-tabs span{padding:3px 8px;border:1px solid var(--line);border-bottom:0;border-radius:var(--radius-md) var(--radius-md) 0 0;font-size:var(--fs-xs);background:var(--panel-2)}
 /* v688 · the drape being viewed: a card on the map */
 .pln-vw{position:absolute;z-index:1000;bottom:52px;left:50%;transform:translateX(-50%);width:min(400px,calc(100% - 180px));cursor:default;color:var(--ink);font-family:inherit;display:flex;flex-direction:column;gap:8px;padding:10px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-lg);box-shadow:var(--shadow-4,0 8px 28px rgba(0,0,0,.25));font-size:var(--fs-sm)}
 .pln-vh{display:flex;align-items:center;gap:9px;min-width:0}
@@ -7741,7 +7758,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v695 · 2026-12-09";
+const BUILD = "v696 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -9598,7 +9615,8 @@ function hdWireOnce(){
   addEventListener("hashchange", hdClosePops);
   addEventListener("resize", hdSoon);
   const rail=document.querySelector(".rail"), bar=$("#bar");
-  if(window.ResizeObserver){ const ro=new ResizeObserver(hdSoon); if(rail) ro.observe(rail); if(bar) ro.observe(bar); }
+  if(window.ResizeObserver){ const ro=new ResizeObserver(hdSoon); if(rail) ro.observe(rail); if(bar) ro.observe(bar);
+    if(rail) [...rail.children].forEach(e=>{ if(e!==bar) ro.observe(e); }); }   // v696: a button that appears late (Messages) is fitted for too
   if(document.fonts && document.fonts.ready) document.fonts.ready.then(hdSoon);
 }
 function mountBar(page, html){ const bar=$("#bar"); if(bar.dataset.page===page){ if(WORK_FAMILY.includes(page)) workSwitchSync(); return false; } bar.dataset.page=page; bar.innerHTML=html; hdArrange(); if(WORK_FAMILY.includes(page)){ workSwitchWire(); workSwitchSync(); } return true; }
@@ -21740,6 +21758,23 @@ function recTopHTML(o){
 /* v419: the top of the window is only the summary, the description and the key facts (with progress); the tabs sit right under
    them. Labor, the record's write-up and everything else moved to a Details tab, just before History. */
 let REC_OV = null;
+/* v696 (T-27-03777, Sam's note 7): one layout for every Work record. The task, work order and project windows share one header (number and status
+   on the first line with the window's own controls at its right, the title, then one row of actions that always starts at the left in the same order)
+   and one default order of tabs: what happened, then the work, then when, the files, where, time and money, who, and the roll-ups. From that default
+   the Layout Manager arranges, hides and renames the tabs for everyone, a data tier or one job, the same way it already arranges the facts at the top
+   and the sections of the Details tab. A tab's key in a layout is "t:" + its id. */
+const REC_TAB_STD = ["activity","workorders","tasks","steps","forms","packages","schedule","documents","assets","map","time","budget","directory","pdlinks","pdproj","details","history"];
+const REC_TABS = {
+  tasks:       [["activity","Activity"],["workorders","Work Orders"],["tasks","Tasks"],["steps","Steps"],["forms","Forms"],["packages","Work Packages"],["schedule","Schedule"],["documents","Documents"],["assets","Assets"],["map","Maps"],["time","Time"],["budget","Budget"],["directory","Directory"],["pdlinks","Dashboard"],["details","Details"],["history","History"]],
+  work_orders: [["activity","Activity"],["workorders","Work Orders"],["tasks","Tasks"],["steps","Steps"],["forms","Forms"],["packages","Work Packages"],["schedule","Schedule"],["documents","Documents"],["assets","Assets"],["map","Maps"],["time","Time"],["budget","Budget"],["directory","Directory"],["pdlinks","Dashboard"],["details","Details"],["history","History"]],
+  projects:    [["activity","Activity"],["workorders","Work Orders"],["tasks","Tasks"],["steps","Steps"],["forms","Forms"],["packages","Work Packages"],["schedule","Schedule"],["documents","Documents"],["assets","Assets"],["map","Maps"],["time","Time"],["budget","Budget"],["directory","Directory"],["pdproj","Dashboards"],["details","Details"],["history","History"]] };
+function recTabs(table, tabs){
+  const list=tabs.filter(Boolean), rank=id=>{ const i=REC_TAB_STD.indexOf(id); return i<0?99:i; };
+  const std=list.map((t,i)=>({t,i})).sort((a,b)=>rank(a.t.id)-rank(b.t.id)||a.i-b.i).map(x=>x.t);
+  const lay=typeof layoutFor==="function" ? layoutFor(table) : null; if(!lay) return std;
+  const out=layArrange(lay, std, t=>"t:"+t.id).map(({it,label})=>label?{...it,label}:it);
+  return out.some(t=>!t.circ) ? out : std;   // a layout can never leave a record with no tab at all
+}
 function recOverviewHTML(o){
   REC_OV = o;
   const pr=o.prog||{}, pct=pr.pct==null?null:Math.max(0,Math.min(100,Math.round(pr.pct)));
@@ -21909,7 +21944,7 @@ async function renderTaskDetail(){
       ${(()=>{ const sib=(D.tasks||[]).filter(x=>x.id!==t.id && (t.work_order_id ? x.work_order_id===t.work_order_id : (t.project_id && x.project_id===t.project_id && !x.work_order_id)))
             .sort((a,b)=>(STO[a.status]??9)-(STO[b.status]??9)||(PRI[a.priority]??9)-(PRI[b.priority]??9));
         const ups={p:[tPj&&tPj.id], w:[t.work_order_id]};
-        return dTabs("tasks",[
+        return dTabs("tasks",recTabs("tasks",[
         {id:"activity", label:"Activity", html:`<div class="sec"><h4>Activity <span>${actSelHTML()}<span id="nCount"></span>${canEdit("notes")?` <button class="h4btn" id="noteAdd">+ Note</button>`:""}</span></h4><div id="noteNew"></div><div id="notes" class="muted">Loading…</div></div>`},
         tWo||tPj ? {id:"workorders", label:"Work Orders", html:`${tPj?recParentCard("project", tPj):""}${tWo?recParentCard("work_order", tWo):""}`} : recNA("workorders","Work Orders","This task is not on a work order or project."),
         {id:"tasks", label:"Tasks", count:sib.length||"", html:`<div class="sec"><h4>Tasks alongside it <span>${sib.length}</span></h4><div class="muted" style="font-size:var(--fs-sm);margin:-2px 0 6px">${tWo?`The other tasks on ${esc(woNum(tWo))}.`:tPj?`The other tasks directly on ${esc(tPj.project_ref||"its project")}.`:""}</div>${recRows([tkRow(t), ...sib.map(tkRow)], t.id)}</div>`},
@@ -21927,7 +21962,7 @@ async function renderTaskDetail(){
         alkTab("tasks", t),
         {id:"forms", label:"Forms", html:`<div class="sec"><h4>Forms <span>${canEdit("form_records")&&fwFormsForTask(t).length?` <button class="h4btn" id="formAdd">+ Form</button>`:""}</span></h4><div id="forms" class="muted">Loading…</div></div>`},
         recCirc(recDetailsTab()),
-        recCirc(canEdit("tasks")?{id:"history", label:"History", html:historySection("tasks", t.id)}:null)]); })()}
+        recCirc(canEdit("tasks")?{id:"history", label:"History", html:historySection("tasks", t.id)}:null)]), 7); })()}
     </div>`;
   twWire(); twArrange(); recShellWire(el);
   $("#edBtn")?.addEventListener("click", ()=>startEdit("tasks", t.id));
@@ -21988,7 +22023,7 @@ async function renderWorkOrderDetail(){
         body: fieldDetailsHTML(w, laySpec("work_orders")) || "",
         more:`${woDashboardsHTML(w)}` })}
       ${(()=>{ const sibs=wPj?(D.workorders||[]).filter(x=>x.parent_project_id===wPj.id).sort((a,b)=>(STO[a.status]??9)-(STO[b.status]??9)||(a.project_name||"").localeCompare(b.project_name||"")):[w];
-        return dTabs("work_orders",[
+        return dTabs("work_orders",recTabs("work_orders",[
         {id:"activity", label:"Activity", html:`<div class="sec"><h4>Activity <span>${actSelHTML()}<label class="tl-tog"><input type="checkbox" id="woWithTasks" ${UI.woAct.withTasks?"checked":""}> include task activity</label>${canEdit("notes")?` <button class="h4btn" id="noteAdd">+ Note</button>`:""}</span></h4><div id="noteNew"></div><div id="notes" class="muted">Loading…</div></div>`},
         {id:"workorders", label:"Work Orders", count:sibs.length>1?sibs.length:"", html:`${wPj?recParentCard("project", wPj):""}<div class="sec"><h4>${wPj?`Work orders in ${esc(wPj.project_ref||"the project")}`:"Work order"} <span>${sibs.length}</span></h4>${recRows(sibs.map(woRow), w.id)}</div>`},
         {id:"tasks", label:"Tasks", count:tasks.length, html:`<div class="sec"><h4>Tasks <span>${tasks.length}${canEdit("tasks")?` <button class="h4btn" id="woNewTask">+ Task</button>`:""}</span></h4>${tasks.length?seqList("tasks", tasks, tkRow, canEdit("tasks")):`<span class="muted">No tasks linked</span>`}${tasks.length>1&&canEdit("tasks")?`<p class="muted seq-tip">Use ↑ ↓ to put the tasks in order; the order is saved on each task.</p>`:""}</div>`},
@@ -22005,7 +22040,7 @@ async function renderWorkOrderDetail(){
         (()=>{ const a=alkTab("work_orders", w), extra=recTaskAssetsHTML(tasks); if(extra){ a.html+=extra; a.count=(a.count||0)+UI.recTaskAssets.length; } return a; })(),
         {id:"forms", label:"Forms", html:`<div class="sec"><h4>Forms <span class="muted" style="font-weight:var(--fw-regular)">from this work order's tasks</span></h4><div id="woForms" class="muted">Loading…</div></div>`},
         recCirc(recDetailsTab()),
-        recCirc(canEdit("work_orders")?{id:"history", label:"History", html:historySection("work_orders", w.id)}:null)]); })()}
+        recCirc(canEdit("work_orders")?{id:"history", label:"History", html:historySection("work_orders", w.id)}:null)]), 7); })()}
     </div>`;
   twWire(); twArrange(); recShellWire(el); recStepsWire(el);
   el.querySelectorAll("[data-rta]").forEach(x=>{ const o=()=>{ try{ alkOpenRef(UI.recTaskAssets[+x.dataset.rta].r); }catch{} }; x.addEventListener("click",o); x.addEventListener("keydown",e=>{ if(e.key==="Enter") o(); }); });
@@ -30575,7 +30610,7 @@ function renderProjectDetail(){
         glance: glanceL("projects",[["Lead",lead],["Dates",dates],["Type",p.project_type?esc(p.project_type):`<span class="muted">Not set</span>`],["Category",p.project_category?esc(p.project_category):`<span class="muted">Not set</span>`],
                p.department?["Department",esc(p.department)]:null, (typeof p15Glance==="function"?p15Glance("projects",p.id):null)]),
       })}
-      ${dTabs("project", tabs, 7)}</div>`;
+      ${dTabs("project", recTabs("projects", tabs), 7)}</div>`;
   twWire(); twArrange(); recShellWire(el);
   if(wos.length) pjForms(p, wos);
   recStepsWire(el);
@@ -33949,7 +33984,8 @@ function layDraft(){
   const arr = items => layArrange(saved||null, items, x=>x.k);   // saved order; hidden ones are added back below
   const hid=new Set((saved&&saved.hidden)||[]), lab=(saved&&saved.labels)||{};
   const build = items => { const shown=arr(items).map(x=>x.it); return [...shown, ...items.filter(x=>!shown.includes(x))].map(x=>({...x, show:!hid.has(x.k), label:lab[x.k]||""})); };
-  u.draft={ glance:build(g), details:build(d), saved:!!saved }; u.key=key; return u.draft;
+  const tb=(REC_TABS[u.table]||[]).map(([id,l])=>({k:"t:"+id, orig:l, sec:"tabs"}));   // v696: the tabs of the task, work order and project windows
+  u.draft={ glance:build(g), details:build(d), tabs:build(tb), saved:!!saved }; u.key=key; return u.draft;
 }
 /* v355: Layout Manager in GIS Integration's pattern — first a list of every layout (record type × who it is for), then one
    layout as a record page: who sees it, and either the record page (at a glance + details sections, with a live preview) or
@@ -33978,9 +34014,10 @@ function layListHTML(){
     <footer class="gi-cf"><span>${shown.length} of ${rows.length} layouts</span><span>Click a row to open it.</span></footer></section>`;
 }
 function layPreviewHTML(dr){
-  const g=dr.glance.filter(x=>x.show), d=dr.details.filter(x=>x.show);
+  const g=dr.glance.filter(x=>x.show), d=dr.details.filter(x=>x.show), tb=(dr.tabs||[]).filter(x=>x.show);
   return `<div class="lay-pv"><div class="lay-pv-t">${esc((LAY_TABLES[UI.lay.table]||{}).label||"Record").replace(/s$/,"")} title</div>
     <div class="lay-pv-g">${g.map(x=>`<span>${esc(x.label||x.orig)}</span>`).join("")||`<i class="muted">Nothing at a glance</i>`}</div>
+    ${(dr.tabs||[]).length?`<div class="lay-pv-tabs">${tb.map(x=>`<span>${esc(x.label||x.orig)}</span>`).join("")||`<i class="muted">Every tab is hidden: the record keeps EOS's own tabs</i>`}</div>`:""}
     ${d.map(x=>`<div class="lay-pv-s">${esc(x.label||x.orig)}</div>`).join("")||`<i class="muted">No details sections</i>`}</div>`;
 }
 function layoutsPanel(){
@@ -34003,6 +34040,7 @@ function layoutsPanel(){
   return top + who + `<div class="lay-grid">
     <section class="gi-card"><header class="gi-ch"><h3>At a glance</h3><span class="muted">the strip at the top of the page</span></header>${tbl(dr.glance,"glance")}</section>
     <section class="gi-card"><header class="gi-ch"><h3>Details sections</h3><span class="muted">the sections below it, in order</span></header>${tbl(dr.details,"details")}</section>
+    ${(dr.tabs||[]).length?`<section class="gi-card lay-tabs"><header class="gi-ch"><h3>Tabs</h3><span class="muted">the tabs under the progress bar, in order. Details and History are the round buttons beside it.</span></header>${tbl(dr.tabs,"tabs")}</section>`:""}
     <section class="gi-card lay-prev"><header class="gi-ch"><h3>Preview</h3><span class="muted">what the page will show</span></header><div id="layPv">${layPreviewHTML(dr)}</div></section></div>
     <div class="ed-foot lay-foot"><span class="k-fmsg" id="layMsg" role="status"></span><span class="muted" style="font-size:var(--fs-sm)">Rows with nothing on a record stay hidden whatever the layout says.</span><button type="button" class="k-btn k-secondary" id="layReset"${dr.saved?"":" disabled"}>Remove this layout</button><button type="button" class="k-btn k-primary" id="laySave">Save layout</button></div>`;
 }
@@ -34041,7 +34079,7 @@ function wireLayouts(){
     try{ const r=await rpc("eos_set_layout",{p_table:u.table, p_target:u.target, p_layout:layout}); D.layouts=D.layouts||{}; D.layouts[u.table]=r||{}; u.draft=null; await again(); editToast(okText); }
     catch(err){ m.textContent=edError(err.message); m.className="k-fmsg bad"; } };
   const keepForm = () => { const f=(((D.layouts||{})[u.table]||{})[u.target]||{}).form; return f?{form:f}:{}; };
-  $("#laySave")?.addEventListener("click",()=>{ const all=[...dr.glance,...dr.details];
+  $("#laySave")?.addEventListener("click",()=>{ const all=[...dr.glance,...dr.details,...(dr.tabs||[])];
     save({ order:all.map(x=>x.k), hidden:all.filter(x=>!x.show).map(x=>x.k), labels:Object.fromEntries(all.filter(x=>x.label&&x.label!==x.orig).map(x=>[x.k,x.label])), ...keepForm() }, "Layout saved"); });
   $("#layReset")?.addEventListener("click",()=>{ const kf=keepForm(); save(kf.form?kf:{}, "Layout removed"); });
 }
