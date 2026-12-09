@@ -7017,6 +7017,11 @@ body[data-page="me"] #bar .hd-fsplit{display:none!important}   /* nothing to fil
 .mre-note{display:flex;flex-direction:column;gap:4px;width:100%;padding:var(--sp-3);background:none;border:0;border-radius:0 0 var(--radius-lg) var(--radius-lg);font:inherit;color:inherit;text-align:left;cursor:pointer}
 .mre-note .mre-fv{font-weight:500}.mre-note>span:first-child{display:flex;justify-content:space-between;gap:var(--sp-2)}
 .mre-note{border-radius:0}.mre-flag{display:flex;flex-direction:column;gap:var(--sp-2);align-items:flex-start;padding:var(--sp-2) var(--sp-3) var(--sp-3);border-top:1px solid var(--line)}.mre-flag.on{background:var(--s-blocked-bg);border-radius:0 0 var(--radius-lg) var(--radius-lg)}.mre-flag p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}.mre-flag small{font-size:var(--fs-xs);color:var(--ink-2)}.mre-flag textarea{width:100%}.mre-fb{display:flex;gap:var(--sp-2);flex-wrap:wrap}.mre-flag.form .mre-fb{align-self:flex-end}.mre-card.flagged{border-color:var(--s-blocked)}
+.mre-lay{display:inline-flex;gap:4px}.mre-wheel{display:flex;flex-direction:column;gap:var(--sp-3)}.mre-nav{display:flex;justify-content:center;align-items:center;gap:var(--sp-4)}.mre-pos{min-width:110px;text-align:center;font-weight:600;font-variant-numeric:tabular-nums}.mre-nx svg{order:2}
+.mre-track{display:flex;justify-content:center;align-items:flex-start;gap:var(--sp-4);overflow:hidden;padding:4px 0}.mre-track>.mre-card,.mre-side{flex:0 0 min(460px,100%);min-width:0}.mre-track>.mre-card{box-shadow:var(--shadow)}
+.mre-side{opacity:.45;transform:scale(.9);transform-origin:top center;cursor:pointer;transition:opacity .15s}.mre-side:hover,.mre-side:focus-visible{opacity:.75}.mre-side.none{visibility:hidden}.mre-side>div{pointer-events:none}
+@keyframes mreNext{from{transform:translateX(60px);opacity:.3}}@keyframes mrePrev{from{transform:translateX(-60px);opacity:.3}}.mre-track.go-next>.mre-card{animation:mreNext .2s ease-out}.mre-track.go-prev>.mre-card{animation:mrePrev .2s ease-out}
+@media (prefers-reduced-motion:reduce){.mre-track>.mre-card{animation:none!important}}@media (max-width:700px){.mre-side{display:none}}
 .mre-f.copied,.mre-note.copied{background:var(--s-done-bg)}.mre-f.copied:hover,.mre-note.copied:hover{background:var(--s-done-bg)}.copied .mre-fv{text-decoration:underline;text-decoration-color:var(--s-done);text-underline-offset:3px}.copied .mre-fc{color:var(--s-done);font-weight:600}
 .mre .k-list .k-prog{min-width:180px}.mre .sys-head>div{min-width:0}.mre .sys-head h2,.mre .k-row .k-t{overflow-wrap:anywhere;white-space:normal}
 @media (max-width:480px){.mre-grid{grid-template-columns:minmax(0,1fr)}.mre-f{grid-template-columns:104px minmax(0,1fr) auto}.mre-act .k-prog{min-width:0;flex:1 1 100%}.mre-find{flex:1 1 100%}.mre-est{flex:1 1 100%}.mre .k-list .k-prog{min-width:90px}}
@@ -7780,7 +7785,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v698 · 2026-12-09";
+const BUILD = "v699 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -27529,7 +27534,7 @@ function renderSpend(){
    and picked up on any computer. #/meterentry lists the files; #/meterentry/<file id> is one file's cards.
    Tables meter_entry_files and meter_entry_rows are reached only through eos_meter_entry_* functions, which allow whoever may see the
    dashboard card (dashboards.module = 'meterentry'). */
-const MRE = { files:null, id:null, rows:null, err:"", busy:false, view:"todo", q:"", copied:new Set(), flagging:null };
+const MRE = { files:null, id:null, rows:null, err:"", busy:false, view:"todo", q:"", copied:new Set(), flagging:null, at:null, idx:0, dir:"", layout:(()=>{ try{ return localStorage.getItem("eos_mre_layout")==="grid"?"grid":"wheel"; }catch{ return "wheel"; } })() };
 const MRE_COLS = { service_address:["serviceaddress","address"], customer_name:["customersname","customername"], customer_number:["customernum","customernumber"],
   account_number:["accountnum","accountnumber","account"], phone_number:["phonenumber","phone"], meter_serial:["meterserialbarcode1","meterserialbarcode","meterserial"],
   final_reading:["finalhcf","oldmeterreading","oldmeterreadingrounded","finalreading"], install_date:["date","installdate"], miu_number:["miunocheckmanual","miunocheck","miuno","miu"],
@@ -27566,13 +27571,16 @@ const mreRead = v => v==null||v==="" ? "" : String(Math.round(Number(v)*100)/100
 const mreDay = d => { const m=String(d||"").match(/^(\d{4})-(\d{2})-(\d{2})/); return m?`${m[2]}/${m[3]}/${m[1]}`:""; };
 const mreInitials = () => String((ME&&ME.full_name)||"").split(/[\s.]+/).map(w=>w.replace(/[^A-Za-z]/g,"")[0]||"").join("").toUpperCase();
 const mreCheck = r => r.final_reading==null || r.final_reading==="" || Number(r.final_reading)===0;
-/* The note for the account: install date, what was done, the old meter's last reading, the installer's comment if there is one, your initials */
-const mreNote = r => { const c=String(r.install_comments||"").trim();
-  return `${mreDay(r.install_date)}. NEPTUNE REPLACEMENT. END RD ${mreRead(r.final_reading)}. ${c?`"${c}". `:""}${mreInitials()}.`; };
+/* The note for the account: the day it is keyed in (today, or the day it was ticked as entered), what was done and the install date,
+   the old meter's last reading, the installer's comment if there is one, your initials */
+const mreMdy = d => `${String(d.getMonth()+1).padStart(2,"0")}/${String(d.getDate()).padStart(2,"0")}/${d.getFullYear()}`;
+const mreNote = r => { const c=String(r.install_comments||"").trim(), on=r.entered&&r.entered_at&&isFinite(+new Date(r.entered_at)) ? new Date(r.entered_at) : new Date();
+  return `${mreMdy(on)}. NEPTUNE REPLACEMENT - ${mreDay(r.install_date)}. END RD ${mreRead(r.final_reading)}. ${c?`"${c}". `:""}${mreInitials()}`; };
+const mreWhen = t => { const d=new Date(t); return isFinite(+d) ? d.toLocaleString("en-US",{month:"short",day:"numeric",year:"numeric",hour:"numeric",minute:"2-digit"}) : ""; };
 const mreFields = r => [["account","Account number",r.account_number],["reading","Old meter reading",mreRead(r.final_reading)],["date","Install date",mreDay(r.install_date)],["serial","Meter serial #",r.meter_serial],["miu","MIU no.",r.miu_number],
   ["comments","Install comments",r.install_comments],["lng","Longitude",r.longitude==null?"":String(r.longitude)],["lat","Latitude",r.latitude==null?"":String(r.latitude)],["phone","Phone number",r.phone_number]];
 function mreCard(r){
-  const cp=k=>MRE.copied.has(r.id+":"+k), who=r.entered?[r.entered_by_name?`Entered by ${r.entered_by_name}`:"Entered", r.entered_at?fd(r.entered_at):""].filter(Boolean).join(" · "):"";
+  const cp=k=>MRE.copied.has(r.id+":"+k), who=r.entered?[r.entered_by_name?`Entered by ${r.entered_by_name}`:"Entered", r.entered_at?mreWhen(r.entered_at):""].filter(Boolean).join(" · "):"";
   const flag = MRE.flagging===r.id ? `<div class="mre-flag form"><label class="mre-fl" for="mreNote-${esc(r.id)}">What is the problem?</label><textarea class="k-in k-ta" id="mreNote-${esc(r.id)}" rows="3" placeholder="For example: the account number is not in MUNIS">${esc(r.problem_note||"")}</textarea>
         <div class="mre-fb">${K.btn("Cancel",{size:"sm",attrs:{"data-mre":"flag-cancel"}})}${K.btn("Save flag",{kind:"primary",size:"sm",attrs:{"data-mre":"flag-save"}})}</div></div>`
     : r.problem_note ? `<div class="mre-flag on">${K.pill("Problem","blocked")}<p>${esc(r.problem_note)}</p><small>${esc([r.flagged_by_name?`Flagged by ${r.flagged_by_name}`:"Flagged", r.flagged_at?fd(r.flagged_at):""].filter(Boolean).join(" · "))}</small>
@@ -27603,7 +27611,18 @@ function mrePaint(){
   const g=$("#mreGrid"); if(!g) return; const R=MRE.rows||[], done=R.filter(r=>r.entered).length, bad=R.filter(r=>r.problem_note).length, S=mreShown();
   const fb=document.querySelector('.mre-act [data-kseg="flag"]'); if(fb) fb.textContent=bad?`Problems (${bad})`:"Problems";
   const p=$("#mreProg"); if(p) p.innerHTML=K.progress(R.length?done/R.length*100:0, `${done} of ${R.length} entered${bad?` · ${bad} flagged`:""}`); mreEst();
+  const wheel=MRE.layout==="wheel"; g.className=wheel?"mre-wheel":"mre-grid";
+  if(wheel && S.length){ /* one card in the middle, its neighbours either side; the list goes round, so Next on the last card is the first */
+    let i=S.findIndex(r=>r.id===MRE.at); if(i<0) i=Math.min(MRE.idx,S.length-1); MRE.idx=i; MRE.at=S[i].id; const n=S.length, cur=S[i], prev=n>2?S[(i-1+n)%n]:null, next=n>1?S[(i+1)%n]:null;
+    const side=(r,k)=>r?`<div class="mre-side" data-mre-go="${k}" role="button" tabindex="0" aria-label="${k==="prev"?"Previous":"Next"} card: ${esc(r.service_address||r.account_number||"")}"><div aria-hidden="true">${mreCard(r).replace(/ id="[^"]*"/g,"").replace(/ for="[^"]*"/g,"").replace(/<(button|input|textarea)/g,'<$1 tabindex="-1"')}</div></div>`:`<div class="mre-side none" aria-hidden="true"></div>`;
+    g.innerHTML=`<div class="mre-nav">${K.btn("Previous",{icon:"back",disabled:n<2,attrs:{"data-mre-go":"prev","aria-keyshortcuts":"ArrowLeft"}})}<span class="mre-pos" aria-live="polite">Card ${i+1} of ${n}</span>${K.btn("Next",{icon:"chev",disabled:n<2,cls:"mre-nx",attrs:{"data-mre-go":"next","aria-keyshortcuts":"ArrowRight"}})}</div>
+      <div class="mre-track${MRE.dir?" go-"+MRE.dir:""}">${side(prev,"prev")}${mreCard(cur)}${side(next,"next")}</div>`; MRE.dir=""; return; }
+  MRE.dir="";
   g.innerHTML = S.length ? S.map(mreCard).join("") : K.empty(MRE.q?"No account matches":MRE.view==="todo"&&R.length?(bad?"Nothing left to enter":"Every account is entered"):MRE.view==="flag"?"No problems flagged":"Nothing here", MRE.q?"Try the account number, the address or the customer's name.":MRE.view==="todo"&&R.length?(bad?`${bad} account${bad===1?" is":"s are"} flagged with a problem. Choose Problems to see ${bad===1?"it":"them"}.`:"Choose All or Entered to look back at them."):MRE.view==="flag"?"Use Flag a problem on a card when an account can't be entered.":"", "", MRE.view==="todo"&&R.length&&!MRE.q?"check":"doc");
+}
+function mreStep(dir){
+  if(MRE.layout!=="wheel") return; const S=mreShown(), n=S.length; if(n<2) return; let i=S.findIndex(r=>r.id===MRE.at); if(i<0) i=Math.min(MRE.idx,n-1);
+  i=(i+(dir==="prev"?-1:1)+n)%n; MRE.at=S[i].id; MRE.idx=i; MRE.dir=dir==="prev"?"prev":"next"; MRE.flagging=null; mrePaint();
 }
 async function mreCopy(btn){
   const card=btn.closest("[data-mre-row]"), r=(MRE.rows||[]).find(x=>x.id===card.dataset.mreRow); if(!r) return;
@@ -27613,7 +27632,8 @@ async function mreCopy(btn){
 }
 async function mreTick(box){
   const card=box.closest("[data-mre-row]"), r=(MRE.rows||[]).find(x=>x.id===card.dataset.mreRow); if(!r) return; const on=box.checked; box.disabled=true;
-  try{ const j=await rpc("eos_meter_entry_mark",{p_row:r.id, p_entered:on}); Object.assign(r,{entered:!!j.entered, entered_at:j.entered_at||null, entered_by_name:j.entered_by_name||null, problem_note:j.problem_note||null, flagged_at:j.flagged_at||null, flagged_by_name:j.flagged_by_name||null}); MRE.files=null; mrePaint(); }
+  const S0=mreShown(), i0=S0.findIndex(x=>x.id===r.id), nxt=S0.length>1&&i0>=0?S0[(i0+1)%S0.length].id:null;
+  try{ const j=await rpc("eos_meter_entry_mark",{p_row:r.id, p_entered:on}); if(on && MRE.layout==="wheel" && MRE.at===r.id && nxt){ MRE.at=nxt; MRE.dir="next"; } Object.assign(r,{entered:!!j.entered, entered_at:j.entered_at||null, entered_by_name:j.entered_by_name||null, problem_note:j.problem_note||null, flagged_at:j.flagged_at||null, flagged_by_name:j.flagged_by_name||null}); MRE.files=null; mrePaint(); }
   catch(e){ box.checked=!on; box.disabled=false; editToast("Not saved: "+(e.message||e)); }
 }
 /* Flag an account that can't be entered, with what the problem is; Clear flag takes it off. A flagged card leaves To enter and shows under Problems. */
@@ -27626,7 +27646,7 @@ async function mreFlag(btn){
   const note=a==="flag-clear" ? "" : String(card.querySelector("textarea").value||"").trim();
   if(a==="flag-save" && !note){ editToast("Say what the problem is, then save the flag."); card.querySelector("textarea").focus(); return; }
   btn.disabled=true;
-  try{ const j=await rpc("eos_meter_entry_flag",{p_row:r.id, p_note:note}); Object.assign(r,{problem_note:j.problem_note||null, flagged_at:j.flagged_at||null, flagged_by_name:j.flagged_by_name||null}); MRE.flagging=null; MRE.files=null; mrePaint(); }
+  try{ const j=await rpc("eos_meter_entry_flag",{p_row:r.id, p_note:note}); Object.assign(r,{problem_note:j.problem_note||null, flagged_at:j.flagged_at||null, flagged_by_name:j.flagged_by_name||null}); MRE.flagging=null; MRE.files=null; MRE.dir="next"; mrePaint(); }
   catch(e){ btn.disabled=false; editToast("Not saved: "+(e.message||e)); }
 }
 async function mreUpload(file){
@@ -27641,7 +27661,7 @@ async function mreUpload(file){
 function renderMeterEntry(){
   const id=route.id||null, c=$("#content"); $("#detail").innerHTML=""; $("#body").classList.remove("open");
   mountBar("meterentry", `<a class="tbtn" href="#/dashboards" title="All dashboards">‹ Dashboards</a><h1 class="pd-h1">Meter Replacement Entry</h1><span class="grow"></span>`);
-  if(MRE.id!==id){ MRE.id=id; MRE.rows=null; MRE.err=""; MRE.view="todo"; MRE.q=""; MRE.copied=new Set(); MRE.flagging=null; }
+  if(MRE.id!==id){ MRE.id=id; MRE.rows=null; MRE.err=""; MRE.view="todo"; MRE.q=""; MRE.copied=new Set(); MRE.flagging=null; MRE.at=null; MRE.idx=0; }
   const here=()=>route.page==="meterentry" && (route.id||null)===id;
   const fail=()=>{ c.innerHTML=`<div class="ks mre"><div class="err" style="margin:20px">${esc(MRE.err)}</div><div style="margin:0 20px">${K.btn("Try again",{attrs:{id:"mreRetry"}})}</div></div>`; $("#mreRetry").onclick=()=>{ MRE.err=""; renderMeterEntry(); }; };
   if(MRE.err){ fail(); return; }
@@ -27664,12 +27684,17 @@ function renderMeterEntry(){
   const F=MRE.files.find(f=>f.id===id);
   if(!F){ c.innerHTML=`<div class="ks mre">${K.back("#/meterentry","All files")}${K.empty("This file is not here","It may have been removed.","")}</div>`; return; }
   c.innerHTML=`<div class="ks mre">${head({back:{href:"#/meterentry",label:"All files"}, title:F.filename, desc:[`Uploaded ${fd(F.uploaded_at)}`, F.uploaded_by_name?`by ${F.uploaded_by_name}`:"", "Click a value to copy it. Tick the card when the account is entered."].filter(Boolean).join(" · ")})}
-    <div class="mre-act">${K.seg([["todo","To enter"],["flag","Problems"],["done","Entered"],["all","All"]],MRE.view)}<input class="k-in mre-find" id="mreFind" type="search" placeholder="Find an account or address" aria-label="Find an account or address" value="${esc(MRE.q)}"><span class="grow"></span><span class="mre-est muted" id="mreEst" aria-live="polite"></span><span id="mreProg"></span></div>
+    <div class="mre-act">${K.seg([["todo","To enter"],["flag","Problems"],["done","Entered"],["all","All"]],MRE.view)}<input class="k-in mre-find" id="mreFind" type="search" placeholder="Find an account or address" aria-label="Find an account or address" value="${esc(MRE.q)}"><span class="mre-lay" role="group" aria-label="How the cards are laid out">${[["wheel","One at a time"],["grid","All cards"]].map(([k,l])=>`<button type="button" class="k-btn k-secondary k-sm${MRE.layout===k?" k-on":""}" aria-pressed="${MRE.layout===k}" data-mre-lay="${k}">${l}</button>`).join("")}</span><span class="grow"></span><span class="mre-est muted" id="mreEst" aria-live="polite"></span><span id="mreProg"></span></div>
     <div class="mre-grid" id="mreGrid"></div></div>`;
   mrePaint(); clearInterval(MRE.tick); MRE.tick=setInterval(()=>{ if(route.page!=="meterentry"||!$("#mreEst")){ clearInterval(MRE.tick); return; } mreEst(); }, 30000);
-  $("#mreFind").addEventListener("input",e=>{ MRE.q=e.target.value; mrePaint(); });
-  c.querySelector(".mre-act").addEventListener("click",e=>{ const b=e.target.closest("[data-kseg]"); if(!b) return; MRE.view=b.dataset.kseg; c.querySelectorAll(".mre-act [data-kseg]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); }); mrePaint(); });
-  $("#mreGrid").addEventListener("click",e=>{ const b=e.target.closest('[data-mre="copy"]'); if(b){ mreCopy(b); return; } const f=e.target.closest('[data-mre^="flag"]'); if(f) mreFlag(f); });
+  $("#mreFind").addEventListener("input",e=>{ MRE.q=e.target.value; MRE.at=null; MRE.idx=0; mrePaint(); });
+  c.querySelector(".mre-lay").addEventListener("click",e=>{ const b=e.target.closest("[data-mre-lay]"); if(!b) return; MRE.layout=b.dataset.mreLay; try{ localStorage.setItem("eos_mre_layout",MRE.layout); }catch{}
+    c.querySelectorAll("[data-mre-lay]").forEach(x=>{ const on=x===b; x.classList.toggle("k-on",on); x.setAttribute("aria-pressed",String(on)); }); mrePaint(); });
+  if(!MRE.keys){ MRE.keys=true; document.addEventListener("keydown",e=>{ if(route.page!=="meterentry" || !document.querySelector("#mreGrid.mre-wheel") || e.altKey||e.ctrlKey||e.metaKey) return;
+      const t=e.target; if(t.closest && t.closest(".mre-side") && (e.key==="Enter"||e.key===" ")){ e.preventDefault(); mreStep(t.closest(".mre-side").dataset.mreGo); return; }
+      if(/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"") && t.type!=="checkbox") return; if(e.key==="ArrowRight"){ e.preventDefault(); mreStep("next"); } else if(e.key==="ArrowLeft"){ e.preventDefault(); mreStep("prev"); } }); }
+  c.querySelector(".mre-act").addEventListener("click",e=>{ const b=e.target.closest("[data-kseg]"); if(!b) return; MRE.view=b.dataset.kseg; MRE.idx=0; c.querySelectorAll(".mre-act [data-kseg]").forEach(x=>{ x.classList.toggle("on",x===b); x.setAttribute("aria-pressed",String(x===b)); }); mrePaint(); });
+  $("#mreGrid").addEventListener("click",e=>{ const s=e.target.closest("[data-mre-go]"); if(s){ mreStep(s.dataset.mreGo); return; } const b=e.target.closest('[data-mre="copy"]'); if(b){ mreCopy(b); return; } const f=e.target.closest('[data-mre^="flag"]'); if(f) mreFlag(f); });
   $("#mreGrid").addEventListener("change",e=>{ const b=e.target.closest('[data-mre="tick"]'); if(b) mreTick(b); });
 }
 /* ═════════ DASHBOARDS (v82 · v119) ═════════
