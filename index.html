@@ -3216,7 +3216,7 @@ html:not([data-gcursor="on"]) #gCursor{display:none}
 @media (prefers-reduced-motion: reduce){ html[data-glow="on"] *{transition:none!important} }
 @media (hover:none){ #gCursor{display:none} }
 .afl-note{color:var(--ink-2);font-size:var(--fs-sm);margin:0 0 10px}
-.afl-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;align-items:start}.afl-ht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.afl-cols{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:18px;align-items:start}.afl-cols.six{grid-template-columns:repeat(6,minmax(0,1fr))}.afl-ht{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .afl-col{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:12px;min-width:0;opacity:.55;transition:opacity .15s}
 .afl-col.on{opacity:1}.afl-col+.afl-col::before{content:"";position:absolute;left:-18px;top:22px;width:18px;height:2px;background:var(--line)}
 .afl-col.on+.afl-col.on::before{background:var(--accent);box-shadow:0 0 8px color-mix(in srgb,var(--accent) 50%,transparent)}
@@ -7535,7 +7535,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v677 · 2026-12-08";
+const BUILD = "v678 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -24004,7 +24004,7 @@ function astFlowRows(c, attr){   // [{rid, aid, name, v, lab}] for this type and
    layer. The Asset column has tick boxes too. Map, Copy and Export at the top of a column take what is on up to that column (the ticked assets if any). */
 const AFL_NULL = "__null__";
 const aflKey = (t, a) => `${t.key}|${a}`;
-function aflState(){ const u=UI.assets; u.fgs ||= new Set(); u.fts ||= new Set(); u.fas ||= new Set(); u.fvs ||= {}; u.fsel ||= new Set(); return u; }
+function aflState(){ const u=UI.assets; u.fgs ||= new Set(); u.fts ||= new Set(); u.fas ||= new Set(); u.fvs ||= {}; u.fsel ||= new Set(); u.fes ||= new Set(); return u; }
 function aflTypes(){
   const u=aflState(), groups=astGroups().filter(g=>u.fgs.has(g)), types=astClasses().filter(c=>u.fgs.has(c.group||"Other"));
   return { groups, types, ct:types.filter(c=>u.fts.has(c.key)) };
@@ -24035,6 +24035,36 @@ function aflResult(){
   }
   return { groups, loading, any };
 }
+/* ── v678 · the Components step: after the assets, the equipment at them ──
+   An asset whose ID is a top-level record (SWRPST-380001, a pumping station) has pumps, a wetwell, a building and their parts recorded in the assets
+   table (facility_asset_id, parent_asset_id: see EQUIPMENT HIERARCHY). They are a different asset type from the station, joined by its ID rather than by
+   an attribute, so the flow reaches them here: a sixth column lists each listed (or ticked) station's systems as switches, and a switched-on system
+   shows its parts. Map is off for it (a part has no point of its own); Add to…, Copy and Export carry the switched-on systems and their parts,
+   or everything at the stations when none is switched on. */
+function aflSites(){
+  const res=aflResult(); if(!res.any) return { ids:[], spatial:false };
+  const ids=new Set(); let spatial=false;
+  aflListed(res,true).forEach(g=>g.rows.forEach(r=>{ if(AST_FAC_RE.test(String(r.aid||""))){ ids.add(String(r.aid)); if(astIsSpatial(g.t)) spatial=true; } }));
+  return { ids:[...ids].sort(), spatial };
+}
+async function aflEqLoad(ids){
+  const key=ids.join(","), st = FLOW.eq && FLOW.eq.key===key ? FLOW.eq : (FLOW.eq={ key, rows:null, busy:false, err:"" });
+  if(st.busy || st.rows) return; st.busy=true;
+  try{ st.rows = (await rest(`v_assets?select=id,asset_id,name,status,tags,type_code,parent_asset_id,facility_asset_id&facility_asset_id=in.(${ids.slice(0,200).map(encodeURIComponent).join(",")})&retired_at=is.null&order=asset_id&limit=5000`)) || []; }
+  catch(e){ st.err=e.message||String(e); }
+  st.busy=false; if(route.page==="assets" && UI.assets.view==="flow") renderAssets();
+}
+function aflEquip(ids){
+  const st = FLOW.eq && FLOW.eq.key===ids.join(",") ? FLOW.eq : null;
+  if(!st || !st.rows) return { st, sites:[], all:[] };
+  const by={}; st.rows.forEach(r=>{ (by[r.parent_asset_id]=by[r.parent_asset_id]||[]).push(r); });
+  return { st, all:st.rows, sites:ids.filter(id=>st.rows.some(r=>r.facility_asset_id===id)).map(id=>({ id, systems:(by[id]||[]).map(x=>({ s:x, parts:by[x.asset_id]||[] })) })).filter(x=>x.systems.length) };   // only IDs that really are a top-level record
+}
+function aflComps(){
+  const u=aflState(), S=aflSites(); if(!S.ids.length) return null;
+  const e=aflEquip(S.ids), all=e.sites.flatMap(x=>x.systems), on=all.filter(y=>u.fes.has(y.s.asset_id));
+  return { S, e, on, rows:(on.length?on:all).flatMap(y=>[y.s,...y.parts]) };
+}
 /* the Find box and any ticked assets narrow what is listed */
 function aflListed(res, withTicks){
   const u=aflState(), q=(u.fq||"").trim().toUpperCase();
@@ -24048,13 +24078,15 @@ function aflTarget(k){
   if(k===2) return { k, types:ct, label:aflNames(ct.map(c=>c.name)) };
   if(k===3){ const atts=[...u.fas].map(key=>{ const i=key.indexOf("|"), t=ct.find(c=>c.key===key.slice(0,i)); return t?{ t, a:key.slice(i+1), label:aflAttrLabel(t,key.slice(i+1)) }:null; }).filter(Boolean);
     return { k, types:ct, atts, label:aflNames(ct.map(c=>c.name))+(atts.length?` · ${aflNames([...new Set(atts.map(x=>x.label))])}`:"") }; }
+  if(k===6){ const C=aflComps(), t=astClass("facility_component"), rows=(C?C.rows:[]).map(r=>({ rid:r.id, aid:r.asset_id, name:r.name||"", vals:{}, lat:null, lng:null })), n=rows.length;
+    return { k, types:n&&t?[t]:[], groups:n&&t?[{ t, rows, filt:[], whole:true }]:[], n, label:`Components · ${n.toLocaleString()}` }; }
   const res=aflResult(), g=aflListed(res, k===5), n=g.reduce((s,x)=>s+x.rows.length,0);
   return { k, types:g.map(x=>x.t), groups:g, n, label:`${aflNames(g.map(x=>x.t.name))} · ${n.toLocaleString()} asset${n===1?"":"s"}${k===5&&u.fsel.size?" ticked":""}` };
 }
 function aflActHTML(step){
-  const u=aflState(), k=+step, { ct }=aflTypes(), ok = k===1 ? u.fgs.size>0 : k<=3 ? ct.length>0 : aflResult().any, T=ok?aflTarget(k):null, nm=T&&T.label?T.label:"this";
-  const b=(a,l,ic,tip)=>`<button type="button" class="afl-b" data-afl${a}="${k}"${ok?"":" disabled"} title="${esc(ok?tip:`Switch on ${k===1?"a category":k<=3?"an asset type":"a value"} first`)}">${kIc(ic)}${l}</button>`;
-  return `<span class="afl-act">${b("map","Map","map",`Show ${nm} on the map`)}${b("add","Add to…","plus",`Add ${nm}${k===5?" (the ticked assets, or those listed)":""} to a task, work order, event or work package`)}${b("copy","Copy","doc",`Copy ${nm}${k===5?" (the ticked assets, or those listed)":""} to paste into a spreadsheet`)}${b("exp","Export","download",`Download ${nm}${k===5?" (the ticked assets, or those listed)":""} as a spreadsheet`)}</span>`;
+  const u=aflState(), k=+step, { ct }=aflTypes(), ok = k===1 ? u.fgs.size>0 : k<=3 ? ct.length>0 : k===6 ? !!(aflComps() && aflComps().rows.length) : aflResult().any, T=ok?aflTarget(k):null, nm=T&&T.label?T.label:"this";
+  const b=(a,l,ic,tip,off)=>`<button type="button" class="afl-b" data-afl${a}="${k}"${ok&&!off?"":" disabled"} title="${esc(off||(ok?tip:`Switch on ${k===1?"a category":k<=3?"an asset type":k===6?"a station with equipment":"a value"} first`))}">${kIc(ic)}${l}</button>`;
+  return `<span class="afl-act">${b("map","Map","map",`Show ${nm} on the map`, k===6?"A part has no map point of its own. Use Map on the Assets column for the station.":"")}${b("add","Add to…","plus",`Add ${nm}${k===5?" (the ticked assets, or those listed)":""} to a task, work order, event or work package`)}${b("copy","Copy","doc",`Copy ${nm}${k===5?" (the ticked assets, or those listed)":""} to paste into a spreadsheet`)}${b("exp","Export","download",`Download ${nm}${k===5?" (the ticked assets, or those listed)":""} as a spreadsheet`)}</span>`;
 }
 function astFlowHTML(){
   const u=aflState(), groups=astGroups(), cls=astClasses(); aflPrune();
@@ -24065,7 +24097,7 @@ function astFlowHTML(){
   const hint=t=>`<p class="afl-hint">${t}</p>`, head=t=>`<div class="afl-gh">${esc(t)}</div>`;
   const c1=col("Category","1", groups.map(g=>item(`data-afg="${esc(g)}"`, g, n(gsum(g)), u.fgs.has(g))).join(""), true);
   const c2=col("Asset type","2", u.fgs.size ? groups.filter(g=>u.fgs.has(g)).map(g=>(u.fgs.size>1?head(g):"")+types.filter(c=>(c.group||"Other")===g).map(c=>item(`data-aft="${esc(c.key)}"`, c.name, n(astClassCount(c)), u.fts.has(c.key))).join("")).join("") : hint("Switch on a category"), u.fgs.size>0);
-  let c3=col("Attribute","3",hint("Switch on an asset type"),false), c4=col("Value","4",hint("Switch on an attribute"),false), c5=col("Assets","5",hint("Switch on a value"),false);
+  let c3=col("Attribute","3",hint("Switch on an asset type"),false), c4=col("Value","4",hint("Switch on an attribute"),false), c5=col("Assets","5",hint("Switch on a value"),false), c6="";
   if(ct.length){
     ct.forEach(t=>{ if(!astIsSpatial(t) && !(FLOW.d[`${t.key}|__ns`]||{}).rows){ const st=FLOW.d[`${t.key}|__ns`]; if(!st||(!st.busy&&!st.err)) setTimeout(()=>astFlowLoad(t,"__ns"),0); } });
     const aq=(u.faq||"").trim().toLowerCase(); let tot=0;
@@ -24091,10 +24123,26 @@ function astFlowHTML(){
         const body = res.loading && !all ? hint("Reading…") : `${all>12?`<input type="search" class="afl-q" id="aflQ" placeholder="Find an ID…" value="${esc(u.fq||"")}">`:""}${listed.map(g=>{ const rows=g.rows.slice(0,Math.max(0,left)); left-=rows.length;
           return rows.length ? head(`${g.t.name} · ${g.rows.length.toLocaleString()}`)+rows.map(r=>`<div class="afl-row"><input type="checkbox" class="afl-ckb" data-afsel="${esc(r.rid)}" aria-label="Tick ${esc(r.aid)}"${u.fsel.has(r.rid)?" checked":""}><a class="afl-it afl-a" href="#/assets/${esc(r.rid)}"><b class="mono">${esc(r.aid)}</b>${r.name?`<span>${esc(r.name)}</span>`:""}</a></div>`).join("") : ""; }).join("")||hint("Nothing matches")}${flat>400?hint(`Showing the first 400 of ${flat.toLocaleString()} — Find narrows the list; Map, Copy and Export take them all`):""}${res.loading?hint("Still reading some attributes…"):""}`;
         c5=col(`Assets · ${all.toLocaleString()}${u.fsel.size?` · ${u.fsel.size} ticked`:""}`,"5", body, true);
+        const S=aflSites();   // v678: the Components column
+        u.fsk=S.ids.join(",");
+        if(S.ids.length){
+          if(!(FLOW.eq && FLOW.eq.key===u.fsk)) setTimeout(()=>aflEqLoad(S.ids),0);
+          const E=aflEquip(S.ids), st=E.st, loadingEq=!st || (!st.rows && !st.err);
+          if(S.spatial || E.sites.length || (st&&st.err)){
+            const all6=E.sites.flatMap(x=>x.systems); [...u.fes].forEach(k=>{ if(!all6.some(y=>y.s.asset_id===k)) u.fes.delete(k); });
+            const nOn=all6.filter(y=>u.fes.has(y.s.asset_id)).length;
+            const body6 = loadingEq ? hint("Reading the equipment…") : st.err ? `<p class="afl-hint err">${esc(st.err)}</p>`
+              : !E.sites.length ? hint("No components are recorded for these sites yet. Open a station and use Equipment › Set up the standard equipment list.")
+              : E.sites.map(x=>head(`${x.id} · ${x.systems.length} system${x.systems.length===1?"":"s"}`)+x.systems.map(y=>{ const on=u.fes.has(y.s.asset_id);
+                  return item(`data-afe="${esc(y.s.asset_id)}"`, astLastSeg(y.s), `${esc(y.s.asset_id)} · ${y.parts.length} part${y.parts.length===1?"":"s"}`, on)
+                    + (on ? y.parts.map(r=>`<div class="afl-row"><a class="afl-it afl-a" href="#/assets/${esc(r.id)}"><b class="mono">${esc(r.asset_id)}</b><span>${esc(astLastSeg(r))}${astIsPlaceholder(r)?" · placeholder":""}</span></a></div>`).join("") : ""); }).join("")).join("");
+            c6=col(`Components · ${E.all.length.toLocaleString()}${nOn?` · ${nOn} on`:""}`,"6", body6, true);
+          }
+        }
       }
     }
   }
-  return `<div class="afl"><p class="afl-note">Switch on one or more items in a column to open the next. Each attribute is listed under the asset type (layer) it comes from. Values of an attribute count as "any of", attributes of one type as "all of", and the assets shown are everything that matches in each layer. ${u.fgs.size?`<button type="button" class="afl-clr" data-afclear>Switch everything off</button>`:""}</p><div class="afl-cols">${c1}${c2}${c3}${c4}${c5}</div></div>`;
+  return `<div class="afl"><p class="afl-note">Switch on one or more items in a column to open the next. Each attribute is listed under the asset type (layer) it comes from. Values of an attribute count as "any of", attributes of one type as "all of", and the assets shown are everything that matches in each layer. ${u.fgs.size?`<button type="button" class="afl-clr" data-afclear>Switch everything off</button>`:""}</p><div class="afl-cols${c6?" six":""}">${c1}${c2}${c3}${c4}${c5}${c6}</div></div>`;
 }
 function astFlowWire(){
   const u=aflState(), c=$("#content"), tog=(set,k)=>{ set.has(k)?set.delete(k):set.add(k); };
@@ -24103,8 +24151,9 @@ function astFlowWire(){
   c.querySelectorAll("[data-aft]").forEach(b=>b.addEventListener("click",()=>{ tog(u.fts,b.dataset.aft); aflPrune(); redraw(); }));
   c.querySelectorAll("[data-afa]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.afa; tog(u.fas,k); if(!u.fas.has(k)) delete u.fvs[k]; u.fq=""; redraw(); }));
   c.querySelectorAll("[data-afv]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.afv, s=(u.fvs[k] ||= new Set()); tog(s,b.dataset.afval); if(!s.size) delete u.fvs[k]; redraw(); }));
-  c.querySelectorAll("[data-afsel]").forEach(b=>b.addEventListener("change",()=>{ tog(u.fsel,b.dataset.afsel); const h=c.querySelectorAll(".afl-col")[4]?.querySelector(".afl-ht"); if(h) h.textContent=h.textContent.replace(/ · \d+ ticked$/,"")+(u.fsel.size?` · ${u.fsel.size} ticked`:""); }));
-  c.querySelector("[data-afclear]")?.addEventListener("click",()=>{ u.fgs.clear(); u.fts.clear(); u.fas.clear(); u.fvs={}; u.fsel.clear(); u.fq=""; u.faq=""; redraw(); });
+  c.querySelectorAll("[data-afsel]").forEach(b=>b.addEventListener("change",()=>{ tog(u.fsel,b.dataset.afsel); const h=c.querySelectorAll(".afl-col")[4]?.querySelector(".afl-ht"); if(h) h.textContent=h.textContent.replace(/ · \d+ ticked$/,"")+(u.fsel.size?` · ${u.fsel.size} ticked`:""); if(aflSites().ids.join(",")!==(u.fsk||"")) redraw(); }));   // v678: ticking stations changes the Components column
+  c.querySelector("[data-afclear]")?.addEventListener("click",()=>{ u.fgs.clear(); u.fts.clear(); u.fas.clear(); u.fvs={}; u.fsel.clear(); u.fes.clear(); u.fq=""; u.faq=""; redraw(); });
+  c.querySelectorAll("[data-afe]").forEach(b=>b.addEventListener("click",()=>{ tog(u.fes,b.dataset.afe); redraw(); }));
   c.querySelectorAll("[data-aflmap]").forEach(b=>b.addEventListener("click",()=>aflMap(+b.dataset.aflmap)));
   c.querySelectorAll("[data-afladd]").forEach(b=>b.addEventListener("click",()=>aflAdd(+b.dataset.afladd)));
   c.querySelectorAll("[data-aflcopy]").forEach(b=>b.addEventListener("click",()=>aflCopy(+b.dataset.aflcopy)));
