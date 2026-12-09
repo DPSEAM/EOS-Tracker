@@ -1730,6 +1730,7 @@ html[data-nav="menu"] .rail #wsBtn{margin-left:auto} html[data-nav="menu"] .rail
 #wsTopBar .ws-wt{display:inline-flex} #wsTopBar .ws-wt button:first-child{border-radius:var(--radius-md) 0 0 var(--radius-md)} #wsTopBar .ws-wt button:last-child{border-radius:0 var(--radius-md) var(--radius-md) 0;margin-left:-1px}
 #wsTopBar :is(.ws-fs,.ws-monbtn,.ws-mon-l){font-size:var(--fs-xs);white-space:nowrap}
 html.hd-l2 #wsTopBar .ws-name{display:none}
+.ws-modded{font-size:var(--fs-2xs,10.5px);font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:2px 8px;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .ws-name{font-size:var(--fs-xs,12px);color:var(--ink-2);white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
 .ws-view{flex:0 0 auto}
 html.ws-pane body #lkBulk{display:none!important}
@@ -1787,6 +1788,12 @@ html.ws-on body{overflow:hidden}
 .ws-colrow input[type=text]{width:84px;font-family:var(--mono,monospace);font-size:12px;padding:3px 6px}
 .ws-colx{border:0;background:none;color:var(--ink-3);cursor:pointer;font-size:15px}
 .ws-z.act{box-shadow:inset 0 0 0 2px var(--accent)} .ws-z.act .ws-h{background:var(--accent-soft)}
+.ws-z.ws-hid{display:none}
+.ws-chg,.ws-exp{white-space:nowrap;flex:0 0 auto;color:var(--ink-2)}.ws-chg:hover,.ws-exp:hover{color:var(--accent)}.ws-exp[hidden]{display:none}
+#wsChgMenu{position:fixed;z-index:70;min-width:230px;max-height:min(70vh,520px);overflow:auto;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:var(--fs-xs,12px)}
+#wsChgMenu .wsm-g{padding:8px 8px 3px;font-weight:650;text-transform:uppercase;letter-spacing:.05em;color:var(--ink-3);font-size:10.5px}
+#wsChgMenu button{display:block;width:100%;text-align:left;border:0;background:none;color:var(--ink);font:inherit;padding:5px 8px;border-radius:6px;cursor:pointer}
+#wsChgMenu button:hover,#wsChgMenu button:focus-visible{background:var(--accent-soft);color:var(--accent);outline:0}#wsChgMenu button.on{font-weight:650;color:var(--accent)}
 /* v255: inside a work-space window the module is fixed, so its toolbar keeps only search, filters, grouping, layout and
    views — no switching to other modules, no create, export, print or select buttons — and the count cards are compact */
 html.ws-pane #bar :is(.work-h,.work-sw,.sch-seg,h1,#newBtn,#prNew,#rqNew,#pkNew,#pkTpl,#mtgNew,#serNew,#msgNew,#newPerson,#newOrg,#kbNew,#dashNew,#upBtn,#astNew,#p14Tpl,#p14Port,#expBtn,#calSub,#printAgenda,.lk-sel,[onclick*="print"]){display:none!important}
@@ -1836,6 +1843,7 @@ html.ws-pxon #bar > :is(.hd-s,.hd-fbtn,.hd-fsplit,.hd-view,.hd-mbtn){display:non
 .ws-lay{position:relative;width:64px;height:40px;border:1px solid var(--line);border-radius:6px;background:var(--panel-2,var(--panel));cursor:pointer;padding:0}
 .ws-lay i{position:absolute;box-sizing:border-box;border:1.5px solid var(--panel);background:var(--ink-3);opacity:.45;border-radius:3px}
 .ws-lay.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}.ws-lay.on i{background:var(--accent);opacity:.85}
+.ws-lay.custom:disabled{cursor:default;opacity:1}
 .ws-map{position:relative;height:260px;border:1px solid var(--line);border-radius:8px;background:var(--line)}
 .ws-cell{position:absolute;box-sizing:border-box;border:2px solid var(--line);background:var(--panel);padding:8px;display:flex;flex-direction:column;gap:6px;justify-content:center;font-size:12px;color:var(--ink-3)}
 .ws-cell select{font:inherit;width:100%}
@@ -39742,6 +39750,69 @@ const WS_LAYOUTS = [   // each window as [x, y, w, h] fractions of the space bel
   { id:"3x2", name:"6 — 3 × 2",           r:[[0,0,1/3,.5],[1/3,0,1/3,.5],[2/3,0,1/3,.5],[0,.5,1/3,.5],[1/3,.5,1/3,.5],[2/3,.5,1/3,.5]] },
 ];
 const wsLayout = id => WS_LAYOUTS.find(l=>l.id===id) || WS_LAYOUTS[0];
+/* v679: a temporary layer over the saved work space — change a window's module, expand a window over its neighbours.
+   WS.tmp = { base, rects, orig, hidden:{ hiddenWindow: windowThatCoveredIt }, zones } is kept for this browser tab (sessionStorage)
+   and is only written to the profile when the person presses Save this workspace. A saved layout of exact rectangles is layout:"custom". */
+const WS_EPS = .001, WS_TMP_KEY = "eos_ws_tmp";
+const wsRectsOf = SC => SC && SC.layout==="custom" && Array.isArray(SC.rects) && SC.rects.length ? SC.rects : wsLayout(SC && SC.layout).r;
+/* the window i grows in the one direction that absorbs the most area, over whole windows only (ties: right, down, left, up) */
+function wsExpand(rects, hidden, i){
+  const R=rects[i]; if(!R) return { rects, hidden };
+  const [x0,y0,w0,h0]=R, x1=x0+w0, y1=y0+h0, vis=[]; rects.forEach((r,j)=>{ if(j!==i && !hidden[j]) vis.push({ r, j }); });
+  let best=null;
+  for(const d of ["r","d","l","u"]){
+    const horiz = d==="r" || d==="l", sign = (d==="r"||d==="d") ? 1 : -1, edge = d==="r" ? x1 : d==="l" ? x0 : d==="d" ? y1 : y0, fLo = horiz ? y0 : x0, fHi = horiz ? y1 : x1;
+    const span = r => horiz ? [r[0], r[0]+r[2], r[1], r[1]+r[3]] : [r[1], r[1]+r[3], r[0], r[0]+r[2]];   // [main lo, main hi, cross lo, cross hi]
+    const cands=new Set(); vis.forEach(({r})=>{ const s=span(r), far = sign>0 ? s[1] : s[0]; if((far-edge)*sign > WS_EPS) cands.add(+far.toFixed(4)); });
+    let ok=null, dead=false;
+    for(const bd of [...cands].sort((p,q)=>(p-q)*sign)){
+      const lo=Math.min(edge,bd), hi=Math.max(edge,bd), take=[];
+      for(const { r, j } of vis){ const s=span(r);
+        if(!(s[0]<hi-WS_EPS && s[1]>lo+WS_EPS && s[2]<fHi-WS_EPS && s[3]>fLo+WS_EPS)) continue;
+        if(s[0]>=lo-WS_EPS && s[1]<=hi+WS_EPS && s[2]>=fLo-WS_EPS && s[3]<=fHi+WS_EPS) take.push(j); else { dead=true; break; } }
+      if(dead) break; if(take.length) ok={ bd, take };
+    }
+    if(ok){ const gain=Math.abs(ok.bd-edge)*(fHi-fLo); if(!best || gain>best.gain+WS_EPS) best={ d, gain, ...ok }; }
+  }
+  if(!best) return { rects, hidden };
+  const n=[...R], bd=best.bd;
+  if(best.d==="r") n[2]=bd-x0; else if(best.d==="l"){ n[0]=bd; n[2]=x1-bd; } else if(best.d==="d") n[3]=bd-y0; else { n[1]=bd; n[3]=y1-bd; }
+  const nr=rects.map(r=>[...r]); nr[i]=n.map(v=>+v.toFixed(4)); const nh={ ...hidden }; best.take.forEach(j=>{ nh[j]=i; });
+  return { rects:nr, hidden:nh };
+}
+/* Restore: window i goes back to its saved rectangle and the windows it covered come back */
+function wsRestore(rects, hidden, i, orig){
+  const nr=rects.map(r=>[...r]); if(orig && orig[i]) nr[i]=[...orig[i]]; const nh={}; Object.keys(hidden).forEach(j=>{ if(hidden[j]!==i) nh[j]=hidden[j]; });
+  return { rects:nr, hidden:nh };
+}
+/* the preset layout whose windows are exactly these rectangles (any order), or null */
+function wsPresetFor(rects){
+  const eq=(a,b)=>a.every((v,k)=>Math.abs(v-b[k])<WS_EPS);
+  const l=WS_LAYOUTS.find(L=>L.r.length===rects.length && (()=>{ const used=new Set(); return rects.every(r=>{ const k=L.r.findIndex((p,n)=>!used.has(n) && eq(r,p)); if(k<0) return false; used.add(k); return true; }); })());
+  return l ? l.id : null;
+}
+const wsSpaceKey = w => w ? w.id+"|"+(w.layout==="custom" ? JSON.stringify(w.rects||[]) : w.layout) : "";
+function wsTmpGet(w){
+  if(PANE || WS.screen) return null;
+  if(WS.tmp===undefined){ try{ WS.tmp=JSON.parse(sessionStorage.getItem(WS_TMP_KEY)||"null"); }catch{ WS.tmp=null; } }
+  const t=WS.tmp; if(!t) return null;
+  w ||= wsActive();
+  if(!w || t.base!==wsSpaceKey(w)){ WS.tmp=null; try{ sessionStorage.removeItem(WS_TMP_KEY); }catch{} return null; }   // another space: the layer does not follow
+  return t;
+}
+/* does the layer differ from the saved space (rectangles, covered windows, or a window's module)? */
+function wsTmpDirty(w, t){
+  w ||= wsActive(); t ||= WS.tmp; if(!w || !t) return false;
+  if(Object.keys(t.hidden||{}).length) return true;
+  if(t.rects.some((r,i)=>!t.orig[i] || r.some((v,k)=>Math.abs(v-t.orig[i][k])>WS_EPS))) return true;
+  const a=w.zones||{}, b=t.zones||{}; return [...new Set([...Object.keys(a), ...Object.keys(b)])].some(i=>((a[i]||{}).m||"")!==((b[i]||{}).m||""));
+}
+function wsTmpSet(t, quiet){
+  if(t && !t.savedAs && !wsTmpDirty(null, t)) t=null;   // changed back to what was saved: nothing to reset
+  WS.tmp = t || null;
+  try{ if(t) sessionStorage.setItem(WS_TMP_KEY, JSON.stringify(t)); else sessionStorage.removeItem(WS_TMP_KEY); }catch{}
+  if(!quiet) try{ wsRender(); }catch{}
+}
 /* the modules a window can hold: [key, label, hash, extra query] — only those this person can open */
 function wsModules(){
   /* [key, label, hash, extra query, top-level module] — v315: every entry belongs to a top-level module (the window's
@@ -39774,7 +39845,12 @@ try{ WS.on = localStorage.getItem("eos_ws_on")==="1"; }catch{}
 if(WS.screen) WS.on = true;   // v257: a monitor window is always its work space
 const wsKey = i => `ws-${WS.screen}-${i}`;   // a window's key is unique across monitors
 /* v257: the layout of monitor i of a work space (monitor 0 keeps the original fields) */
-const wsScreenOf = (w, i) => !w ? null : i===0 ? { layout:w.layout, zones:w.zones||{} } : (((w.screens||[])[i-1]) || { layout:"2", zones:{} });
+const wsScreenOf = (w, i) => {
+  if(!w) return null;
+  if(i===0){ const t=wsTmpGet(w); if(t) return { layout:"custom", rects:t.rects, zones:t.zones||{}, hidden:t.hidden||{}, tmp:true };
+    return w.layout==="custom" ? { layout:"custom", rects:w.rects, zones:w.zones||{} } : { layout:w.layout, zones:w.zones||{} }; }
+  return ((w.screens||[])[i-1]) || { layout:"2", zones:{} };
+};
 const wsMonitors = w => Math.max(1, Math.min(3, +((w||{}).monitors)||1));
 /* monitors talk over a channel: the record opened anywhere, the Dynamic filter, close */
 const WSBC = (!PANE && "BroadcastChannel" in window) ? new BroadcastChannel("eos-ws") : null;
@@ -39829,10 +39905,11 @@ function wsRender(){
   if(WS.away){ root.classList.remove("ws-on"); document.getElementById("wsTopBar")?.remove(); try{ wsPx(); }catch{} return; }   // v270: stepped aside — the windows are kept, hidden
   root.classList.add("ws-on");
   if(!dock){ dock=document.createElement("div"); dock.id="wsDock"; document.body.appendChild(dock); }
-  if(dock.dataset.ws!==w.id+"|"+SC.layout){ dock.innerHTML=`<div class="ws-top"></div><div class="ws-area"></div>`; WS.frames.clear(); WS.ready={}; WS.sel=null; WS.stack=[]; WS.view={}; WS.tab=0; dock.dataset.ws=w.id+"|"+SC.layout; }
+  const dsig = WS.screen ? w.id+"|"+SC.layout : wsSpaceKey(w);   // v679: a temporary layer (changed module, expanded window) does not rebuild the windows
+  if(dock.dataset.ws!==dsig){ dock.innerHTML=`<div class="ws-top"></div><div class="ws-area"></div>`; WS.frames.clear(); WS.ready={}; WS.sel=null; WS.stack=[]; WS.view={}; WS.tab=0; dock.dataset.ws=dsig; }
   const area=dock.querySelector(".ws-area"), tabs=WS.mode==="tabs";
   dock.classList.toggle("tabs", tabs);
-  const L=wsLayout(SC.layout), top = WS.screen ? 0 : Math.round(document.querySelector(".rail")?.getBoundingClientRect().bottom || 52);
+  const L={ r:wsRectsOf(SC) }, top = WS.screen ? 0 : Math.round(document.querySelector(".rail")?.getBoundingClientRect().bottom || 52);
   dock.style.top=top+"px";
   const live=new Set();
   L.r.forEach(([x,y,ww,hh],i)=>{
@@ -39842,12 +39919,15 @@ function wsRender(){
     if(tabs) Object.assign(el.style, { left:"0", top:"0", width:"100%", height:"100%" });   // v256: tab mode — every module full size, one shown
     else Object.assign(el.style, { left:`calc(${x*100}% + ${x>0?3:0}px)`, top:`calc(${y*100}% + ${y>0?3:0}px)`, width:`calc(${ww*100}% - ${x>0?3:0}px)`, height:`calc(${hh*100}% - ${y>0?3:0}px)` });
     el.classList.toggle("off", tabs && i!==WS.tab);
+    el.classList.toggle("ws-hid", !tabs && !!(SC.hidden||{})[i]);   // v679: covered by an expanded window
     const sig=m ? m[0] : "";
-    if(el.dataset.m!==sig){ el.dataset.m=sig; el.innerHTML = m
-        ? `<div class="ws-h"><button type="button" class="ws-back" data-wsback="${esc(key)}" hidden title="Back one step">‹</button><nav class="ws-crumbs" aria-label="Where this window is"></nav><span class="grow"></span><button type="button" class="ws-go" data-wsgo="${esc(m[2])}" data-sch="${esc((m[3]||"").replace("sch=",""))}" title="Open ${esc(m[1])} in EOS (turns the work space off)">Open ↗</button></div>
+    const tmpBtns = WS.screen ? "" : `<button type="button" class="ws-go ws-chg" data-wschg="${i}" title="Show a different module in this window — only until you reset the work space">⇄ Change</button><button type="button" class="ws-go ws-exp" data-wsexp="${i}" title="Expand this window over its neighbours"></button>`;
+    if(el.dataset.m!==sig){ el.dataset.m=sig; if(WS.ready) delete WS.ready[key]; el.innerHTML = m
+        ? `<div class="ws-h"><button type="button" class="ws-back" data-wsback="${esc(key)}" hidden title="Back one step">‹</button><nav class="ws-crumbs" aria-label="Where this window is"></nav><span class="grow"></span>${tmpBtns}<button type="button" class="ws-go" data-wsgo="${esc(m[2])}" data-sch="${esc((m[3]||"").replace("sch=",""))}" title="Open ${esc(m[1])} in EOS (turns the work space off)">Open ↗</button></div>
            <iframe class="ws-f" title="${esc(m[1])}" src="${location.pathname}?pane=${encodeURIComponent(key)}&${BUILD_Q}${m[3]?"&"+m[3]:""}${WS.openAt && WS.openAt.k===key ? WS.openAt.h : m[2]}"></iframe>`
-        : z.m ? `<div class="ws-h"><b>Not available</b></div><div class="ws-empty">This window is set to a module your access doesn't include. Pick another in <a href="#" data-wsedit>Account › Work spaces</a>.</div>`
-        : `<div class="ws-h"><b>Empty window</b></div><div class="ws-empty">Pick a module for this window in <a href="#" data-wsedit>Account › Work spaces</a>.</div>`; }
+        : z.m ? `<div class="ws-h"><b>Not available</b><span class="grow"></span>${tmpBtns}</div><div class="ws-empty">This window is set to a module your access doesn't include. Pick another in <a href="#" data-wsedit>Account › Work spaces</a>.</div>`
+        : `<div class="ws-h"><b>Empty window</b><span class="grow"></span>${tmpBtns}</div><div class="ws-empty">Pick a module for this window in <a href="#" data-wsedit>Account › Work spaces</a>.</div>`; }
+    const eb=el.querySelector("[data-wsexp]"); if(eb){ const ex=Object.values(SC.hidden||{}).includes(i); eb.textContent = ex ? "⤡ Restore" : "⤢ Expand"; eb.title = ex ? "Put this window and the ones it covered back" : "Expand this window over its neighbours"; eb.hidden = tabs; el.dataset.exp = ex ? "1" : ""; }
     const f=el.querySelector("iframe"); if(f){ WS.frames.set(key, f); live.add(key); el.dataset.k=key; } else { delete WS.view[key]; }
     const col=/^#[0-9a-f]{6}$/i.test(z.c||"") ? z.c : ""; el.style.setProperty("--wsc", col||"transparent"); el.classList.toggle("ws-col", !!col);   // v259: the window's accent colour
   });
@@ -39857,18 +39937,86 @@ function wsRender(){
   for(const k of [...WS.frames.keys()]) if(!live.has(k)) WS.frames.delete(k);
   DYN_SENT=""; try{ dynTellPanes(DYN.on ? dynActive() : null); }catch{}
   try{ moneyDashPaint(); }catch{}
-  if(!WS.screen){ if(tabs) WS.foc=wsKey(WS.tab); else if(!WS.foc || !WS.frames.has(WS.foc)){ const ks=[...WS.frames.keys()]; WS.foc=ks.find(k=>dock.querySelector(`.ws-z[data-k="${k}"]`)?.dataset.m!=="nav") || ks[0] || null; }   // v327: there is always an active window
+  if(!WS.screen){ if(tabs) WS.foc=wsKey(WS.tab); else if(!WS.foc || !WS.frames.has(WS.foc)){ const ks=[...WS.frames.keys()].filter(k=>!dock.querySelector(`.ws-z[data-k="${k}"]`)?.classList.contains("ws-hid")); WS.foc=ks.find(k=>dock.querySelector(`.ws-z[data-k="${k}"]`)?.dataset.m!=="nav") || ks[0] || null; }   // v327: there is always an active window
     document.querySelectorAll("#wsDock .ws-z[data-k]").forEach(el=>el.classList.toggle("foc", el.dataset.k===WS.foc));
     WS.frames.forEach(f=>{ if(!f._pxl){ f._pxl=1; f.addEventListener("load", ()=>setTimeout(()=>{ wsFocPaint(); wsPx(); }, 300)); } }); wsFocPaint(); }
   try{ wsPx(); }catch{}
 }
+/* v679: Change — a window shows another module (or a tab of one) until the work space is reset */
+function wsTmpOpen(w){
+  const t=wsTmpGet(w); if(t) return t; const SC=wsScreenOf(w, 0), R=wsRectsOf(SC);
+  return { base:wsSpaceKey(w), rects:R.map(r=>[...r]), orig:R.map(r=>[...r]), hidden:{}, zones:JSON.parse(JSON.stringify(SC.zones||{})) };
+}
+function wsDropWindow(i){ const k=wsKey(i); delete WS.view[k]; WS.stack=(WS.stack||[]).filter(x=>x.k!==k); if(WS.free) delete WS.free[k]; wsSetSel(k, null); }
+function wsChangeZone(i, key){
+  const w=wsActive(); if(!w || !wsMod(key)) return; const t=wsTmpOpen(w);
+  if(((t.zones[i]||{}).m)===key) return;
+  t.zones[i]={ ...(t.zones[i]||{}), m:key }; delete t.savedAs; wsDropWindow(i); wsTmpSet(t);
+}
+function wsExpandZone(i){
+  const w=wsActive(); if(!w) return; const t=wsTmpOpen(w), was=t.hidden;
+  const r = Object.values(was).includes(i) ? wsRestore(t.rects, was, i, t.orig) : wsExpand(t.rects, was, i);
+  if(r.rects===t.rects && r.hidden===was){ editToast("There is no window beside this one to expand over."); return; }
+  Object.keys(r.hidden).forEach(j=>{ if(!was[j]) wsDropWindow(+j); });   // a window that is now covered can no longer be the active record's
+  t.rects=r.rects; t.hidden=r.hidden; delete t.savedAs; wsTmpSet(t);
+}
+/* Reset to default: the saved space for this mode again */
+function wsReset(){
+  const w=wsActive(), t=wsTmpGet(w); if(!t) return;
+  Object.keys(t.zones||{}).forEach(i=>{ if((((w.zones||{})[i]||{}).m||"")!==((t.zones[i]||{}).m||"")) wsDropWindow(+i); });
+  wsTmpSet(null); editToast(`Back to “${w.name}”`);
+}
+/* the layer as a saved space: covered windows dropped, windows renumbered; a preset layout when the rectangles match one */
+function wsTmpToSpace(t, name){
+  const near=(a,b)=>a.every((v,k)=>Math.abs(v-b[k])<WS_EPS), vis=[...t.rects.keys()].filter(i=>!t.hidden[i]), pid=wsPresetFor(vis.map(i=>t.rects[i]));
+  let order=vis; if(pid){ const used=new Set(); order=wsLayout(pid).r.map(p=>{ const j=vis.find(i=>!used.has(i) && near(t.rects[i],p)); used.add(j); return j; }); }
+  const zones={}; order.forEach((i,k)=>{ const z=t.zones[i]; if(z && (z.m||z.c)) zones[k]={ ...z }; });
+  const sp={ id:"w"+Math.random().toString(36).slice(2,8), name, layout:pid||"custom", zones, monitors:1 };
+  if(!pid) sp.rects=order.map(i=>t.rects[i].map(v=>+v.toFixed(4)));
+  return sp;
+}
+function wsSaveSheet(){
+  const w=wsActive(), t=wsTmpGet(w); if(!t) return;
+  const asMode = MONEY.on ? "money" : (MM.on && w.id==="meeting") ? "meeting" : "";
+  pvSheet("Save this workspace", `<label class="ws-nm">Name<input id="wsSaveName" maxlength="60" value="" placeholder="e.g. Map and tasks" autocomplete="off"></label>
+      ${asMode?`<label class="g-tg ws-act"><input type="checkbox" id="wsSaveMode"><i></i>Also use it as my ${asMode==="money"?"Money Mode":"Meeting Mode"} windows</label>`:""}
+      <p class="muted">It is added to your work spaces — pick it any time in My profile › Work spaces. Your set work space stays as it is.</p><div class="err" id="wsSaveErr" hidden></div>`,
+    `<span class="grow"></span><button type="button" class="tbtn new" id="wsSaveGo">Save</button>`, (wrap, close)=>{
+    const nm=wrap.querySelector("#wsSaveName"), err=wrap.querySelector("#wsSaveErr"); setTimeout(()=>nm.focus(), 30);
+    const go=async ()=>{ const name=nm.value.trim(); err.hidden=true;
+      if(!name){ err.textContent="Give the work space a name."; err.hidden=false; nm.focus(); return; }
+      const d=JSON.parse(JSON.stringify(wsData())), sp=wsTmpToSpace(t, name), useMode=!!wrap.querySelector("#wsSaveMode")?.checked;
+      d.list.push(sp); if(!d.active) d.active=sp.id;
+      if(useMode){ const ms={ ...JSON.parse(JSON.stringify(sp)), id:asMode, name:asMode==="money"?"Money Mode":"Meeting Mode" }; d[asMode]=ms; }
+      try{ await wsStore(d); }catch(x){ err.textContent=edError(x.message); err.hidden=false; return; }
+      close();
+      if(useMode) wsTmpSet(null); else { t.savedAs=name; wsTmpSet(t); }
+      editToast(`Saved “${name}” — pick it in My profile › Work spaces`); };
+    wrap.querySelector("#wsSaveGo").onclick=go; nm.addEventListener("keydown", e=>{ if(e.key==="Enter"){ e.preventDefault(); go(); } });
+  });
+}
+function wsChgMenu(btn, i){
+  document.getElementById("wsChgMenu")?.remove();
+  const w=wsActive(), SC=wsScreenOf(w, 0), cur=((SC.zones||{})[i]||{}).m, mods=wsModules(), menu=document.createElement("div"); menu.id="wsChgMenu"; menu.setAttribute("role","menu");
+  menu.innerHTML = wsGroups().map(g=>{ const vs=mods.filter(m=>m[4]===g);
+    return vs.length===1 ? `<button type="button" role="menuitem" data-wsmod="${esc(vs[0][0])}" class="${vs[0][0]===cur?"on":""}">${esc(vs[0][1])}</button>`
+      : `<div class="wsm-g">${esc(g)}</div>`+vs.map(m=>`<button type="button" role="menuitem" data-wsmod="${esc(m[0])}" class="${m[0]===cur?"on":""}">${esc(m[1]===g ? g+" — main page" : m[1].replace(g+" › ",""))}</button>`).join(""); }).join("");
+  document.body.appendChild(menu);
+  const r=btn.getBoundingClientRect(); menu.style.top=Math.min(r.bottom+4, innerHeight-menu.offsetHeight-8)+"px"; menu.style.left=Math.max(8, Math.min(r.left, innerWidth-menu.offsetWidth-8))+"px";
+  menu.querySelector("button.on, button")?.focus();
+  const off = e => { if(e.type==="keydown" ? e.key==="Escape" : !menu.contains(e.target)){ menu.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); if(e.type==="keydown") btn.focus(); } };
+  setTimeout(()=>{ addEventListener("pointerdown", off, true); addEventListener("keydown", off, true); }, 0);
+  menu.addEventListener("click", e=>{ const b=e.target.closest("[data-wsmod]"); if(!b) return; menu.remove(); removeEventListener("pointerdown", off, true); removeEventListener("keydown", off, true); wsChangeZone(i, b.dataset.wsmod); });
+}
 /* v256: the strip over the work space — its name, Windows | Tabs, and in tab mode one tab per module */
 function wsTop(){
   const dock=document.getElementById("wsDock"), top=dock && dock.querySelector(".ws-top"), w=wsActive(); if(!top || !w) return;
-  const SC=wsScreenOf(w, WS.screen), L=wsLayout(SC.layout), tabs=WS.mode==="tabs", nMon=wsMonitors(w);
+  const SC=wsScreenOf(w, WS.screen), L={ r:wsRectsOf(SC) }, tabs=WS.mode==="tabs", nMon=wsMonitors(w);
   const missing = !WS.screen && nMon>1 ? [...Array(nMon-1)].map((_,j)=>j+1).filter(i=>!WS.wins[i] || WS.wins[i].closed) : [];
   const monHTML = nMon<2 ? "" : WS.screen ? `<span class="ws-mon-l">Monitor ${WS.screen+1} of ${nMon}</span>`
     : missing.length ? `<button type="button" class="ws-monbtn" data-wsmonopen title="Open the windows for your other monitors">⧉ Open monitor${missing.length>1?"s":""} ${missing.map(i=>i+1).join(" & ")}</button>` : `<span class="ws-mon-l" title="This work space spans ${nMon} monitors">Monitor 1 of ${nMon}</span>`;
+  const tl=WS.screen ? null : wsTmpGet(w);   // v679: the temporary layer — Modified / Reset to default / Save this workspace
+  const tmpHTML = !tl ? "" : `<span class="ws-modded" title="${tl.savedAs?"This arrangement is saved. Reset to default goes back to your set work space":"You changed this work space for now. Reset to default goes back to your set work space"}">${tl.savedAs?`Saved as “${esc(tl.savedAs)}”`:"Modified"}</span><button type="button" class="ws-fs" data-wsreset title="Go back to your set work space">Reset to default</button>${tl.savedAs?"":`<button type="button" class="ws-fs" data-wssave title="Keep this arrangement as a named work space you can pick in My profile">Save this workspace</button>`}`;
   const tabHTML = !tabs ? "" : `<div class="ws-tabs" role="tablist">${L.r.map((_,i)=>{ const z=(SC.zones||{})[i]||{}, m=wsMod(z.m), k=wsKey(i), v=WS.view[k]||{};
       const filt = DYN.on && WS.sel && WS.sel.k!==k && m, act = WS.sel && WS.sel.k===k;
       return `<button type="button" role="tab" class="ws-tab${i===WS.tab?" on":""}${act?" act":""}" style="${/^#[0-9a-f]{6}$/i.test(z.c||"")?`--wsc:${z.c}`:""}" data-wstab="${i}" aria-selected="${i===WS.tab}" title="${esc(m?m[1]:"Empty window")}${v.h?` — ${esc([v.ref,v.title].filter(Boolean).join(" "))}`:""}${filt?" — filtered to the active record":""}">
@@ -39880,13 +40028,13 @@ function wsTop(){
   let host=top, g=document.getElementById("wsTopBar");
   if(inBar){ if(!g){ g=document.createElement("div"); g.id="wsTopBar"; g.dataset.hdc="1"; g.setAttribute("role","group"); g.setAttribute("aria-label","Work space"); }
     if(g.parentNode!==bar) bar.insertBefore(g, bar.querySelector(":scope > .grow")||null); top.innerHTML=""; host=g;
-    g.innerHTML = `<b class="ws-name" title="Work space “${esc(w.name)}”">${esc(w.name)}</b>${MONEY.on?`<button type="button" class="ws-fs mo-exit" data-moexit title="Leave Money Mode">✕ Money Mode</button>`:""}${monHTML}
+    g.innerHTML = `<b class="ws-name" title="Work space “${esc(w.name)}”">${esc(w.name)}</b>${tmpHTML}${MONEY.on?`<button type="button" class="ws-fs mo-exit" data-moexit title="Leave Money Mode">✕ Money Mode</button>`:""}${monHTML}
       <button type="button" class="ws-ib${WS.selOn?" on":""}" data-wssel aria-pressed="${!!WS.selOn}" title="${WS.selOn?"Stop selecting":"Select: tick records in any window, then Add to… (e.g. move tasks to another work order or project)"}" aria-label="Select">${WS.selOn?"☑":"☐"}</button>
       <button type="button" class="ws-ib" data-wsfs title="${document.fullscreenElement?"Leave full screen (Esc)":"Full screen: fill this monitor and hide the browser bars"}" aria-label="Full screen">${document.fullscreenElement?"⤡":"⛶"}</button>
       <span class="ws-wt" role="group" aria-label="Work space view"><button type="button" data-wsview="win" class="on" aria-pressed="true" title="Windows: all modules side by side">▦</button><button type="button" data-wsview="tabs" aria-pressed="false" title="Tabs: one module at a time">▭</button></span>`;
     return; }
   if(g) g.remove();
-  top.innerHTML = `<b class="ws-name" title="Work space">${esc(w.name)}</b>${MONEY.on?`<button type="button" class="ws-fs mo-exit" data-moexit title="Leave Money Mode">✕ Exit Money Mode</button>`:""}${monHTML}
+  top.innerHTML = `<b class="ws-name" title="Work space">${esc(w.name)}</b>${tmpHTML}${MONEY.on?`<button type="button" class="ws-fs mo-exit" data-moexit title="Leave Money Mode">✕ Exit Money Mode</button>`:""}${monHTML}
     <button type="button" class="ws-fs ws-selbtn${WS.selOn?" on":""}" data-wssel aria-pressed="${!!WS.selOn}" title="${WS.selOn?"Stop selecting":"Tick records in any window, then Add to… — e.g. move tasks to another work order or project"}">${WS.selOn?"☑ Selecting":"☐ Select"}</button>
     <button type="button" class="ws-fs" data-wsfs title="${document.fullscreenElement?"Leave full screen (Esc)":"Fill this monitor — hides the browser bars"}">${document.fullscreenElement?"⤡ Exit full screen":"⛶ Full screen"}</button>
     <span class="seg ws-view" role="group" aria-label="Work space view"><button type="button" data-wsview="win" class="${tabs?"":"on"}" aria-pressed="${!tabs}" title="All modules side by side in windows">▦ Windows</button><button type="button" data-wsview="tabs" class="${tabs?"on":""}" aria-pressed="${tabs}" title="One module at a time, a tab for each">▭ Tabs</button></span>${tabHTML}`;
@@ -39978,6 +40126,10 @@ if(!PANE){
     const g=e.target.closest("#wsDock [data-wsgo]"); if(g){ if(g.dataset.sch && UI.meetings){ UI.meetings.sch=g.dataset.sch; try{ localStorage.setItem("eos_sched_tab", g.dataset.sch); }catch{} }
       const k=g.closest(".ws-z")?.dataset.k, v=k && WS.view[k], h=(v && v.h) || g.dataset.wsgo; wsAway(h); return; }
     const ed=e.target.closest("#wsDock [data-wsedit]"); if(ed){ e.preventDefault(); wsEditor(); }
+    const wc=e.target.closest("#wsDock [data-wschg]"); if(wc){ wsChgMenu(wc, +wc.dataset.wschg); return; }   // v679
+    if(e.target.closest("#wsTopBar [data-wsreset],#wsDock [data-wsreset]")){ wsReset(); return; }
+    if(e.target.closest("#wsTopBar [data-wssave],#wsDock [data-wssave]")){ wsSaveSheet(); return; }
+    const we=e.target.closest("#wsDock [data-wsexp]"); if(we){ wsExpandZone(+we.dataset.wsexp); return; }
     const vw=e.target.closest(":is(#wsDock,#wsTopBar) [data-wsview]"); if(vw){ WS.mode=vw.dataset.wsview; try{ localStorage.setItem("eos_ws_view", WS.mode); }catch{} wsRender(); return; }
     const zf=e.target.closest("#wsDock .ws-z[data-k]"); if(zf) wsFocus(zf.dataset.k);
     const tb=e.target.closest(":is(#wsDock,#wsTopBar) [data-wstab]"); if(tb){ WS.tab=+tb.dataset.wstab; WS.foc=wsKey(WS.tab); wsRender(); return; }
@@ -40228,7 +40380,7 @@ function wsOpenRecord(){
   const page = route.page==="home" ? "tasks" : route.page, h=`#/${page}/${encodeURIComponent(route.id)}`;
   // the window that holds this record's module, on any monitor; else window 1 of monitor 1
   let at=null; const n=wsMonitors(w);
-  for(let sc=0; sc<n && !at; sc++){ const S=wsScreenOf(w, sc), L=wsLayout(S.layout); for(let i=0;i<L.r.length;i++){ const m=wsMod(((S.zones||{})[i]||{}).m); if(m && m[2]===`#/${page}`){ at={ sc, i }; break; } } }
+  for(let sc=0; sc<n && !at; sc++){ const S=wsScreenOf(w, sc), L={ r:wsRectsOf(S) }; for(let i=0;i<L.r.length;i++){ const m=wsMod(((S.zones||{})[i]||{}).m); if(m && m[2]===`#/${page}`){ at={ sc, i }; break; } } }
   const fallback=!at; if(!at) at={ sc:0, i:0 };
   const k=`ws-${at.sc}-${at.i}`;
   if(!DYN.on){ DYN.on=true; try{ localStorage.setItem("eos_dynf","1"); }catch{} }
@@ -40267,7 +40419,7 @@ function wsEditor(){
         wrap.querySelector("#wsDel").disabled=true; return; }
       if(!cur){ box.innerHTML=modeSeg+`<p class="muted">You have no work spaces yet.</p><button type="button" class="tbtn new" id="wsNew1">+ New work space</button>`; wireMode(); box.querySelector("#wsNew1").onclick=()=>{ cur=newWs(); paint(); }; wrap.querySelector("#wsDel").disabled=true; return; }
       wrap.querySelector("#wsDel").disabled=false;
-      const nMon=wsMonitors(cur); if(es>=nMon) es=0; const S=scr(es); S.zones ||= {}; const L=wsLayout(S.layout);
+      const nMon=wsMonitors(cur); if(es>=nMon) es=0; const S=scr(es); S.zones ||= {}; const L={ r:wsRectsOf(S) };
       box.innerHTML = modeSeg + (mode!=="ws" ? `<p class="muted ws-modetip">${mode==="money"?"The windows Money Mode opens (Budget › Money Mode). Money Mode turns on the Dynamic filter: click a contract, work order, PO or invoice in any window and the others show what is tied to it. Windows can hold a whole module or one of its tabs — Budget › Contracts, POs, Invoices…":"The windows Meeting Mode opens. The minutes dock on the right."}</p>${mode==="meeting"?`<button type="button" class="tbtn" id="wsMtgUseWs">Use my active work space instead</button>`:`<button type="button" class="tbtn" id="wsMoneyReset">Back to the standard Money Mode windows</button>`}` : `<div class="ws-list">${d.list.map(w=>`<button type="button" class="ws-li${w===cur?" on":""}" data-wid="${esc(w.id)}">${w.id===d.active?"● ":""}${esc(w.name)}</button>`).join("")}<button type="button" class="ws-li add" id="wsNew">+ New</button></div>
         <label class="ws-nm">Name<input id="wsName" maxlength="60" value="${esc(cur.name)}"></label>
         <label class="g-tg ws-act"><input type="checkbox" id="wsIsAct"${cur.id===d.active?" checked":""}><i></i>The active work space (the square button turns this one on)</label>`) + `
@@ -40277,7 +40429,7 @@ function wsEditor(){
         ${nMon>1?`<div class="ws-montabs">${[...Array(nMon)].map((_,i)=>`<button type="button" class="ws-li${i===es?" on":""}" data-es="${i}">Monitor ${i+1}${i===0?" (this one)":""}</button>`).join("")}</div>`:""}
         ${nMon>1 && es>0 ? `<div class="ws-lbl">Monitor ${es+1} opens on</div><div class="ws-place"><select id="wsScreenPick"><option value="">Automatically (the ${es===1?"first":"second"} other screen, left to right)</option>${(WS.scrList||[]).map((x,j)=>`<option value="${j}"${S.place && wsSameScreen(S.place,x)?" selected":""}>${esc(wsScreenName(x, j))}</option>`).join("")}${S.place && !(WS.scrList||[]).some(x=>wsSameScreen(S.place,x)) ? `<option value="keep" selected>${esc(wsScreenName(S.place))} (saved)</option>` : ""}</select>${(WS.scrList||[]).length?"":`<span class="muted"> Click <b>Detect my monitors</b> to choose a screen.</span>`}</div>` : ""}
         <div class="ws-lbl">Layout${nMon>1?` — monitor ${es+1}`:""}</div>
-        <div class="ws-lays">${WS_LAYOUTS.map(l=>`<button type="button" class="ws-lay${l.id===S.layout?" on":""}" data-lay="${l.id}" title="${esc(l.name)}">${l.r.map(([x,y,w,h])=>`<i style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></i>`).join("")}</button>`).join("")}</div>
+        <div class="ws-lays">${S.layout==="custom"?`<button type="button" class="ws-lay custom on" title="Custom — saved from a live work space. Pick a layout to replace it." disabled>${L.r.map(([x,y,w,h])=>`<i style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></i>`).join("")}</button>`:""}${WS_LAYOUTS.map(l=>`<button type="button" class="ws-lay${l.id===S.layout?" on":""}" data-lay="${l.id}" title="${esc(l.name)}">${l.r.map(([x,y,w,h])=>`<i style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"></i>`).join("")}</button>`).join("")}</div>
         <div class="ws-lbl">What each window shows${nMon>1?` — monitor ${es+1}`:""}</div>
         <div class="ws-map">${L.r.map(([x,y,w,h],i)=>`<label class="ws-cell" style="left:${x*100}%;top:${y*100}%;width:${w*100}%;height:${h*100}%"><span>Window ${i+1}</span>
           ${(()=>{ const cm=wsMod(((S.zones||{})[i]||{}).m), g=cm?cm[4]:"", views=mods.filter(m=>m[4]===g);
@@ -40302,7 +40454,7 @@ function wsEditor(){
       box.querySelector("#wsIsAct").onchange=e=>{ d.active = e.target.checked ? cur.id : (d.list.find(w=>w!==cur)||{}).id || cur.id; paint(); };
     };
     const wireCells = () => { const S=scr(es);
-      box.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{ S.layout=b.dataset.lay; const n=wsLayout(S.layout).r.length; Object.keys(S.zones||{}).forEach(k=>{ if(+k>=n) delete S.zones[k]; }); paint(); });
+      box.querySelectorAll("[data-lay]").forEach(b=>b.onclick=()=>{ S.layout=b.dataset.lay; delete S.rects; const n=wsLayout(S.layout).r.length; Object.keys(S.zones||{}).forEach(k=>{ if(+k>=n) delete S.zones[k]; }); paint(); });
       box.querySelectorAll("[data-zgroup]").forEach(sel=>sel.onchange=()=>{ S.zones=S.zones||{}; const z=(S.zones[sel.dataset.zgroup] ||= {}); const first=mods.find(m=>m[4]===sel.value); if(first) z.m=first[0]; else delete z.m; if(!z.m && !z.c) delete S.zones[sel.dataset.zgroup]; paint(); });
       box.querySelectorAll("[data-zone]").forEach(sel=>sel.onchange=()=>{ S.zones=S.zones||{}; const z=(S.zones[sel.dataset.zone] ||= {}); if(sel.value) z.m=sel.value; else delete z.m; if(!z.m && !z.c) delete S.zones[sel.dataset.zone]; paint(); });
       box.querySelectorAll("[data-mons]").forEach(b=>b.onclick=()=>{ cur.monitors=+b.dataset.mons; if(cur.screens) cur.screens=cur.screens.slice(0, cur.monitors-1); for(let i=1;i<cur.monitors;i++) scr(i); paint(); });
