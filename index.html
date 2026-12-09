@@ -7530,7 +7530,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v683 · 2026-12-09";
+const BUILD = "v684 · 2026-12-09";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -7539,12 +7539,16 @@ window.EOS_BUILD = BUILD;
 const EOS_TZ = "America/New_York";
 /* v682: one cached formatter (a new Intl formatter on every call made list searches crawl — they ask for "today" once per row) */
 const EOS_DAY_FMT = new Intl.DateTimeFormat("sv-SE",{ timeZone:EOS_TZ, year:"numeric", month:"2-digit", day:"2-digit" });
-const eosDay = (n=0) => EOS_DAY_FMT.format(new Date(Date.now()+n*864e5));
+const EOS_DAY_MEMO = new Map();   // a day is the same for the whole minute, and a list asks once per row
+const eosDay = (n=0) => { const now=Date.now(), k=Math.floor(now/6e4)+"|"+n; let v=EOS_DAY_MEMO.get(k); if(v===undefined){ if(EOS_DAY_MEMO.size>64) EOS_DAY_MEMO.clear(); v=EOS_DAY_FMT.format(new Date(now+n*864e5)); EOS_DAY_MEMO.set(k,v); } return v; };
 const eosToday = () => eosDay(0);
 const BUILD_Q = "v=" + encodeURIComponent(BUILD.split(" ")[0]);
 
 /* ═════════ UTIL ═════════ */
 const $ = (s,r=document)=>r.querySelector(s);
+/* v683: typing in a list's search box sets the text at once, but the list is drawn once the typing pauses — not once per letter */
+let RENDER_SOON_T = 0;
+function renderSoon(ms=110){ clearTimeout(RENDER_SOON_T); RENDER_SOON_T=setTimeout(()=>{ RENDER_SOON_T=0; try{ render(); }catch(e){ console.error(e); } }, ms); }
 /* Search highlighting. Every list page filters on its own search box; before painting, the page
    calls setHL(term) and then uses hl() instead of esc() on the fields it searched. hl() escapes
    first and only then inserts <mark>, so a match can never break the surrounding markup. */
@@ -9726,7 +9730,7 @@ function renderMeetings(){
     $("#calSub")?.addEventListener("click",calSubscribeDialog);
     $("#bar").querySelectorAll("[data-sch]").forEach(b=>b.addEventListener("click",()=>{ if(b.dataset.sch==="happening"||b.dataset.sch==="events"){ evSchGo(b.dataset.sch); return; } ui.sch=b.dataset.sch; try{ localStorage.setItem("eos_sched_tab", ui.sch); }catch{} render(); }));
     $("#mtgNew")?.addEventListener("click",()=>startNew("meetings","meetings",{scheduled_at:calSlot(new Date(), 9)}));
-    $("#q").addEventListener("input",e=>{ui.q=e.target.value;render();});
+    $("#q").addEventListener("input",e=>{ui.q=e.target.value;renderSoon();});
   }
   $("#printAgenda").textContent = route.id ? "Print agenda" : ({week:"Print week",day:"Print day",agenda:"Print agenda list"})[ui.view] || "Print month";
   pageWinControls();   // v241: S M L ⤢ Snap Float for the module
@@ -18776,7 +18780,7 @@ function renderReview(){
   if(mountBar("review", `<h1>Review</h1><input type="search" id="q" placeholder="Search the review queue…" value="${esc(ui.q)}">
     <div class="seg hd-tabs">${[["open","Needs a decision"],["resolved","Resolved"]].map(([k,l])=>`<button data-f="${k}" class="${ui.scope===k?"on":""}">${l}</button>`).join("")}</div><span class="grow"></span>
     <span id="composeAll" class="acts" data-hd="keep"></span>`)){
-    $("#q").addEventListener("input",e=>{ui.q=e.target.value;render();});
+    $("#q").addEventListener("input",e=>{ui.q=e.target.value;renderSoon();});
     $("#bar").querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{ui.scope=b.dataset.f;render();}));
   }
   syncSeg("#bar .seg button", ui.scope);
@@ -20693,7 +20697,7 @@ function renderTasks(){
     <input type="search" id="q" class="work-q" placeholder="Search tasks, work orders and projects…" value="${esc(UI.work.q)}">
     <select id="grp" hidden><option value="none"${ui.group==="none"?" selected":""}>No grouping</option><option value="project"${ui.group==="project"?" selected":""}>Group by work order</option><option value="lead"${ui.group==="lead"?" selected":""}>Group by labor</option><option value="dept"${ui.group==="dept"?" selected":""}>Group by department</option><option value="org"${ui.group==="org"?" selected":""}>Group by organization</option></select>
     ${lkBarHTML("tasks")}<span class="grow"></span>${canEdit("tasks")?`<button class="tbtn new" id="newBtn">+ New task</button>`:""}<button class="tbtn" id="expBtn" title="Download what this list is showing">⤓ Export</button><button onclick="window.print()" class="tbtn">Print</button>`)){
-    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);render();});
+    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);renderSoon();});
     if(HD.el && HD.el.fsp) HD.el.fsp.hidden=true;   // Work › Tasks rollout: Filter is on the list card now, not in the header
     $("#grp").addEventListener("change",e=>{ui.group=e.target.value;render();});
     $("#expBtn").addEventListener("click",e=>listExportMenu(e.currentTarget,"tasks"));
@@ -29482,7 +29486,7 @@ function renderProjects(){
     <div class="seg" id="pk" hidden>${[["all","All"],["Project","Projects"],["Program","Programs"]].map(([k,l])=>`<button data-k="${k}" class="${ui.kind===k?"on":""}">${l}</button>`).join("")}</div>
     <select id="grp" hidden><option value="none">No grouping</option><option value="type">Group by type</option><option value="category">Group by category</option><option value="phase">Group by phase</option><option value="lead">Group by lead</option></select>
     ${lkBarHTML("projects")}<span class="grow"></span>${canEdit("projects")?`<button class="tbtn" id="prNew" data-hd="new">+ Project</button>`:""}<button onclick="window.print()" class="tbtn">Print</button>`)){
-    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);render();});
+    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);renderSoon();});
     if(HD.el && HD.el.fsp) HD.el.fsp.hidden=true;   // Filter is on the list card (Sam, Dec 1)
     $("#grp").value=ui.group; $("#grp").addEventListener("change",e=>{ui.group=e.target.value;render();});
     $("#pk").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ ui.kind=b.dataset.k; $("#pk").querySelectorAll("button").forEach(x=>x.classList.toggle("on",x===b)); render(); }));
@@ -29791,7 +29795,7 @@ function renderBudget(){
     <span class="grow"></span><button type="button" id="moneyBtn" class="tbtn mo-go" data-hd="view" title="Money Mode: link invoices, POs, contracts and work across your windows">$ Money Mode</button><button id="blExp" class="tbtn" hidden>Export</button><button onclick="window.print()" class="tbtn">Print</button>`)){
     $("#moneyBtn").addEventListener("click",()=>{ if(MONEY.on) moneyStop(); else moneyStart(route.id && moneyKind(route.id) ? { t:moneyKind(route.id), id:route.id } : null); });
     $("#blExp").addEventListener("click",e=>blExport(e.currentTarget));
-    $("#q").addEventListener("input",e=>{ ui.q=e.target.value; if(UI.budgetL&&UI.budgetL.shut){ UI.budgetL.shut.clear(); UI.budgetL.poShut.clear(); UI.budgetL.invShut.clear(); } render(); });
+    $("#q").addEventListener("input",e=>{ ui.q=e.target.value; if(UI.budgetL&&UI.budgetL.shut){ UI.budgetL.shut.clear(); UI.budgetL.poShut.clear(); UI.budgetL.invShut.clear(); } renderSoon(); });
     $("#bt").querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>{ ui.tab=budgetOpen(b.dataset.k); if(route.id) go("budget"); else render(); }));
   }
   $("#bt")?.querySelectorAll("button").forEach(b=>b.classList.toggle("on", b.dataset.k===BUDGET_GROUP[ui.tab])); moneyBtnPaint();
@@ -31875,7 +31879,7 @@ function renderWorkOrders(){
   if(mountBar("workorders", `${workSwitchHTML("workorders")}<input type="search" id="q" class="work-q" placeholder="Search tasks, work orders and projects…" value="${esc(UI.work.q)}">
     <select id="grp" hidden><option value="none"${ui.group==="none"?" selected":""}>No grouping</option><option value="lead"${ui.group==="lead"?" selected":""}>Group by lead</option><option value="dept"${ui.group==="dept"?" selected":""}>Group by department</option><option value="category"${ui.group==="category"?" selected":""}>Group by category</option></select>
     ${lkBarHTML("workorders")}<span class="grow"></span>${canEdit("work_orders")?`<button class="tbtn new" id="newBtn">+ New work order</button>`:""}<button class="tbtn" id="expBtn" title="Download what this list is showing">⤓ Export</button><button onclick="window.print()" class="tbtn">Print</button>`)){
-    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);render();});
+    $("#q").addEventListener("input",e=>{workSetQ(e.target.value);renderSoon();});
     if(HD.el && HD.el.fsp) HD.el.fsp.hidden=true;   // Filter is on the list card (Sam, Dec 1)
     $("#grp").addEventListener("change",e=>{ui.group=e.target.value;render();});
     $("#expBtn").addEventListener("click",e=>listExportMenu(e.currentTarget,"workorders"));
@@ -31950,7 +31954,7 @@ function renderPeople(){
     lkWireBar("people");
     $("#newPerson")?.addEventListener("click",()=>startNew("people","people", !["all","orgs","chart","accounts"].includes(ui.scope)?{person_type:ui.scope}:(ui.dept?{department:ui.dept}:null)));
     $("#newOrg")?.addEventListener("click",()=>{ UI.newPrefill=null; UI.newFrom=route.page==="people"?route.id:null; UI.edit={table:"organizations", id:"org:new"}; if(route.id==="org:new"){ $("#detail").innerHTML=""; render(); } else go("people","org:new"); });
-    $("#q").addEventListener("input",e=>{ui.q=e.target.value;render();});
+    $("#q").addEventListener("input",e=>{ui.q=e.target.value;renderSoon();});
     $("#bar").querySelectorAll(".seg button").forEach(b=>b.addEventListener("click",()=>{ui.scope=b.dataset.f;render();}));
     $("#dept").addEventListener("change",e=>{ui.dept=e.target.value;render();});
     $("#sysF").addEventListener("change",e=>{ui.sys=e.target.value;render();});
@@ -40975,7 +40979,7 @@ function renderEvents(){
     mountBar(key, `<h1>Scheduling</h1>${evSchTabs(tab)}<input type="search" id="q" placeholder="Search events — title, street, type, organizer…" value="${esc(ui.q)}">
       ${tab==="events"?lkBarHTML("events"):evHapSelBtnHTML()}<span class="grow"></span>${canEdit("events")?`<button class="tbtn new" id="evNew">+ Event</button>`:""}<button class="tbtn" id="evPrint" title="Print this view">Print</button>`);
     $("#bar").querySelectorAll("[data-sch]").forEach(b=>b.addEventListener("click",()=>evSchGo(b.dataset.sch)));
-    $("#q").addEventListener("input",e=>{ ui.q=e.target.value; render(); });
+    $("#q").addEventListener("input",e=>{ ui.q=e.target.value; renderSoon(); });
     $("#evNew")?.addEventListener("click",()=>{ const d=new Date(); d.setMinutes(0,0,0); d.setHours(d.getHours()+1); startNew("events","events",{starts_at:d.toISOString(), status:"Planned"}); });
     $("#evPrint").addEventListener("click",()=>window.print());
     if(tab==="events") lkWireBar("events");
