@@ -5344,6 +5344,16 @@ body.v167home #content{container-type:inline-size;container-name:home}
 .idle-warn{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:9999;max-width:min(560px,calc(100vw - 24px));background:var(--panel);color:var(--ink,#1d1d1f);border:1px solid var(--line,#d2d2d7);border-left:4px solid var(--s-blocked,#D70015);border-radius:var(--radius-lg);box-shadow:var(--shadow-3);padding:12px 14px;font-size:var(--fs-base);line-height:var(--lh-normal)}
 .idle-warn button{margin:6px 6px 0 0}
 .pe-row{padding:9px 2px;border-top:1px solid var(--line-2)} .pe-row:first-child{border-top:0}
+/* v708 Scheduled Processes and Record Filter Administration */
+.sc-t{width:100%;min-width:820px} .sc-t.sc-o{min-width:560px} .sc-t td{vertical-align:top} .sc-t .sc-d{font-size:var(--fs-xs);margin-top:2px} .sc-t .sc-n{font-size:var(--fs-xs);color:var(--ink-3);margin-top:2px}
+.sc-t tr.sc-r{cursor:pointer} .sc-t tr.sc-r:focus-visible{outline:2px solid var(--accent);outline-offset:-2px} .sc-t tr.sc-r.open>td{background:color-mix(in srgb,var(--accent) 12%,var(--panel))}
+.sc-msg{font-size:var(--fs-xs);color:var(--ink-2);margin-top:3px;max-width:46ch;overflow-wrap:anywhere} .sc-bad{font-size:var(--fs-xs);color:var(--s-blocked);font-weight:var(--fw-semibold)}
+.sc-t tr.sc-x>td{background:var(--panel-2);padding:10px 14px 14px} .sc-xh{font-size:var(--fs-sm);font-weight:var(--fw-semibold);margin:0 0 8px} .sc-runs{width:100%} .sc-runs td,.sc-runs th{padding:5px 8px;font-size:var(--fs-sm)}
+.shf-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:14px;margin:0 0 14px;border:1px solid var(--line);border-radius:var(--radius-lg);background:var(--panel-2)}
+.shf-form h4{grid-column:1/-1;margin:0;font-size:var(--fs-md)} .shf-form label{display:flex;flex-direction:column;gap:4px;min-width:0} .shf-form label>span,.shf-sum>span{font-size:var(--fs-xs);color:var(--ink-3)}
+.shf-form select,.shf-form input{width:100%;min-width:0;box-sizing:border-box} .shf-sum{grid-column:1/-1;display:flex;flex-direction:column;gap:2px} .shf-sum b{font-weight:var(--fw-regular);overflow-wrap:anywhere}
+.shf-btns{grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap} .shf-btns .err:empty{display:none} .shf-t.sc-t{min-width:760px} .shf-a{white-space:nowrap;text-align:right} .shf-a .k-btn+.k-btn{margin-left:6px}
+@media(max-width:640px){ .shf-form{grid-template-columns:minmax(0,1fr)} }
 .pe-msg{font-size:var(--fs-sm);overflow-wrap:anywhere} .pe-meta{font-size:var(--fs-sm);color:var(--ink-3);margin-top:3px;overflow-wrap:anywhere}
 
 /* v185 field forms: photos, outbox, record photos */
@@ -7806,7 +7816,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v707 · 2026-12-10";
+const BUILD = "v708 · 2026-12-10";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -8542,6 +8552,7 @@ function lkViewsMenu(btn, page){
   const allCols = [...new Map([...cols, ...[...hid].map(k=>[k, (lkGet("eos_collabels_"+page,{})[k])||k])]).entries()];
   const m=document.createElement("div"); m.id="lkPop"; m.className="exp-menu lk-pop"+(fcAll(page)?" fc-pop":"");
   m.innerHTML = `${bi.length?`<div class="exp-s">Views</div>${bi.map((v,i)=>`<button data-bi="${i}"><span>${esc(v.name)}</span></button>`).join("")}`:""}
+    <div id="lkShared">${shfMenuHTML(page)}</div>
     <div class="exp-s">My saved views</div>
     ${saved.length?saved.map((v,i)=>`<div class="lk-sv"><button data-sv="${i}"><span>${esc(v.name)}</span></button><button class="lk-x" data-del="${i}" title="Delete this saved view">×</button></div>`).join(""):`<div class="lk-none">None yet — set the list up the way you like, then save it.</div>`}
     <form class="lk-save"><input id="lkName" placeholder="Name this view…" maxlength="40" autocomplete="off"><button type="submit" class="tbtn">Save</button></form>
@@ -8551,6 +8562,9 @@ function lkViewsMenu(btn, page){
   m.style.top=(r.bottom+window.scrollY+4)+"px";
   m.style.left=(Math.max(8, Math.min(r.left, window.innerWidth-m.offsetWidth-8))+window.scrollX)+"px";
   m.querySelectorAll("[data-bi]").forEach(b=>b.addEventListener("click",()=>{ lkClosePop(); lkApply(page, bi[+b.dataset.bi].st); }));
+  /* v708: views an administrator shared with everyone, this person's role or their security profile */
+  m.querySelector("#lkShared").addEventListener("click",e=>{ const b=e.target.closest("[data-shf]"); if(!b) return; const f=shfMine(page).find(x=>x.id===b.dataset.shf); if(!f) return; lkClosePop(); lkApply(page, f.st); editToast(`Showing “${f.name}”`); });
+  if(!SHF_ALL) shfLoad().then(()=>{ const b=m.querySelector("#lkShared"); if(b && m.isConnected) b.innerHTML=shfMenuHTML(page); });
   m.querySelectorAll("[data-sv]").forEach(b=>b.addEventListener("click",()=>{ lkClosePop(); lkApply(page, saved[+b.dataset.sv].st); editToast(`Showing “${saved[+b.dataset.sv].name}”`); }));
   m.querySelectorAll("[data-del]").forEach(b=>b.addEventListener("click",e=>{ e.stopPropagation(); const s=lkGet("eos_views_"+page,[]); const gone=s.splice(+b.dataset.del,1); lkSet("eos_views_"+page,s); lkClosePop(); lkViewsMenu(btn,page); editToast(`Deleted “${gone[0].name}”`); }));
   m.querySelector(".lk-save").addEventListener("submit",e=>{ e.preventDefault(); const nm=$("#lkName").value.trim(); if(!nm){ $("#lkName").focus(); return; }
@@ -35100,6 +35114,8 @@ const SYS_ICONS = {
   kit:'<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="3.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><path d="M13.5 17h7M17 13.5v7"/>',
   recycle:'<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
   errors:'<path d="M12 3.5l9 16H3z"/><path d="M12 10v4.5M12 17.2h.01"/>',
+  sched:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.2 2"/>',
+  filters:'<path d="M4 5h16l-6.2 7.2V19l-3.6-1.8v-5z"/>',
   backups:'<ellipse cx="12" cy="6" rx="7.5" ry="3"/><path d="M4.5 6v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3V6"/><path d="M4.5 12v6c0 1.7 3.4 3 7.5 3s7.5-1.3 7.5-3v-6"/>',
   health:'<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/>',
   logins:'<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8"/><path d="M16 11.5l1.5 1.5 3-3"/>',
@@ -36052,9 +36068,9 @@ const SYS_SECTIONS = [
   { key:"access",   title:"User Administration",        perm:"roles.manage",    group:"admin",   desc:"Everyone who can sign in, their role, and the security profile that decides what they see and do." },
   { key:"roles",    title:"Role Administration",        perm:"roles.manage",    group:"admin",   desc:"The roles in the system, and the security assignment each role gives its people." },
   { key:"gisdata",  title:"Asset Administration",       perm:"settings.manage", group:"admin",   desc:"Every kind of asset EOS keeps and where it is loaded: GIS layers uploaded as files, and assets with no place on the map (the equipment inside a pump station, vehicles) loaded from a spreadsheet. Also the asset types and classes they are filed under." },
-  { key:"_filters", title:"Record Filter Administration", group:"admin", task:"01726", desc:"Shared filters for everyone, a job or an access profile." },
+  { key:"filters",  title:"Record Filter Administration", perm:"settings.manage", group:"admin", desc:"Saved views of a list shared with everyone, one role or one security profile." },
   { key:"_impexp",  title:"Import / Export",            group:"admin", task:"01730", desc:"Every import and export in one place, including the OpenGov export." },
-  { key:"_sched",   title:"Scheduled Processes",        group:"admin", task:"01735", desc:"Everything that runs on a schedule, when it last ran and whether it worked." },
+  { key:"sched",    title:"Scheduled Processes",        perm:"settings.manage", group:"admin",   desc:"Everything that runs on a schedule, when it last ran and whether it worked." },
   { key:"errors",   title:"Error Log",                  perm:"settings.manage", group:"admin",   desc:"Errors people hit on screens in the last 7 days, grouped by kind." },
   { key:"recycle",  title:"Recycle Bin",                perm:"records.delete",  group:"admin",   desc:"Deleted records. Restore any of them within 30 days." },
   { key:"backups",  title:"Backups",                    perm:"settings.manage", group:"admin",   desc:"The latest backup copy and how its row counts compare with today." },
@@ -36104,6 +36120,9 @@ function sysCardStatus(k){
   if(k==="libraries"){ const L=fwLibs(); return { line:`${Object.keys(L).length} dropdown lists` }; }
   if(k==="mapcfg"){ const c=D.gisLocator; return { line:`${c&&c.url&&c.enabled!==false?`Address locator: ${c.name||"on"}`:"No address locator"} · ${Object.keys(BASEMAPS).length} basemaps` }; }
   if(k==="assetcare"){ const a=acCfg(); return { line:`${a.condition.length}-step condition · criticality ${a.criticality.map(x=>x.key).join("/")} · ${acFailLibs().filter(Boolean).length?"failure codes set":"failure codes"} · ${(P14.tpl||[]).filter(t=>t.kind==="pm").length} PM plans` }; }
+  if(k==="sched"){ const r=SCHED.rows; if(!r) return { line:"What runs on a timer, and whether it worked" }; const bad=r.filter(x=>x.active && (x.last_status==="failed" || +x.failed_24h>0)).length;
+    return { line:`${r.length} process${r.length===1?"":"es"} · ${bad?`${bad} with a failed run in 24 hours`:"no failed runs in 24 hours"}`, state: bad?"warn":"ok" }; }
+  if(k==="filters"){ const n=SHF_ALL?Object.values(SHF_ALL).reduce((a,l)=>a+(Array.isArray(l)?l.length:0),0):null; return { line: n==null?"Saved views shared with other people":n?`${n} shared filter${n===1?"":"s"}`:"None shared yet" }; }
   if(k==="errors"){ const r=D.pageErr; if(r===false) return { line:"Not set up yet · run db/007" }; if(!r) return { line:"Errors caught on screens, grouped" };
     const tot=r.reduce((a,x)=>a+x.n,0); return { line: tot?`${tot} in the last 7 days · ${r.length} kind${r.length===1?"":"s"}`:"None in the last 7 days", state: tot?"warn":"ok" }; }
   if(k==="backups"){ const r=D.backupRep; if(r===false) return { line:"Not set up yet · run db/007" }; if(!r) return { line:"Backup copies and row counts" };
@@ -36157,6 +36176,8 @@ function sysSectionHTML(k){
   if(k==="mapcfg") return mapCfgPanel();
   if(k==="assetcare") return acPanel();
   if(k==="errors") return errorsPanel();
+  if(k==="sched") return schedPanel();
+  if(k==="filters") return shfPanel();
   if(k==="backups") return backupsPanel();
   if(k==="recycle") return recyclePanel();
   if(k==="email"){ const act=[...D.activity].sort((a,b)=>a.day.localeCompare(b.day)); const mx=Math.max(1,...act.map(a=>a.emails));
@@ -36214,6 +36235,8 @@ async function renderSystem(){
     if(sec.key==="mapcfg") wireMapCfg();
     if(sec.key==="assetcare") wireAc();
     if(sec.key==="errors") wireErrors();
+    if(sec.key==="sched") wireSched();
+    if(sec.key==="filters") wireShf();
     if(sec.key==="backups") wireBackups();
     if(sec.key==="recycle") wireRecycle();
     if(sec.key==="settings") wireLimits();
@@ -36228,7 +36251,8 @@ async function renderSystem(){
   $("#content").innerHTML = `<div class="adm-home">${K.pageHead({cls:"adm-head", icon:sysIcon("settings"), title:"Administration", desc:"Set up and look after EOS: people and access, assets, settings, record pages, pick lists and the email ingest."})}${K.hub(groups)}</div>`;
   $("#content").querySelectorAll("[data-sysk]").forEach(a=>{ const x=secs.find(y=>y.key===a.dataset.sysk); if(x&&(x.link||x.task)) a.addEventListener("click",e=>{ e.preventDefault(); sysGo(x); }); });
   if(can("settings.manage") && !D.sysPre){ D.sysPre=true;
-    Promise.allSettled([rpc("eos_page_errors",{p_days:7}).then(r=>{ D.pageErr=Array.isArray(r)?r:false; }).catch(()=>{ D.pageErr=false; }), rpc("eos_backup_report",{}).then(r=>{ D.backupRep=r&&typeof r==="object"&&!Array.isArray(r)&&r.schemas?r:false; }).catch(()=>{ D.backupRep=false; }), rest("v_recycle_bin?select=id,clears_at&order=deleted_at.desc").then(r=>{ D.recycle=Array.isArray(r)?r:false; }).catch(()=>{ D.recycle=false; })])
+    Promise.allSettled([rpc("eos_page_errors",{p_days:7}).then(r=>{ D.pageErr=Array.isArray(r)?r:false; }).catch(()=>{ D.pageErr=false; }), rpc("eos_backup_report",{}).then(r=>{ D.backupRep=r&&typeof r==="object"&&!Array.isArray(r)&&r.schemas?r:false; }).catch(()=>{ D.backupRep=false; }), rest("v_recycle_bin?select=id,clears_at&order=deleted_at.desc").then(r=>{ D.recycle=Array.isArray(r)?r:false; }).catch(()=>{ D.recycle=false; }),
+      rpc("eos_scheduled_processes",{}).then(r=>{ if(Array.isArray(r)) SCHED.rows=r.slice().sort((a,b)=>schedTitle(a.name).localeCompare(schedTitle(b.name))); }).catch(()=>{}), shfLoad()])
       .then(()=>{ if(route.page==="system" && !route.id) renderSystem(); }); }
 }
 /* Turn the plain-text run summary into HTML with links: task numbers (00132, and the old 4-digit form), work order names, people names, org names. */
@@ -36371,6 +36395,186 @@ function wireErrors(){
   $("#peCopy").addEventListener("click", async e=>{ const r=D.pageErr||[]; const t=`EOS page errors (${BUILD})\n`+(r.length?r.map(x=>`${x.n}× ${x.message}  [${x.route||""} · ${(x.build||"").split(" ")[0]} · last ${x.last_at}]`).join("\n"):"none");
     try{ await navigator.clipboard.writeText(t); e.target.textContent="Copied"; }catch{ e.target.textContent="Copy failed"; } setTimeout(()=>{ e.target.textContent="Copy report"; }, 1800); });
 }
+/* ── Scheduled Processes (T-27-01735) · v708 ─────────────────────────────────
+   Everything the database runs on a timer, read through eos_scheduled_processes(). The page only reads: the schedule in
+   plain words, the last run and whether it worked, and a process's last 25 runs when you open it. The text of a job is
+   never sent to the page. Times are the city's (Eastern) time whatever the browser is set to. */
+const SCHED = { rows:null, err:"", open:"", runs:{} };
+const SCHED_INFO = {
+  "eos-ais-collect":           ["Boat positions", "Collects boat positions from AIS for the map."],
+  "eos-contract-renewals":     ["Contract renewal notices", "Sends the notices for contracts that are coming up for renewal."],
+  "eos-cron-prune":            ["Clear old run history", "Removes run history older than 30 days from this page."],
+  "eos-footprint-match":       ["Match buildings and parcels", "Matches records to building outlines and parcels."],
+  "eos-forestry-nightly":      ["Forestry & Grounds nightly queue", "Queues the nightly Forestry & Grounds run."],
+  "eos-geocode-documents":     ["Find document addresses", "Reads an address from a document's file name and finds it on the map."],
+  "eos-kb-location-guide":     ["Location guide", "Refreshes the location guide."],
+  "eos-locate-documents":      ["Place documents on the map", "Places documents that have no location yet and re-checks older ones."],
+  "eos-minutes-autosubmit":    ["Submit meeting minutes", "Submits meeting minutes left as a draft once their deadline passes."],
+  "eos-notify-daily":          ["Daily notifications", "Runs the daily notifications."],
+  "eos-opportunities-nightly": ["Scheduling opportunities", "Looks for new scheduling opportunities."],
+  "eos-recurring-daily":       ["Recurring work", "Creates the work that recurring schedules call for."],
+  "eos-set-associate":         ["Tie plan sets to places", "Ties plan sets to the facilities and buildings they show."],
+  "eos-work-geocode":          ["Find work addresses", "Finds where tasks and work orders are from their address."],
+  "eos-work-points":           ["Work on the map", "Refreshes the map point of every task and work order."],
+};
+const schedTitle = n => (SCHED_INFO[n]||[])[0] || (s=>s.charAt(0).toUpperCase()+s.slice(1))(String(n||"").replace(/^eos-/,"").replace(/[-_]+/g," "));
+const schedClock = (h,m) => new Date(2000,0,1,h,m).toLocaleTimeString("en-US",{hour:"numeric",minute:"2-digit"});
+function schedCity(d){ const o={}; new Intl.DateTimeFormat("en-US",{timeZone:"America/New_York",hourCycle:"h23",year:"numeric",month:"numeric",day:"numeric",hour:"numeric",minute:"numeric"}).formatToParts(d).forEach(p=>{ if(p.type!=="literal") o[p.type]=+p.value; }); return o; }
+/* the schedule patterns the jobs use; anything else is shown as it is written */
+function schedParse(r){
+  const p=String(r.schedule||"").trim().split(/\s+/); if(p.length!==5) return null;
+  const [mi,ho,dom,mon,dow]=p; if(dom!=="*"||mon!=="*") return null;
+  const days = dow==="*" ? null : dow==="1-5" ? [1,2,3,4,5] : /^\d(,\d)*$/.test(dow) ? dow.split(",").map(d=>(+d)%7) : false; if(days===false) return null;
+  let m;
+  if(mi==="*" && ho==="*") return {every:1, days};
+  if((m=mi.match(/^\*\/(\d+)$/)) && ho==="*" && +m[1]>0) return {every:+m[1], days};
+  if(/^\d+$/.test(mi) && ho==="*") return {hourly:+mi, days};
+  if(/^\d+$/.test(mi) && /^\d+(,\d+)*$/.test(ho)){
+    if(r.local_hour!=null) return {at:[[+r.local_hour, +mi]], days};
+    return {at: ho.split(",").map(h=>{ const d=new Date(); d.setUTCHours(+h, +mi, 0, 0); const c=schedCity(d); return [c.hour, c.minute]; }), days};
+  }
+  return null;
+}
+function schedWhen(r){ const s=schedParse(r); if(!s) return r.schedule||"";
+  const days = !s.days ? "" : s.days.join()==="1,2,3,4,5" ? "Weekdays" : s.days.map(d=>["Sun","Mon","Tue","Wed","Thu","Fri","Sat"][d]).join(", ");
+  if(s.every) return (s.every===1?"Every minute":`Every ${s.every} minutes`)+(days?` · ${days}`:"");
+  if(s.hourly!=null) return `Every hour at :${String(s.hourly).padStart(2,"0")}`+(days?` · ${days}`:"");
+  return `${days||"Every day"} at ${s.at.map(([h,m])=>schedClock(h,m)).join(" and ")}`;
+}
+function schedNext(r){
+  const s=schedParse(r); if(!s || !r.active) return null;
+  const real=new Date(); real.setSeconds(0,0); const c0=schedCity(real), now=new Date(c0.year,c0.month-1,c0.day,c0.hour,c0.minute), off=now-real;   // the city's clock, held in a local Date
+  const okDay = d => !s.days || s.days.includes(d.getDay()); let c=null;
+  if(s.every){ c=new Date(now); let n=0; do{ c=new Date(c.getTime()+6e4); }while((c.getMinutes()%s.every || !okDay(c)) && ++n<12000); }
+  else if(s.hourly!=null){ c=new Date(now); c.setMinutes(s.hourly,0,0); let n=0; while((c<=now || !okDay(c)) && ++n<200) c=new Date(c.getTime()+36e5); }
+  else for(let d=0; d<8 && !c; d++) for(const [h,m] of s.at){ const x=new Date(now); x.setDate(x.getDate()+d); x.setHours(h,m,0,0); if(x>now && okDay(x) && (!c || x<c)) c=x; }
+  return c ? new Date(c.getTime()-off) : null;
+}
+const schedTook = (a,b) => { if(!a||!b) return "—"; const s=(new Date(b)-new Date(a))/1000; return !(s>=0) ? "—" : s<1 ? "under a second" : s<90 ? `${Math.round(s)} s` : `${Math.round(s/60)} min`; };
+const schedChip = st => st==="succeeded" ? `<span class="chip done">Worked</span>` : st==="failed" ? `<span class="chip od">Failed</span>` : (st==="running"||st==="starting"||st==="sending"||st==="connecting") ? `<span class="chip soon">Running</span>` : st ? `<span class="chip due">${esc(st)}</span>` : `<span class="chip due">No run on record</span>`;
+function schedPanel(){
+  if(!(can("settings.manage")||can("see.system"))) return "";
+  const last=(D.runs||[])[0], h=(D.health||[])[0], hf=h?(h.results||[]).filter(x=>!x.passed).length:0;
+  const out = [
+    ["Email ingest", "Reads the mailbox and turns email into records.", "Every hour", last?(last.finished_at||last.started_at):null, last?(last.status==="failed"?`<span class="chip od">Failed</span>`:`<span class="chip done">${esc(STATUS[last.status]||last.status||"Ran")}</span>`):`<span class="chip due">No run on record</span>`, "runs", "Ingest Runs"],
+    ["Nightly check", "The checks that run every night on the data and the app.", "Every night", h?h.started_at:null, h?(hf?`<span class="chip od">${hf} failed</span>`:`<span class="chip done">All passed</span>`):`<span class="chip due">No run on record</span>`, "health", "Nightly Check"],
+  ];
+  return `<div class="card"><div class="ch"><h3>Run by the database</h3><span class="muted" id="scMeta"></span><span class="grow"></span><button type="button" class="k-btn k-secondary" id="scRun">Check again</button></div>
+    <div class="cb"><div class="muted" style="margin:0 0 10px;font-size:var(--fs-sm)">Everything the database runs on a timer. Schedules are in the city's time. Pick a process to see its last 25 runs. This page only reads: a schedule is changed in the database, not here.</div><div id="scBody">${K.loading()}</div></div></div>
+    <div class="card"><div class="ch"><h3>Run from outside the database</h3><span class="muted">scheduled tasks that report back here</span></div>
+    <div class="cb"><div class="scroll capped" style="max-height:none"><table class="sc-t sc-o"><thead><tr><th>Process</th><th>Schedule</th><th>Last run</th><th>Result</th><th></th></tr></thead><tbody>${out.map(o=>`<tr><td><b>${esc(o[0])}</b><div class="muted sc-d">${esc(o[1])}</div></td><td>${esc(o[2])}</td><td>${o[3]?`${esc(ago(o[3]))}<div class="muted sc-d">${esc(fdt(o[3]))}</div>`:"—"}</td><td>${o[4]}</td><td><a href="#/system/${o[5]}">${esc(o[6])}</a></td></tr>`).join("")}</tbody></table></div></div></div>`;
+}
+function schedRunsHTML(name){
+  const r=SCHED.runs[name]; if(!r) return K.loading(); if(r.err) return `<div class="err">${esc(r.err)}</div>`;
+  if(!r.length) return `<div class="muted" style="padding:8px 2px">No runs on record. Run history is kept for 30 days.</div>`;
+  return `<table class="sc-runs"><thead><tr><th>Started</th><th>Took</th><th>Result</th><th>Message</th></tr></thead><tbody>${r.map(x=>`<tr><td>${esc(fdt(x.started))}</td><td>${esc(schedTook(x.started,x.ended))}</td><td>${schedChip(x.status)}</td><td class="sc-msg">${esc(x.message||"")}</td></tr>`).join("")}</tbody></table>`;
+}
+function schedPaint(){
+  const box=$("#scBody"), meta=$("#scMeta"); if(!box) return; const rows=SCHED.rows;
+  if(SCHED.err){ if(meta) meta.textContent=""; box.innerHTML = /eos_scheduled_processes|schema cache|\b404\b/.test(SCHED.err) ? K.note("blocked","The list of scheduled processes is not available in this database yet.") : `<div class="err">${esc(SCHED.err)}</div>`; return; }
+  if(!rows){ box.innerHTML=K.loading(); return; }
+  const bad=rows.filter(r=>r.active && (r.last_status==="failed" || +r.failed_24h>0)).length, offN=rows.filter(r=>!r.active).length;
+  if(meta) meta.textContent = `${rows.length} process${rows.length===1?"":"es"}${offN?` · ${offN} switched off`:""} · ${bad?`${bad} with a failed run in the last 24 hours`:"no failed runs in the last 24 hours"}`;
+  if(!rows.length){ box.innerHTML=`<div class="muted" style="padding:14px 0">Nothing is scheduled in the database.</div>`; return; }
+  box.innerHTML = `<div class="scroll capped" style="max-height:none"><table class="sc-t"><thead><tr><th>Process</th><th>Schedule</th><th>Last run</th><th>Result</th><th class="num">Runs in 24 hours</th><th>Next run</th><th>Switched</th></tr></thead><tbody>${rows.map(r=>{ const open=SCHED.open===r.name, nx=schedNext(r), info=SCHED_INFO[r.name];
+    return `<tr class="r sc-r${open?" open":""}" data-sc="${esc(r.name)}" tabindex="0" role="button" aria-expanded="${open}"><td><b>${esc(schedTitle(r.name))}</b>${info?`<div class="muted sc-d">${esc(info[1])}</div>`:""}<div class="mono sc-n">${esc(r.name)}</div></td>
+      <td>${esc(schedWhen(r))}</td><td>${r.last_start?`${esc(ago(r.last_start))}<div class="muted sc-d">${esc(fdt(r.last_start))}</div>`:"—"}</td>
+      <td>${schedChip(r.last_status)}${r.last_message?`<div class="sc-msg">${esc(r.last_message)}</div>`:""}</td>
+      <td class="num">${(+r.runs_24h||0).toLocaleString()}${+r.failed_24h?`<div class="sc-bad">${(+r.failed_24h).toLocaleString()} failed</div>`:""}</td>
+      <td>${nx?esc(fdt(nx)):"—"}</td><td>${r.active?"On":`<span class="chip due">Off</span>`}</td></tr>${open?`<tr class="sc-x"><td colspan="7"><div class="sc-xh">Last 25 runs of ${esc(schedTitle(r.name))}${r.last_ok?` · last worked ${esc(fdt(r.last_ok))}`:""}</div>${schedRunsHTML(r.name)}</td></tr>`:""}`; }).join("")}</tbody></table></div>`;
+  box.querySelectorAll("[data-sc]").forEach(tr=>{ const pick=()=>{ const n=tr.dataset.sc; SCHED.open = SCHED.open===n ? "" : n; schedPaint();
+      if(SCHED.open && !SCHED.runs[n]) rpc("eos_scheduled_process_runs",{p_name:n}).then(x=>{ SCHED.runs[n]=Array.isArray(x)?x:[]; }).catch(e=>{ SCHED.runs[n]={err:e.message}; }).then(schedPaint); };
+    tr.addEventListener("click", pick); tr.addEventListener("keydown", e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); pick(); } }); });
+}
+async function schedLoad(){
+  try{ const r=await rpc("eos_scheduled_processes",{}); if(!Array.isArray(r)) throw new Error("eos_scheduled_processes returned an unexpected answer"); SCHED.rows=r.slice().sort((a,b)=>schedTitle(a.name).localeCompare(schedTitle(b.name))); SCHED.err=""; }
+  catch(e){ SCHED.rows=null; SCHED.err=e.message||"Could not read the scheduled processes"; }
+  schedPaint();
+}
+function wireSched(){ schedPaint(); schedLoad();
+  $("#scRun")?.addEventListener("click", ()=>{ SCHED.rows=null; SCHED.err=""; SCHED.runs={}; schedPaint(); schedLoad(); }); }
+
+/* ── Record Filter Administration (T-27-01726) · v708 ────────────────────────
+   A shared filter is a saved view of a list (search, statuses, grouping, sorting, columns) that an administrator gives to
+   everyone, one role or one security profile. It is kept in the settings key shared_filters, written only through
+   eos_shared_filter_save / eos_shared_filter_delete, and shows in that list's Views menu under "Shared views". A person's
+   own saved views stay in their browser and are not touched. */
+let SHF_ALL=null, SHF_P=null;
+function shfLoad(force){ if(SHF_ALL && !force) return Promise.resolve(SHF_ALL); if(SHF_P) return SHF_P;
+  SHF_P = rest("v_settings?select=key,value&key=eq.shared_filters").then(r=>{ const row=(Array.isArray(r)?r:[]).find(x=>x.key==="shared_filters"), v=row&&row.value; SHF_ALL = v&&typeof v==="object"&&!Array.isArray(v) ? v : {}; return SHF_ALL; })
+    .catch(()=>{ SHF_ALL = SHF_ALL||{}; return SHF_ALL; }).finally(()=>{ SHF_P=null; });
+  return SHF_P; }
+const shfMine = page => (((SHF_ALL||{})[page])||[]).filter(f=>f && f.id && f.st && typeof f.st==="object" && (f.to==="all" || (ME && ((ME.role_id && f.to==="role:"+ME.role_id) || (ME.profile_id && f.to==="profile:"+ME.profile_id)))));
+const shfMenuHTML = page => { const l=shfMine(page); return l.length ? `<div class="exp-s">Shared views</div>${l.map(f=>`<button data-shf="${esc(f.id)}"><span>${esc(f.name)}</span></button>`).join("")}` : ""; };
+const SHF_PAGES = [["tasks","Tasks"],["workorders","Work orders"],["projects","Projects"],["people","Directory"],["documents","Documents"],["meetings","Meetings"],["requests","Requests"],["assets","Assets"]];
+const shfPageName = k => (SHF_PAGES.find(p=>p[0]===k)||[,k])[1];
+function shfToLabel(to){ to=String(to||""); if(to==="all") return "Everyone";
+  if(to.startsWith("role:")) return "Role: "+roleTitle(to.slice(5));
+  if(to.startsWith("profile:")){ const s=(PERM.sets||[]).find(x=>x.id===to.slice(8)); return "Security profile: "+(s?s.name:"not found"); }
+  return to; }
+function shfSummary(st){ const a=[], n=(v,w,ws)=>`${v} ${v===1?w:(ws||w+"s")}`; if(!st||typeof st!=="object") return "";
+  if(st.q) a.push(`search “${st.q}”`); if(st.filter) a.push(`${st.filter} only`); if((st.statuses||[]).length) a.push(n(st.statuses.length,"status","statuses")); if((st.cats||[]).length) a.push(n(st.cats.length,"category","categories"));
+  if(st.scope && st.scope!=="all") a.push(`scope: ${st.scope}`); if(st.kind) a.push(`kind: ${st.kind}`); if(st.dept) a.push("one department"); if(st.loc) a.push("one location"); if(st.dup) a.push("possible duplicates");
+  if(st.work){ const w=st.work; if(w.mine) a.push("my work only"); if(w.person) a.push("one person"); if(w.dept) a.push("one department"); if(w.pri) a.push(`priority ${w.pri}`); if(w.proj) a.push("one project"); if(w.over) a.push("overdue only"); }
+  if(st.group && st.group!=="none") a.push(`grouped by ${String(st.group).replace(/_/g," ")}`); if(st.sort) a.push(`sorted by ${String(st.sort).replace(/_/g," ")}`); if(st.view==="board") a.push("grid layout"); if((st.cols||[]).length) a.push(n(st.cols.length,"column")+" hidden");
+  return a.join(" · ") || "the list as it opens"; }
+UI.shf = { form:null, busy:false };
+function shfPanel(){
+  if(!can("settings.manage")) return "";
+  return `<div class="card"><div class="ch"><h3>Shared filters</h3><span class="muted" id="shfMeta"></span><span class="grow"></span>${K.btn("+ New shared filter",{kind:"primary",attrs:{id:"shfNew"}})}</div>
+    <div class="cb"><div class="muted" style="margin:0 0 10px;font-size:var(--fs-sm)">A shared filter is a saved view of a list that other people get in that list's Views menu, under Shared views. Set the list up the way it should look (search, statuses, grouping, sorting, columns), then share it here with everyone, one role or one security profile. People's own saved views are not changed.</div>
+    <div id="shfForm"></div><div id="shfBody">${K.loading()}</div></div></div>`;
+}
+function shfFormHTML(){
+  const f=UI.shf.form; if(!f) return "";
+  const mine = lkGet("eos_views_"+f.page, []), roles=(D.roles||[]).slice().sort((a,b)=>String(a.title||"").localeCompare(String(b.title||""))), sets=PERM.sets||[];
+  const st = shfFormState();
+  return `<form class="shf-form" id="shfF"><h4>${f.id?"Change a shared filter":"New shared filter"}</h4>
+    <label><span>List</span><select id="shfPage"${f.id?" disabled":""}>${SHF_PAGES.map(([k,l])=>`<option value="${k}"${k===f.page?" selected":""}>${esc(l)}</option>`).join("")}</select></label>
+    <label><span>Name</span><input class="k-in" id="shfName" maxlength="60" autocomplete="off" value="${esc(f.name||"")}" placeholder="What people will see in the Views menu"></label>
+    <label><span>Shared with</span><select id="shfTo"><option value="all"${f.to==="all"?" selected":""}>Everyone</option>${roles.length?`<optgroup label="One role">${roles.map(r=>`<option value="role:${esc(r.id)}"${f.to==="role:"+r.id?" selected":""}>${esc(r.title||"Role")}</option>`).join("")}</optgroup>`:""}${sets.length?`<optgroup label="One security profile">${sets.map(s=>`<option value="profile:${esc(s.id)}"${f.to==="profile:"+s.id?" selected":""}>${esc(s.name)}</option>`).join("")}</optgroup>`:""}</select></label>
+    <label><span>Filter to share</span><select id="shfSrc">${f.id?`<option value="keep"${f.src==="keep"?" selected":""}>Keep the filter as it is shared now</option>`:""}<option value="now"${f.src==="now"?" selected":""}>${esc(shfPageName(f.page))} as I have it set up now</option>${mine.map((v,i)=>`<option value="v${i}"${f.src==="v"+i?" selected":""}>My saved view: ${esc(v.name)}</option>`).join("")}</select></label>
+    <div class="shf-sum"><span>What it sets</span><b id="shfSum">${esc(shfSummary(st))}</b></div>
+    <div class="shf-btns">${K.btn(f.id?"Save changes":"Share this filter",{kind:"primary",busy:UI.shf.busy?"Saving…":false,attrs:{id:"shfSave"}})}${K.btn("Cancel",{kind:"quiet",attrs:{id:"shfCancel"}})}<span class="err" id="shfErr" role="alert"></span></div></form>`;
+}
+function shfFormState(){ const f=UI.shf.form; if(!f) return null;
+  if(f.src==="keep") return f.st||null;
+  if(f.src==="now") return lkSnapshot(f.page);
+  const v=lkGet("eos_views_"+f.page, [])[+String(f.src).slice(1)]; return v ? v.st : null; }
+function shfPaint(){
+  const box=$("#shfBody"), meta=$("#shfMeta"), fm=$("#shfForm"); if(!box) return;
+  if(fm){ fm.innerHTML=shfFormHTML(); shfWireForm(); }
+  if(!SHF_ALL){ box.innerHTML=K.loading(); return; }
+  const rows = SHF_PAGES.flatMap(([k])=>((SHF_ALL[k])||[]).filter(f=>f&&f.id).map(f=>({...f, page:k})));
+  if(meta) meta.textContent = rows.length ? `${rows.length} shared` : "";
+  if(!rows.length){ box.innerHTML = UI.shf.form ? "" : K.empty("No shared filters yet", "Set a list up the way people should see it, then share it from here.", "", "doc"); return; }
+  box.innerHTML = `<div class="scroll capped" style="max-height:none"><table class="sc-t shf-t"><thead><tr><th>Name</th><th>List</th><th>Shared with</th><th>What it sets</th><th>Shared by</th><th>When</th><th></th></tr></thead><tbody>${rows.map(f=>{ const who=(D.people||[]).find(p=>p.id===f.by);
+    return `<tr><td><b>${esc(f.name)}</b></td><td>${esc(shfPageName(f.page))}</td><td>${esc(shfToLabel(f.to))}</td><td class="muted">${esc(shfSummary(f.st))}</td><td>${esc(who?who.full_name:"—")}</td><td>${f.at?esc(fdt(f.at)):"—"}</td>
+      <td class="shf-a">${K.btn("Change",{size:"sm",attrs:{"data-shfe":f.page+"|"+f.id}})}${K.btn("Stop sharing",{size:"sm",kind:"quiet",attrs:{"data-shfd":f.page+"|"+f.id}})}</td></tr>`; }).join("")}</tbody></table></div>`;
+  const find = v => { const i=v.indexOf("|"), pg=v.slice(0,i), id=v.slice(i+1); return rows.find(x=>x.page===pg && x.id===id); };
+  box.querySelectorAll("[data-shfe]").forEach(b=>b.addEventListener("click",()=>{ const f=find(b.dataset.shfe); if(!f) return; UI.shf.form={id:f.id, page:f.page, name:f.name, to:f.to, src:"keep", st:f.st}; shfPaint(); $("#shfName")?.focus(); }));
+  box.querySelectorAll("[data-shfd]").forEach(b=>b.addEventListener("click", async ()=>{ const f=find(b.dataset.shfd); if(!f) return;
+    if(!await kAsk({title:"Stop sharing this filter?", body:`“${esc(f.name)}” will leave the Views menu of ${esc(shfPageName(f.page))} for ${esc(shfToLabel(f.to).toLowerCase()==="everyone"?"everyone":shfToLabel(f.to))}. People's own saved views are not changed.`, ok:"Stop sharing", danger:true})) return;
+    try{ const l=await rpc("eos_shared_filter_delete",{p_page:f.page, p_id:f.id}); SHF_ALL[f.page]=Array.isArray(l)?l:(SHF_ALL[f.page]||[]).filter(x=>x.id!==f.id); if(UI.shf.form&&UI.shf.form.id===f.id) UI.shf.form=null; shfPaint(); editToast(`Stopped sharing “${f.name}”`); }
+    catch(e){ editToast(e.message||"Could not stop sharing"); } }));
+}
+function shfWireForm(){
+  const F=$("#shfF"), f=UI.shf.form; if(!F||!f) return;
+  const keep=()=>{ f.name=$("#shfName").value; f.to=$("#shfTo").value; f.src=$("#shfSrc").value; };
+  $("#shfPage").addEventListener("change", e=>{ keep(); f.page=e.target.value; f.src="now"; shfPaint(); });
+  $("#shfSrc").addEventListener("change", ()=>{ keep(); $("#shfSum").textContent=shfSummary(shfFormState()); });
+  $("#shfCancel").addEventListener("click", ()=>{ UI.shf.form=null; shfPaint(); });
+  $("#shfSave").addEventListener("click", ()=>{ F.requestSubmit ? F.requestSubmit() : F.dispatchEvent(new Event("submit",{cancelable:true})); });
+  F.addEventListener("submit", async e=>{ e.preventDefault(); if(UI.shf.busy) return; keep(); const nm=f.name.trim(), st=shfFormState(), er=$("#shfErr");
+    if(!nm){ er.textContent="Give the filter a name."; $("#shfName").focus(); return; }
+    if(!st){ er.textContent="Choose the filter to share."; return; }
+    UI.shf.busy=true; shfPaint();
+    try{ const r=await rpc("eos_shared_filter_save",{p_page:f.page, p_id:f.id||null, p_name:nm, p_state:st, p_to:f.to}); if(!r||!Array.isArray(r.list)) throw new Error("eos_shared_filter_save returned an unexpected answer");
+      SHF_ALL=SHF_ALL||{}; SHF_ALL[f.page]=r.list; UI.shf.busy=false; UI.shf.form=null; shfPaint(); editToast(f.id?`Saved “${nm}”`:`Shared “${nm}” with ${shfToLabel(f.to).toLowerCase()==="everyone"?"everyone":shfToLabel(f.to)}`); }
+    catch(e2){ UI.shf.busy=false; shfPaint(); const x=$("#shfErr"); if(x) x.textContent=e2.message||"Could not save"; } });
+}
+function wireShf(){ shfPaint(); shfLoad(true).then(shfPaint);
+  $("#shfNew")?.addEventListener("click", ()=>{ UI.shf.form={id:"", page:(UI.shf.form&&UI.shf.form.page)||"tasks", name:"", to:"all", src:"now"}; shfPaint(); $("#shfName")?.focus(); }); }
 /* ── #1042 backup check ── */
 function backupsPanel(){
   return `<div class="card"><div class="ch"><h3>Backup check</h3><span class="muted" id="bkMeta">checking…</span><span class="grow"></span><button type="button" class="k-btn k-secondary" id="bkRun">Check again</button></div>

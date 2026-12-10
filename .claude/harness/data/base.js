@@ -98,15 +98,27 @@ const lastIngest = [{ id: uid(6700), started_at: at(0, 14), finished_at: at(0, 1
 
 /* ── settings: which fields can be edited (so edit buttons and Ask AI's change cards work), and the saved layouts ── */
 const EDIT_FIELDS = { status: { label: "Status", type: "select", options: ["Backlog", "Planned", "Scheduled", "In Progress", "Waiting on Others", "Completed", "Closed", "Canceled"] }, due_date: { label: "Due", type: "date" }, priority: { label: "Priority", type: "select", options: ["None", "Low", "Medium", "High"] }, next_steps: { label: "Next steps", type: "textarea" }, waiting_on: { label: "Waiting on", type: "text" } };
-const SETTINGS = [{ key: "permissions", value: PERMS }, { key: "session_policy", value: { warn_seconds: 60, idle_minutes_admin: 120, idle_minutes_standard: 480 } }, { key: "layouts", value: {} },
+const SETTINGS = [{ key: "permissions", value: PERMS }, { key: "session_policy", value: { warn_seconds: 60, idle_minutes_admin: 120, idle_minutes_standard: 480 } }, { key: "layouts", value: {} }, { key: "shared_filters", value: null },
   { key: "tiers", value: [{ key: "staff", label: "Staff" }, { key: "management", label: "Management" }, { key: "executive", label: "Executive" }, { key: "partner", label: "Partner" }] },
   { key: "editing", value: { tables: { tasks: { fields: EDIT_FIELDS }, work_orders: { fields: EDIT_FIELDS }, projects: { fields: EDIT_FIELDS }, notes: { fields: { content: { label: "Note", type: "textarea" } } } } } }];
+/* ── Administration › Scheduled Processes and Record Filter Administration (made up) ── */
+const schedJobs = [
+  { name: "eos-work-geocode", schedule: "*/5 * * * *", active: true, local_hour: null, last_start: at(0, 14.92), last_end: at(0, 14.921), last_status: "succeeded", last_message: null, runs_24h: 288, failed_24h: 0, last_ok: at(0, 14.92) },
+  { name: "eos-recurring-daily", schedule: "10 8,9 * * *", active: true, local_hour: 4, last_start: at(0, 9.17), last_end: at(0, 9.18), last_status: "succeeded", last_message: null, runs_24h: 2, failed_24h: 0, last_ok: at(0, 9.17) },
+  { name: "eos-notify-daily", schedule: "5 9,10 * * 1-5", active: true, local_hour: 5, last_start: at(0, 10.08), last_end: at(0, 10.09), last_status: "failed", last_message: "Made-up failure: the notification list could not be read", runs_24h: 2, failed_24h: 1, last_ok: at(-1, 10.08) },
+  { name: "eos-forestry-nightly", schedule: "15 6 * * *", active: false, local_hour: null, last_start: null, last_end: null, last_status: null, last_message: null, runs_24h: 0, failed_24h: 0, last_ok: null },
+  { name: "eos-made-up-job", schedule: "0 12 1 * *", active: true, local_hour: null, last_start: at(-9, 12), last_end: at(-9, 12.01), last_status: "succeeded", last_message: null, runs_24h: 0, failed_24h: 0, last_ok: at(-9, 12) }];
+const schedRuns = [0, 1, 2].map(i => ({ started: at(-i, 10.08), ended: at(-i, 10.09), status: i ? "succeeded" : "failed", message: i ? null : "Made-up failure: the notification list could not be read" }));
+const sharedFilters = { tasks: [{ id: "shf-made-up-1", name: "Hydrant work by due date", st: { q: "hydrant", group: "", sort: "due", dir: 1, statuses: [], view: "list", filter: "", cols: [] }, to: "all", by: people[1].id, at: at(-3) }],
+  workorders: [{ id: "shf-made-up-2", name: "Foreman board", st: { q: "", sort: "title", dir: 1, statuses: ["In Progress", "Scheduled"], view: "board", cols: [] }, to: "role:" + roles[1].id, by: people[1].id, at: at(-2) }] };
 const settings = url => { const q = decodeURIComponent(String(url)), m = /key=eq\.([\w.]+)/.exec(q), i = /key=in\.\(([^)]*)\)/.exec(q); return m ? SETTINGS.filter(s => s.key === m[1]) : i ? SETTINGS.filter(s => i[1].replace(/"/g, "").split(",").includes(s.key)) : SETTINGS; };
+/* the same settings with some values swapped, for a test that needs one set: fixtures({ v_settings: settingsWith({ shared_filters: … }) }) */
+const settingsWith = over => url => settings(url).map(s => s.key in over ? { ...s, value: over[s.key] } : s);
 /* a view asked for with id=eq.x gets that row; otherwise every row */
 const rows = (list, key = "id") => url => { const q = url.searchParams.get(key), m = q && /^eq\.(.*)$/.exec(q); return m ? list.filter(r => String(r[key]) === m[1]) : list; };
 
 /* calls whose answer must have a certain shape for a screen to draw at all, even with no data */
-const SHAPES = { "rpc:eos_time_targets": [], "rpc:gis_layer_list": [], "rpc:eos_page_errors": [], "rpc:eos_view_as_log": [], "rpc:bps_dashboard": { ok: true, programs: [], tasks: [] } };
+const SHAPES = { "rpc:eos_time_targets": [], "rpc:gis_layer_list": [], "rpc:eos_page_errors": [], "rpc:eos_view_as_log": [], "rpc:eos_scheduled_processes": [], "rpc:eos_scheduled_process_runs": [], "rpc:bps_dashboard": { ok: true, programs: [], tasks: [] } };
 function fixtures(extra = {}) { const clone = x => JSON.parse(JSON.stringify(x));
   return { ...G.fixtures().fx, ...B.fixtures().fx, v_settings: settings,
     v_people_directory: clone(people), v_organizations: clone(orgs), v_roles: clone(roles), v_projects: clone(projects), v_work_orders: clone(wos), v_task_tracker: clone(tasks), v_my_tasks: clone(myTasks),
@@ -116,4 +128,4 @@ function fixtures(extra = {}) { const clone = x => JSON.parse(JSON.stringify(x))
     ...SHAPES, ...extra }; }
 /* edge functions: Ask AI answers with a plain made-up reply unless a test gives its own */
 const functions = { "eos-chat": { answer: "This is a made-up answer from the test harness.\n\n```sources\n[]\n```", queries: 0, mode: "chat" } };
-module.exports = { NOW, ME, uid, day, at, P, people, orgs, roles, projects, wos, tasks, mine, owed, myTasks, meetings, events, documents, kb, notifications, requests, packages, assets, time, logins, permSets, activity, docLinks, EDIT_FIELDS, SETTINGS, SHAPES, fixtures, functions, budget: B, gis: G };
+module.exports = { NOW, ME, uid, day, at, P, people, orgs, roles, projects, wos, tasks, mine, owed, myTasks, meetings, events, documents, kb, notifications, requests, packages, assets, time, schedJobs, schedRuns, sharedFilters, settingsWith, logins, permSets, activity, docLinks, EDIT_FIELDS, SETTINGS, SHAPES, fixtures, functions, budget: B, gis: G };
