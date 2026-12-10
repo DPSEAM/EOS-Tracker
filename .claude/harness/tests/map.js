@@ -11,4 +11,10 @@ module.exports = { about: "Mapping (basic): the map opens, layers are listed, sw
     const asked = p.sent("rpc:gis_query").map(b => b.p_layer); t.ok(asked.includes("WAT_Hydrants") && asked.includes("WAT_Mains"), "switching layers on did not ask for their features; asked for: " + [...new Set(asked)].join(", "));
     const drawn = await p.evaluate(() => Object.fromEntries(Object.entries(gisStore).map(([k, S]) => [k, S.feats ? (S.feats.size ?? Object.keys(S.feats).length) : (S.n || 0)])));
     t.ok(drawn.WAT_Hydrants > 0, "no hydrants drawn: " + JSON.stringify(drawn)); t.ok(drawn.WAT_Mains > 0, "no mains drawn: " + JSON.stringify(drawn)); t.ok(await p.evaluate(() => UI.map.on.has("WAT_Hydrants")), "the layer is not remembered as on");
-    await t.check("map with layers on"); await t.shot("layers-on"); } };
+    await t.check("map with layers on"); await t.shot("layers-on");
+    // the Map views button: plain when no view is on, highlighted (no small picture card) when one is
+    t.ok(await p.evaluate(() => { const b = document.querySelector("#mvBtn"); return !!b && !b.classList.contains("has") && b.getAttribute("aria-pressed") === "false"; }), "Map views reads as on with no view chosen");
+    const on = await p.evaluate(() => { D.gisMaps = [{ id: "mv-test-1", name: "Made-up view", layers: [] }]; UI.map.mapId = "mv-test-1"; const b = document.querySelector("#mvBtn"); b.outerHTML = mvBtnHTML(); const n = document.querySelector("#mvBtn");
+      return { has: n.classList.contains("has"), pressed: n.getAttribute("aria-pressed"), card: !!n.querySelector(".mv-ic"), name: n.textContent.trim(), bg: getComputedStyle(n).backgroundColor }; });
+    t.ok(on.has && on.pressed === "true" && !on.card && on.name === "Made-up view", "Map views does not show the view that is on: " + JSON.stringify(on));
+    await t.check("map view on"); await t.shot("view-on"); } };
