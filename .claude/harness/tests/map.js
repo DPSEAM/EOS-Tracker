@@ -12,6 +12,11 @@ module.exports = { about: "Mapping (basic): the map opens, layers are listed, sw
     const drawn = await p.evaluate(() => Object.fromEntries(Object.entries(gisStore).map(([k, S]) => [k, S.feats ? (S.feats.size ?? Object.keys(S.feats).length) : (S.n || 0)])));
     t.ok(drawn.WAT_Hydrants > 0, "no hydrants drawn: " + JSON.stringify(drawn)); t.ok(drawn.WAT_Mains > 0, "no mains drawn: " + JSON.stringify(drawn)); t.ok(await p.evaluate(() => UI.map.on.has("WAT_Hydrants")), "the layer is not remembered as on");
     await t.check("map with layers on"); await t.shot("layers-on");
+    // each layer row has its download button again, and it opens the menu of file kinds
+    t.ok(await p.evaluate(() => ["WAT_Hydrants", "WAT_Mains", "SE_Manhole"].every(n => !!document.querySelector(`button[data-exp="${n}"]`))), "a layer row has no download button");
+    await p.evaluate(() => document.querySelector('button[data-exp="WAT_Hydrants"]').click()); await p.waitForTimeout(900); await p.settle();
+    t.ok(await p.evaluate(() => /GeoJSON/.test(document.body.innerText) && /Shapefile/.test(document.body.innerText)), "the download button did not open the menu of file kinds");
+    await t.check("layer download menu"); await t.shot("download"); await p.keyboard.press("Escape"); await p.mouse.click(900, 500); await p.settle();
     // the Map views button: plain when no view is on, highlighted (no small picture card) when one is
     t.ok(await p.evaluate(() => { const b = document.querySelector("#mvBtn"); return !!b && !b.classList.contains("has") && b.getAttribute("aria-pressed") === "false"; }), "Map views reads as on with no view chosen");
     const on = await p.evaluate(() => { D.gisMaps = [{ id: "mv-test-1", name: "Made-up view", layers: [] }]; UI.map.mapId = "mv-test-1"; const b = document.querySelector("#mvBtn"); b.outerHTML = mvBtnHTML(); const n = document.querySelector("#mvBtn");
