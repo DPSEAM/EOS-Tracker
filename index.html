@@ -4942,6 +4942,8 @@ body.v167home #content{padding-top:0}
 .gd-b.flush{padding:0}
 .gd-empty{color:var(--ink-3);font-size:var(--fs-sm);padding:6px 0}
 /* v339: Catch up gadget */
+.cu-mode{right:16px;bottom:16px;width:min(460px,calc(100vw - 32px));max-height:min(72vh,680px);overflow:auto;padding:10px 14px 14px}.cu-mode>header{display:flex;align-items:center;justify-content:space-between;gap:8px}.cu-mode h4{margin:0;font-size:var(--fs-md)}
+@media (max-width:700px){.cu-mode{bottom:84px}}
 .cu{display:flex;flex-direction:column;gap:7px;padding-top:4px}
 .cu-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
 .cu-why{font-size:var(--fs-label);text-transform:uppercase;letter-spacing:var(--ls-label);font-weight:var(--fw-semibold);padding:2px 8px;border-radius:var(--radius-2xl);background:var(--panel-2);color:var(--ink-2)}
@@ -7785,7 +7787,7 @@ if(PANE && new URLSearchParams(location.search).get("nav")==="1") document.docum
 /* The published build. Shown in the sidebar so you can tell at a glance which version you are
    looking at, and compared against the deployed page every few minutes so anyone holding the
    page open is told when a newer one is available rather than silently running an old one. */
-const BUILD = "v699 · 2026-12-09";
+const BUILD = "v700 · 2026-12-10";
 window.EOS_BUILD = BUILD;
 /* v280: every window EOS opens inside itself (work-space windows, snapped tabs, monitors) carries the build in its address, so after a
    release the browser cannot hand it an old copy from its cache while the main page is new */
@@ -9423,8 +9425,8 @@ function hdArrange(){
 }
 /* v6xx · Global header (see the CSS note above "Global header"). hd2Chrome() adds the buttons; hd2Arrange() runs after hdArrange() and
    moves the page's own search, filters and List / Grid out of the header. */
-const HD2_MODES = { mm:["Meeting Mode","Take minutes; add any record to the meeting with one tap","#8E5BE8"], money:["Money Mode","Follow an invoice, PO or contract to the work it pays for","#30A46C"], ws:["Work space","Your saved set of side-by-side windows","#4A90D9"] };
-function hd2On(){ try{ if(MM.on) return "mm"; }catch{} try{ if(MONEY.on) return "money"; }catch{} try{ if(WS.on && wsActive()) return "ws"; }catch{} return null; }
+const HD2_MODES = { mm:["Meeting Mode","Take minutes; add any record to the meeting with one tap","#8E5BE8"], money:["Money Mode","Follow an invoice, PO or contract to the work it pays for","#30A46C"], ws:["Work space","Your saved set of side-by-side windows","#4A90D9"], cu:["Catch up","Review your overdue, due-soon and stale tasks one card at a time","#E07B00"] };
+function hd2On(){ try{ if(MM.on) return "mm"; }catch{} try{ if(MONEY.on) return "money"; }catch{} try{ if(WS.on && wsActive()) return "ws"; }catch{} try{ if(CUM.on) return "cu"; }catch{} return null; }
 function hd2Chrome(){
   if(PANE || !ME) return; const rail=document.querySelector(".rail"); if(!rail) return;
   document.documentElement.classList.add("hd2");
@@ -9441,7 +9443,7 @@ function hd2Chrome(){
       {label:"What's Happening", note:"Today across the City", run:()=>hapOpen($("#hapBtn")||bell)} ]); }); }
 
   const mb=mk("modesBtn","hd2-ib","","Modes"); mb.setAttribute("aria-haspopup","dialog"); if(!mb._w){ mb._w=1; mb.addEventListener("click",e=>{ e.stopPropagation(); hd2Modes(mb); }); }
-  const ex=mk("modesExit","","Exit","Exit this mode"); if(!ex._w){ ex._w=1; ex.addEventListener("click",e=>{ e.stopPropagation(); const m=hd2On(); try{ if(m==="mm") mmStop(); else if(m==="money") moneyStop(); else if(m==="ws") wsToggle(); }catch{} hd2ModesPaint(); }); }
+  const ex=mk("modesExit","","Exit","Exit this mode"); if(!ex._w){ ex._w=1; ex.addEventListener("click",e=>{ e.stopPropagation(); const m=hd2On(); try{ if(m==="mm") mmStop(); else if(m==="money") moneyStop(); else if(m==="ws") wsToggle(); else if(m==="cu") cuModeStop(); }catch{} hd2ModesPaint(); }); }
   if(!HD.bellObs){ HD.bellObs=new MutationObserver(()=>hd2BellPaint()); }
   ["#msgBtn","#notifBtn","#hapBtn"].forEach(t=>{ const x=$(t); if(x && !x._bo){ x._bo=1; HD.bellObs.observe(x,{subtree:true,childList:true,characterData:true}); } });
   hd2ModesPaint();
@@ -9453,11 +9455,11 @@ function hd2DynPaint(a){ const b=document.getElementById("dynIco"); if(!b || typ
 function hd2BellPaint(){ const d=$("#bellBtn .hd2-dot"); if(!d) return; d.hidden=!["#notifBtn","#hapBtn"].some(t=>{ const c=$(t)?.querySelector(".cnt"); return c && c.textContent.trim(); }); }
 function hd2ModesPaint(){ try{ hd2BellPaint(); }catch{} const b=$("#modesBtn"), ex=$("#modesExit"); if(!b) return; const m=hd2On();
   if(m){ const [n,,c]=HD2_MODES[m]; b.classList.add("on"); b.style.setProperty("--mc",c); ex.style.setProperty("--mc",c); b.innerHTML=`<i></i><span>${esc(n)}</span>`; b.title=`${n} is on. Click for the other modes`; ex.hidden=false; }
-  else { b.classList.remove("on"); b.innerHTML=kIc("layers"); b.title="Modes: Meeting Mode, Money Mode, Work space"; ex.hidden=true; }
+  else { b.classList.remove("on"); b.innerHTML=kIc("layers"); b.title="Modes: Meeting Mode, Money Mode, Work space, Catch up"; ex.hidden=true; }
   b.setAttribute("aria-label", b.title); }
 function hd2Modes(btn){
   const was=document.querySelector(".hd2-modes"); if(was){ was._close(); return; }
-  const on=hd2On(), keys=["mm", ...(tabAllowed("budget")?["money"]:[]), "ws"];
+  const on=hd2On(), keys=["mm", ...(tabAllowed("budget")?["money"]:[]), "ws", "cu"];
   const pop=document.createElement("div"); pop.className="k-popf hd2-modes ks"; pop.setAttribute("role","dialog"); pop.setAttribute("aria-label","Modes");
   pop.innerHTML=`<header><h4>Modes</h4>${K.iconBtn("close","Close",{attrs:{"data-hm":"x"}})}</header>${keys.map(k=>{ const [n,d,c]=HD2_MODES[k]; return `<button type="button" class="hd2-mode" data-hm="${k}" style="--mc:${c}"><i></i><span><b>${esc(n)}</b><small>${esc(d)}</small></span>${on===k?`<em>On · Exit</em>`:""}</button>`; }).join("")}`;
   document.body.appendChild(pop); btn.setAttribute("aria-expanded","true");
@@ -9469,7 +9471,8 @@ function hd2Modes(btn){
   pop.querySelectorAll("[data-hm]").forEach(b=>b.addEventListener("click",()=>{ const k=b.dataset.hm; close(); if(k==="x") return;
     try{ if(k==="mm"){ if(MM.on) mmStop(); else $("#mmTog")?.click(); }
       else if(k==="money"){ if(MONEY.on) moneyStop(); else moneyStart(route.page==="budget" && route.id && moneyKind(route.id) ? { t:moneyKind(route.id), id:route.id } : null); }
-      else if(k==="ws") wsToggle(); }catch(err){ editToast("Couldn't change the mode: "+(err.message||err)); }
+      else if(k==="ws") wsToggle();
+      else if(k==="cu"){ if(CUM.on) cuModeStop(); else cuModeStart(); } }catch(err){ editToast("Couldn't change the mode: "+(err.message||err)); }
     hd2ModesPaint(); }));
   pop.querySelector(".hd2-mode")?.focus();
 }
@@ -37105,7 +37108,17 @@ function cuHTML(){
     ${can_ && !rev ? `<div class="cu-ask"><input id="cuAsk" maxlength="600" placeholder="Or say what changed — “still waiting on Devon, push to Dec 15”" value="${esc(u.asked[t.id]||"")}"><button type="button" class="btn-update" data-cu="ask" title="Ask AI suggests the change; you review and apply it">Suggest</button></div>`:""}
     ${u.err?`<div class="ed-err">${esc(u.err)}</div>`:""}${ai}</div>`;
 }
-function cuPaint(){ const el=document.querySelector('.gd[data-type="catchup"] .gd-b'); if(!el) return; el.innerHTML=cuHTML(); cuLoadNote(); }
+function cuPaint(){ const els=document.querySelectorAll('.gd[data-type="catchup"] .gd-b, #cuModeBody'); if(!els.length) return; const h=cuHTML(); els.forEach(el=>{ el.innerHTML=h; }); cuLoadNote(); }
+/* Catch up as a mode (Modes in the header): the same review in a panel that stays at the bottom right while you move between pages,
+   so a task can be opened beside it. Exit is on the panel, in Modes, and on the mode's chip in the header. */
+const CUM = { on:false };
+function cuModeStart(){
+  if(CUM.on) return; CUM.on=true; const p=document.createElement("div"); p.id="cuMode"; p.className="k-popf cu-mode ks"; p.setAttribute("role","dialog"); p.setAttribute("aria-label","Catch up");
+  p.innerHTML=`<header><h4>Catch up</h4>${K.iconBtn("close","Exit Catch up",{attrs:{id:"cuModeX"}})}</header><div id="cuModeBody"></div>`; document.body.appendChild(p);
+  p.querySelector("#cuModeX").addEventListener("click",()=>{ cuModeStop(); try{ hd2ModesPaint(); }catch{} });
+  const b=p.querySelector("#cuModeBody"); b.innerHTML=cuHTML(); cuWire(b); cuLoadNote();
+}
+function cuModeStop(){ CUM.on=false; document.getElementById("cuMode")?.remove(); }
 async function cuLoadNote(){ const { cur }=cuCurrent(); if(!cur || UI.cu.notes[cur.t.id]!==undefined) return; const id=cur.t.id;
   try{ const r=await rest(`v_task_notes?select=content,event_at,author_name&task_id=eq.${id}&order=event_at.desc&limit=1`); UI.cu.notes[id]=r[0]||null; }catch{ UI.cu.notes[id]=null; }
   if(UI.cu.pin===id) cuPaint(); }
