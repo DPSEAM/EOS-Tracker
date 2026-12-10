@@ -98,7 +98,7 @@ const lastIngest = [{ id: uid(6700), started_at: at(0, 14), finished_at: at(0, 1
 
 /* ── settings: which fields can be edited (so edit buttons and Ask AI's change cards work), and the saved layouts ── */
 const EDIT_FIELDS = { status: { label: "Status", type: "select", options: ["Backlog", "Planned", "Scheduled", "In Progress", "Waiting on Others", "Completed", "Closed", "Canceled"] }, due_date: { label: "Due", type: "date" }, priority: { label: "Priority", type: "select", options: ["None", "Low", "Medium", "High"] }, next_steps: { label: "Next steps", type: "textarea" }, waiting_on: { label: "Waiting on", type: "text" } };
-const SETTINGS = [{ key: "permissions", value: PERMS }, { key: "session_policy", value: { warn_seconds: 60, idle_minutes_admin: 120, idle_minutes_standard: 480 } }, { key: "layouts", value: {} }, { key: "shared_filters", value: null },
+const SETTINGS = [{ key: "permissions", value: PERMS }, { key: "session_policy", value: { warn_seconds: 60, idle_minutes_admin: 120, idle_minutes_standard: 480 } }, { key: "layouts", value: {} }, { key: "shared_filters", value: null }, { key: "io_formats", value: null }, { key: "opengov_field_map", value: null },
   { key: "tiers", value: [{ key: "staff", label: "Staff" }, { key: "management", label: "Management" }, { key: "executive", label: "Executive" }, { key: "partner", label: "Partner" }] },
   { key: "editing", value: { tables: { tasks: { fields: EDIT_FIELDS }, work_orders: { fields: EDIT_FIELDS }, projects: { fields: EDIT_FIELDS }, notes: { fields: { content: { label: "Note", type: "textarea" } } } } } }];
 /* ── Administration › Scheduled Processes and Record Filter Administration (made up) ── */
@@ -111,6 +111,16 @@ const schedJobs = [
 const schedRuns = [0, 1, 2].map(i => ({ started: at(-i, 10.08), ended: at(-i, 10.09), status: i ? "succeeded" : "failed", message: i ? null : "Made-up failure: the notification list could not be read" }));
 const sharedFilters = { tasks: [{ id: "shf-made-up-1", name: "Hydrant work by due date", st: { q: "hydrant", group: "", sort: "due", dir: 1, statuses: [], view: "list", filter: "", cols: [] }, to: "all", by: people[1].id, at: at(-3) }],
   workorders: [{ id: "shf-made-up-2", name: "Foreman board", st: { q: "", sort: "title", dir: 1, statuses: ["In Progress", "Scheduled"], view: "board", cols: [] }, to: "role:" + roles[1].id, by: people[1].id, at: at(-2) }] };
+/* ── Administration › Import / Export (made up): a fuller field list for tasks, two saved formats, and OpenGov's names for a few fields ── */
+const IO_FIELDS = { title: { label: "Title", type: "text" }, instructions: { label: "Instructions", type: "textarea", required: true }, status: EDIT_FIELDS.status, priority: EDIT_FIELDS.priority, due_date: EDIT_FIELDS.due_date,
+  labor_ids: { label: "Assigned to", type: "people" }, requested_by_id: { label: "Requested by", type: "person" }, work_order_id: { label: "Work order", type: "work_order" }, department: { label: "Department", type: "suggest" },
+  tags: { label: "Tags", type: "tags" }, labor_hours: { label: "Labor hours", type: "number" }, vendor_performed: { label: "Performed by a vendor", type: "checkbox" }, asset_refs: { label: "Assets", type: "assets" }, next_steps: { label: "Next steps", type: "textarea" } };
+const ioEditing = { tables: { tasks: { label: "task", create: true, fields: IO_FIELDS }, work_orders: { label: "work order", create: true, fields: { project_name: { label: "Name", type: "text", required: true }, status: EDIT_FIELDS.status, priority: EDIT_FIELDS.priority } },
+  projects: { label: "project", create: true, fields: { name: { label: "Name", type: "text", required: true }, status: EDIT_FIELDS.status } }, notes: { fields: { content: { label: "Note", type: "textarea" } } } } };
+const ioFormats = { tasks: [{ id: "fmt-made-up-1", name: "Field crew sheet", cols: [{ f: "title", h: "Job" }, { f: "instructions", h: "What to do" }, { f: "status", h: "State" }, { f: "due_date", h: "Due by" }, { f: "labor_ids", h: "Crew" }, { f: "work_order_id", h: "Work order" }, { f: "labor_hours", h: "Hours" }, { f: "vendor_performed", h: "Vendor?" }], by: ME, at: at(-4) },
+    { id: "fmt-made-up-2", name: "Someone else's sheet", cols: [{ f: "title", h: "Title" }], by: uid(3), at: at(-6) }],
+  invoice: [{ id: "fmt-made-up-3", name: "Invoice log, made-up layout", cols: [{ f: "po", h: "Purchase Order No" }, { f: "vendor", h: "Supplier" }, { f: "net", h: "Net Amt" }], by: ME, at: at(-2) }] };
+const ogMap = { tasks: { key: "opengov_id", class: "cgTasksClass", fields: { status: "StatusField", priority: "PriorityField", due_date: "DueDateField", instructions: "InstructionsField", labor_ids: "child labor records (made up)" } } };
 const settings = url => { const q = decodeURIComponent(String(url)), m = /key=eq\.([\w.]+)/.exec(q), i = /key=in\.\(([^)]*)\)/.exec(q); return m ? SETTINGS.filter(s => s.key === m[1]) : i ? SETTINGS.filter(s => i[1].replace(/"/g, "").split(",").includes(s.key)) : SETTINGS; };
 /* the same settings with some values swapped, for a test that needs one set: fixtures({ v_settings: settingsWith({ shared_filters: … }) }) */
 const settingsWith = over => url => settings(url).map(s => s.key in over ? { ...s, value: over[s.key] } : s);
@@ -128,4 +138,4 @@ function fixtures(extra = {}) { const clone = x => JSON.parse(JSON.stringify(x))
     ...SHAPES, ...extra }; }
 /* edge functions: Ask AI answers with a plain made-up reply unless a test gives its own */
 const functions = { "eos-chat": { answer: "This is a made-up answer from the test harness.\n\n```sources\n[]\n```", queries: 0, mode: "chat" } };
-module.exports = { NOW, ME, uid, day, at, P, people, orgs, roles, projects, wos, tasks, mine, owed, myTasks, meetings, events, documents, kb, notifications, requests, packages, assets, time, schedJobs, schedRuns, sharedFilters, settingsWith, logins, permSets, activity, docLinks, EDIT_FIELDS, SETTINGS, SHAPES, fixtures, functions, budget: B, gis: G };
+module.exports = { NOW, ME, uid, day, at, P, people, orgs, roles, projects, wos, tasks, mine, owed, myTasks, meetings, events, documents, kb, notifications, requests, packages, assets, time, schedJobs, schedRuns, sharedFilters, settingsWith, ioEditing, ioFormats, ogMap, logins, permSets, activity, docLinks, EDIT_FIELDS, SETTINGS, SHAPES, fixtures, functions, budget: B, gis: G };
