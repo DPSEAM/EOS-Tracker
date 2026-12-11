@@ -68,6 +68,13 @@ module.exports = { about: "Mapping (basic): the map opens, layers are listed, sw
     // the records table's drag handle is the same pill as the side panels'
     const grip = await p.evaluate(async () => { if (window.innerWidth <= 700) return "phone"; await gtbOpen("WAT_Hydrants"); await new Promise(r => setTimeout(r, 500)); const g = document.querySelector("#gtb .gfl-grip"); if (!g) return null; const a = getComputedStyle(g, "::after"); return a.width + " " + a.height + " " + a.borderRadius; });
     t.ok(grip === "phone" || grip === "64px 10px 5px", "the table's drag handle is not the pill the side panels have: " + grip); await p.settle(); await t.shot("table-grip");
+    // v710: square table, handle across its top edge, no summary strip above the tabs, no scroll bar on the side panels
+    const sq = await p.evaluate(() => { const g = document.querySelector("#gtb"); if (!g) return null; const cs = getComputedStyle(g), gr = g.querySelector(".gfl-grip"), r = g.getBoundingClientRect(), q = gr.getBoundingClientRect();
+      return { rad: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomLeftRadius, cs.borderBottomRightRadius].join(" "), mid: Math.round((q.top + q.bottom) / 2 - r.top), panel: !!document.querySelector(".gis-panel"), wide: window.innerWidth > 700 }; });
+    if (sq) { t.ok(sq.rad === "0px 0px 0px 0px", "the records table has a rounded corner: " + sq.rad); if (sq.wide) t.ok(Math.abs(sq.mid) <= 1, "the table's handle is not centred on its top edge: " + sq.mid); }
+    const sbw = await p.evaluate(() => ["gis-panel", "gmp-b"].map(c => { const e = document.querySelector(".gis ." + c); return e ? c + ":" + getComputedStyle(e).scrollbarWidth : c + ":absent"; }).concat(["gtb-s:" + (document.querySelector(".gtb-s") ? getComputedStyle(document.querySelector(".gtb-s")).scrollbarWidth : "absent")]).join(" "));
+    t.ok(!/gis-panel:(auto|thin)|gmp-b:(auto|thin)/.test(sbw) && !/gtb-s:none/.test(sbw), "side panels should hide their scroll bar and the table keep its own: " + sbw);
+    t.ok(await p.evaluate(() => !document.querySelector("#gmp .glance")), "the record page still shows summary fields above its tabs");
     t.ok(await p.evaluate(() => !!document.querySelector("#gmp")), "the record page closed when the task was saved");
     await p.evaluate(() => { D.assetHier = { classes: [{ key: "water", name: "Water" }], types: [{ key: "water_hydrant", name: "Hydrants", class: "water", layer: "WAT_Hydrants", id_field: "Asset_ID" }] }; gmpPaint(); }); await p.settle();
     await p.evaluate(() => { document.querySelector('#gmp [data-gmptab="contains"]').click(); }); await p.settle(); await t.check("contains tab"); await t.shot("contains"); } };
